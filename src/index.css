@@ -213,7 +213,11 @@ button, input, select, textarea {
   flex-shrink: 0;
 }
 
-.dot.connected { background: var(--ink); }
+.dot.connected {
+  background: #16a34a;
+  border-color: #15803d;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+}
 .dot.connecting {
   background: #a1a1aa;
   border-color: #71717a;
@@ -225,8 +229,8 @@ button, input, select, textarea {
   animation: dot-pulse 1.1s ease-in-out infinite;
 }
 .dot.error {
-  border-style: dashed;
-  background: transparent;
+  border-color: #dc2626;
+  background: #ef4444;
 }
 @keyframes dot-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }

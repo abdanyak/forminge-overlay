@@ -340,6 +340,7 @@ pub enum WsMessage {
         state: RuntimeState,
     },
     ConfigUpdated(serde_json::Value),
+    #[serde(rename = "tiktok_status")]
     TikTokStatus {
         status: TikTokStatus,
         username: Option<String>,
@@ -840,5 +841,25 @@ mod tests {
         assert_eq!(s.top_likers.len(), 1);
         assert_eq!(s.top_likers[0].user, "Alice");
         assert_eq!(s.top_likers[0].likes, 80);
+    }
+
+    #[test]
+    fn ws_message_type_names_match_frontend() {
+        let msg = WsMessage::TikTokStatus {
+            status: TikTokStatus::Connected,
+            username: Some(".forminge".to_string()),
+            room_id: Some("123".to_string()),
+            error: None,
+        };
+        let v = serde_json::to_value(&msg).unwrap();
+        assert_eq!(v["type"], "tiktok_status");
+        assert_eq!(v["data"]["status"], "connected");
+        assert_eq!(v["data"]["username"], ".forminge");
+        assert_eq!(v["data"]["room_id"], "123");
+
+        assert_eq!(serde_json::to_value(WsMessage::AlertClear).unwrap()["type"], "alert_clear");
+        assert_eq!(serde_json::to_value(WsMessage::EventsCleared).unwrap()["type"], "events_cleared");
+        assert_eq!(serde_json::to_value(WsMessage::SimStatus { running: true }).unwrap()["type"], "sim_status");
+        assert_eq!(serde_json::to_value(WsMessage::ConfigUpdated(serde_json::json!({}))).unwrap()["type"], "config_updated");
     }
 }
