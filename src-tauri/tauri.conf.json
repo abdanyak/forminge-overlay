@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_YOUR_TAURI_UPDATER_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMwODlBODUwODAxOTNBQTgKUldTb09obUFVS2lKd0p3NTUyemtNcTR0T0g5OFkvdUpOamdoZ1czcHMrZHo0czQyWTRsWGJPUWQK",
       "endpoints": [
         "https://github.com/abdanyak/forminge-overlay/releases/latest/download/latest.json"
       ]
