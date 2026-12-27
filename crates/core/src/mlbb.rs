@@ -117,6 +117,21 @@ pub fn set_manual_rank(
     state.icon_url = format!("/api/mlbb/badge/{clamped_tier}");
 }
 
+pub fn embedded_mlbb_badge_png(tier_id: u32) -> Option<&'static [u8]> {
+    match tier_id {
+        0 => Some(include_bytes!("../assets/mlbb/0_warrior.png")),
+        1 => Some(include_bytes!("../assets/mlbb/1_elite.png")),
+        3 => Some(include_bytes!("../assets/mlbb/3_grandmaster.png")),
+        4 => Some(include_bytes!("../assets/mlbb/4_epic.png")),
+        5 => Some(include_bytes!("../assets/mlbb/5_legend.png")),
+        6 => Some(include_bytes!("../assets/mlbb/6_mythic.png")),
+        7 => Some(include_bytes!("../assets/mlbb/7_mythical_honor.png")),
+        8 => Some(include_bytes!("../assets/mlbb/8_mythical_glory.png")),
+        9 => Some(include_bytes!("../assets/mlbb/9_mythical_immortal.png")),
+        _ => None,
+    }
+}
+
 pub fn render_mlbb_badge_svg(tier_id: u32) -> String {
     let (primary, secondary, glow, label) = match tier_id {
         0 => ("#78350f", "#f59e0b", "#d97706", "W"),
@@ -196,5 +211,15 @@ mod tests {
         let svg = render_mlbb_badge_svg(9);
         assert!(svg.contains("<svg"));
         assert!(svg.contains("MI"));
+    }
+
+    #[test]
+    fn embedded_png_badges_valid() {
+        for tier_id in [0u32, 1, 3, 4, 5, 6, 7, 8, 9] {
+            let bytes = embedded_mlbb_badge_png(tier_id).expect("embedded PNG expected");
+            assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "invalid PNG for tier {tier_id}");
+            assert!(bytes.len() > 20_000, "unexpectedly small PNG for tier {tier_id}");
+        }
+        assert!(embedded_mlbb_badge_png(2).is_none(), "Master falls back to SVG");
     }
 }

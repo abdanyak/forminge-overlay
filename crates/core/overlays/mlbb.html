@@ -118,7 +118,7 @@
 <body>
   <div class="stage">
     <div id="widget" class="widget">
-      <img id="rankIcon" class="rank-icon" src="/api/mlbb/badge/4" alt="MLBB Rank" />
+      <img id="rankIcon" class="rank-icon" src="/api/mlbb/badge/4?v=2" alt="MLBB Rank" />
       <div class="content">
         <div id="gameTag" class="game-tag">MOBILE LEGENDS</div>
         <div class="header-line">
@@ -186,7 +186,8 @@
         ? mlbb.tier_name
         : `${mlbb.tier_name} ${mlbb.division}`;
       tierEl.textContent = rankLabel || 'Epic III';
-      iconEl.src = mlbb.icon_url || `/api/mlbb/badge/${mlbb.tier_id ?? 4}`;
+      const baseIcon = mlbb.icon_url || `/api/mlbb/badge/${mlbb.tier_id ?? 4}`;
+      iconEl.src = baseIcon.includes('?') ? `${baseIcon}&v=2` : `${baseIcon}?v=2`;
       starsEl.textContent = `★ ${mlbb.stars ?? 0}`;
 
       if (cfg.nickname) {

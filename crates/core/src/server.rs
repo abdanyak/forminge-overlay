@@ -487,10 +487,20 @@ async fn mlbb_reset_session(State(ctx): State<AppContext>) -> Json<serde_json::V
 }
 
 async fn mlbb_badge_svg(Path(tier_id): Path<u32>) -> Response {
+    if let Some(png) = crate::mlbb::embedded_mlbb_badge_png(tier_id) {
+        return (
+            [
+                (header::CONTENT_TYPE, "image/png"),
+                (header::CACHE_CONTROL, "public, max-age=60, must-revalidate"),
+            ],
+            png,
+        )
+            .into_response();
+    }
     (
         [
             (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
-            (header::CACHE_CONTROL, "public, max-age=86400"),
+            (header::CACHE_CONTROL, "public, max-age=60, must-revalidate"),
         ],
         crate::mlbb::render_mlbb_badge_svg(tier_id),
     )
