@@ -41,6 +41,8 @@ pub struct LikesOverlayConfig {
     pub show_goal_bar: bool,
     pub show_viewer_count: bool,
     pub show_recent_liker: bool,
+    pub show_top_likers: bool,
+    pub top_likers_count: u32,
     pub heart_particles: bool,
     pub accent_color: String,
     pub bg_color: String,
@@ -60,6 +62,8 @@ impl Default for LikesOverlayConfig {
             show_goal_bar: true,
             show_viewer_count: true,
             show_recent_liker: true,
+            show_top_likers: true,
+            top_likers_count: 5,
             heart_particles: true,
             accent_color: "#111111".to_string(),
             bg_color: "#ffffff".to_string(),
@@ -420,7 +424,9 @@ impl Default for CanvasItem {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CanvasConfig {
-    pub orientation: String, // "landscape" (1280x720) | "portrait" (720x1280)
+    pub orientation: String, // "landscape" | "portrait"
+    pub width: u32,
+    pub height: u32,
     pub likes: CanvasItem,
     pub alerts: CanvasItem,
     pub valorant: CanvasItem,
@@ -431,28 +437,30 @@ impl Default for CanvasConfig {
     fn default() -> Self {
         Self {
             orientation: "landscape".to_string(),
+            width: 1920,
+            height: 1080,
             likes: CanvasItem {
                 visible: true,
-                x: 20.0,
-                y: 20.0,
+                x: 32.0,
+                y: 32.0,
                 w: 500.0,
-                h: 260.0,
+                h: 470.0,
                 scale: 1.0,
                 z: 2,
             },
             alerts: CanvasItem {
                 visible: true,
-                x: 650.0,
-                y: 18.0,
-                w: 610.0,
+                x: 1260.0,
+                y: 28.0,
+                w: 620.0,
                 h: 240.0,
                 scale: 1.0,
                 z: 4,
             },
             valorant: CanvasItem {
                 visible: true,
-                x: 20.0,
-                y: 450.0,
+                x: 32.0,
+                y: 790.0,
                 w: 500.0,
                 h: 250.0,
                 scale: 1.0,
@@ -460,10 +468,10 @@ impl Default for CanvasConfig {
             },
             avatar: CanvasItem {
                 visible: true,
-                x: 896.0,
-                y: 330.0,
-                w: 360.0,
-                h: 390.0,
+                x: 1470.0,
+                y: 580.0,
+                w: 420.0,
+                h: 480.0,
                 scale: 1.0,
                 z: 3,
             },
@@ -559,6 +567,7 @@ impl AppConfig {
         self.likes.font_size = self.likes.font_size.clamp(12, 64);
         self.likes.border_radius = self.likes.border_radius.clamp(0, 64);
         self.likes.bar_height = self.likes.bar_height.clamp(4, 40);
+        self.likes.top_likers_count = self.likes.top_likers_count.clamp(1, 10);
 
         self.alerts.bg_opacity = self.alerts.bg_opacity.clamp(0.0, 1.0);
         self.alerts.font_size = self.alerts.font_size.clamp(12, 48);
@@ -621,16 +630,30 @@ impl AppConfig {
         if self.canvas.orientation != "portrait" {
             self.canvas.orientation = "landscape".to_string();
         }
+        if self.canvas.width == 0 || self.canvas.height == 0 {
+            if self.canvas.orientation == "portrait" {
+                self.canvas.width = 720;
+                self.canvas.height = 1280;
+            } else {
+                self.canvas.width = 1280;
+                self.canvas.height = 720;
+            }
+        }
+        self.canvas.width = self.canvas.width.clamp(320, 3840);
+        self.canvas.height = self.canvas.height.clamp(320, 3840);
+        let max_w = self.canvas.width as f32;
+        let max_h = self.canvas.height as f32;
+        let max_dim = max_w.max(max_h);
         for item in [
             &mut self.canvas.likes,
             &mut self.canvas.alerts,
             &mut self.canvas.valorant,
             &mut self.canvas.avatar,
         ] {
-            item.w = item.w.clamp(120.0, 1280.0);
-            item.h = item.h.clamp(80.0, 1280.0);
-            item.x = item.x.clamp(-200.0, 1280.0);
-            item.y = item.y.clamp(-200.0, 1280.0);
+            item.w = item.w.clamp(120.0, max_dim);
+            item.h = item.h.clamp(80.0, max_dim);
+            item.x = item.x.clamp(-max_w * 0.5, max_w);
+            item.y = item.y.clamp(-max_h * 0.5, max_h);
             item.scale = item.scale.clamp(0.3, 2.5);
             item.z = item.z.clamp(0, 50);
         }

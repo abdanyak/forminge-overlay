@@ -68,6 +68,15 @@ pub fn run() {
     let logs_dir = init_logging(&data_dir, "Forminge Overlay");
 
     let run_res = tauri::Builder::default()
+        // Register single-instance FIRST so launching a second copy focuses this window and exits cleanly.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tracing::info!("Second instance detected; focusing existing window");
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -123,6 +132,7 @@ pub fn run() {
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => {
                             if let Some(win) = app.get_webview_window("main") {
+                                let _ = win.unminimize();
                                 let _ = win.show();
                                 let _ = win.set_focus();
                             }
@@ -145,6 +155,7 @@ pub fn run() {
                         } = event
                         {
                             if let Some(win) = tray.app_handle().get_webview_window("main") {
+                                let _ = win.unminimize();
                                 let _ = win.show();
                                 let _ = win.set_focus();
                             }

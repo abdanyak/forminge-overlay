@@ -76,6 +76,9 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
 
           <div className="btn-row">
             <button className="btn" onClick={() => void fire('like_burst')}>♥ Like Burst (+{count})</button>
+            <button id="sim-like-multi-btn" className="btn" onClick={() => void api.simulateMultiLikes({ users_count: Math.max(5, config.likes.top_likers_count ?? 5), min_likes: 30, max_likes: 480 })}>
+              👥 {t(lang, 'likes_sim_multi')}
+            </button>
             <button className="btn" onClick={() => void fire('join')}>{t(lang, 'ev_join')}</button>
             <button className="btn" onClick={() => void fire('follow')}>{t(lang, 'ev_follow')}</button>
             <button className="btn" onClick={() => void fire('share')}>{t(lang, 'ev_share')}</button>

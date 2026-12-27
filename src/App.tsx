@@ -41,7 +41,7 @@ export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.2.0');
+  const [version, setVersion] = useState('0.2.1');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
@@ -125,6 +125,7 @@ export function App() {
                   like_count: msg.data.total ?? prev.like_count,
                   viewer_count: typeof msg.data.viewer_count === 'number' ? msg.data.viewer_count : prev.viewer_count,
                   recent_liker: msg.data.recent_liker === null ? null : (msg.data.recent_liker ?? prev.recent_liker),
+                  top_likers: Array.isArray(msg.data.top_likers) ? msg.data.top_likers : prev.top_likers,
                 }
               : prev
           );

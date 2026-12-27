@@ -46,8 +46,8 @@
       valorant: document.getElementById('f-valorant'),
       avatar: document.getElementById('f-avatar'),
     };
-    let cw = 1280;
-    let ch = 720;
+    let cw = 1920;
+    let ch = 1080;
 
     function fit() {
       const s = Math.min(window.innerWidth / cw, window.innerHeight / ch);
@@ -57,8 +57,8 @@
     function applyCanvas(c) {
       if (!c) return;
       const portrait = c.orientation === 'portrait';
-      cw = portrait ? 720 : 1280;
-      ch = portrait ? 1280 : 720;
+      cw = Number(c.width) > 0 ? Number(c.width) : (portrait ? 720 : 1280);
+      ch = Number(c.height) > 0 ? Number(c.height) : (portrait ? 1280 : 720);
       canvas.style.width = cw + 'px';
       canvas.style.height = ch + 'px';
       for (const key of Object.keys(frames)) {

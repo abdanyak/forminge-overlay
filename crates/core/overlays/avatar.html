@@ -26,12 +26,17 @@
       display: flex;
       align-items: flex-end;
       justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      min-height: 0;
       transition: transform 95ms cubic-bezier(.22,1,.36,1), opacity 160ms ease, filter 160ms ease;
       transform-origin: center bottom;
       will-change: transform, opacity;
     }
     .avatar-wrap img {
       display: block;
+      max-width: 100%;
+      max-height: 100%;
       object-fit: contain;
       user-select: none;
       -webkit-user-drag: none;

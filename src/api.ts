@@ -68,6 +68,8 @@ export const api = {
   resetValorantSession: () => req<{ valorant: ValorantState }>('/api/valorant/reset-session', { method: 'POST' }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),
+  simulateMultiLikes: (body?: { users_count?: number; min_likes?: number; max_likes?: number }) =>
+    req<{ ok: boolean; users: number }>('/api/simulator/likes-multi', { method: 'POST', body: JSON.stringify(body ?? {}) }),
   setAutoSim: (enabled: boolean, interval_ms = 2600) =>
     req('/api/simulator/auto', { method: 'POST', body: JSON.stringify({ enabled, interval_ms }) }),
   uploadAsset: async (kind: 'image' | 'sound', file: File) => {

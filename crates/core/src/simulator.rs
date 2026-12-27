@@ -14,6 +14,8 @@ const SAMPLE_USERS: &[&str] = &[
     "AlyaStreams",
     "FajarClutch",
     "MikaVibes",
+    "RakaFPS",
+    "CitraPlayz",
 ];
 
 const SAMPLE_GIFTS: &[(&str, u64)] = &[
@@ -45,6 +47,38 @@ pub fn random_gift() -> (&'static str, u64) {
     }
 }
 
+pub async fn simulate_multi_likes(
+    ctx: &AppContext,
+    users_count: usize,
+    min_likes: u64,
+    max_likes: u64,
+) -> usize {
+    let total_users = users_count.clamp(1, SAMPLE_USERS.len());
+    let lo = min_likes.clamp(1, 50_000);
+    let hi = max_likes.max(lo).clamp(1, 50_000);
+
+    // Shuffle indices before any await so rand::rng() isn't held across await points.
+    let picks: Vec<(String, u64)> = {
+        let mut rng = rand::rng();
+        let mut names: Vec<&str> = SAMPLE_USERS.to_vec();
+        for i in (1..names.len()).rev() {
+            let j = rng.random_range(0..=i);
+            names.swap(i, j);
+        }
+        names
+            .into_iter()
+            .take(total_users)
+            .map(|name| (name.to_string(), rng.random_range(lo..=hi)))
+            .collect()
+    };
+
+    let fired = picks.len();
+    for (name, delta) in picks {
+        ctx.handle_like(delta, None, Some(name), true).await;
+    }
+    fired
+}
+
 pub async fn trigger_simulated_event(
     ctx: &AppContext,
     event: &str,
@@ -62,7 +96,11 @@ pub async fn trigger_simulated_event(
     match event {
         "like" | "like_burst" => {
             let delta = count.unwrap_or(25).clamp(1, 50_000);
-            ctx.handle_like(delta, None, explicit_user, true).await;
+            ctx.handle_like(delta, None, Some(u), true).await;
+        }
+        "like_multi" => {
+            let n = count.unwrap_or(6).clamp(1, 12) as usize;
+            simulate_multi_likes(ctx, n, 25, 320).await;
         }
         "join" => {
             ctx.handle_social_event(AlertKind::Join, u, None, 1, 0, 0, None, true)

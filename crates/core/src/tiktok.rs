@@ -42,6 +42,7 @@ async fn set_status(
         } else if status == TikTokStatus::Disconnected {
             state.tiktok_username = None;
             state.tiktok_room_id = None;
+            state.clear_simulated_likers();
             state.recent_liker = None;
             state.last_tiktok_total_likes = 0;
         }
@@ -65,16 +66,17 @@ pub async fn disconnect(ctx: &AppContext) {
         let _ = tx.send(true);
     }
     set_status(ctx, TikTokStatus::Disconnected, None, None).await;
-    let (total, goal, viewers) = {
+    let (total, goal, viewers, top_likers) = {
         let cfg = ctx.config.read().await;
         let s = ctx.state.read().await;
-        (s.like_count, cfg.likes.goal, s.viewer_count)
+        (s.like_count, cfg.likes.goal, s.viewer_count, s.top_likers.clone())
     };
     ctx.broadcast(WsMessage::Likes {
         total,
         delta: 0,
         goal,
         recent_liker: None,
+        top_likers,
         viewer_count: viewers,
     });
 }
@@ -143,11 +145,22 @@ pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String
         };
 
         set_status(&ctx, TikTokStatus::Connected, Some(clean.clone()), None).await;
-        {
+        let (total, goal, viewers, top_likers) = {
+            let cfg = ctx.config.read().await;
             let mut state = ctx.state.write().await;
+            state.clear_simulated_likers();
             let entry = state.push_log("system", format!("@{clean}"), "Connected to TikTok LIVE", false);
             ctx.broadcast(WsMessage::EventLog(entry));
-        }
+            (state.like_count, cfg.likes.goal, state.viewer_count, state.top_likers.clone())
+        };
+        ctx.broadcast(WsMessage::Likes {
+            total,
+            delta: 0,
+            goal,
+            recent_liker: None,
+            top_likers,
+            viewer_count: viewers,
+        });
 
         loop {
             let next = tokio::select! {
@@ -250,17 +263,18 @@ async fn handle_tiktok_event(ctx: &AppContext, event: TikTokLiveEvent) {
         }
         TikTokLiveEvent::RoomUserSeq(msg) => {
             let viewers = msg.viewer_count.max(0) as u64;
-            let (total, goal, recent_liker) = {
+            let (total, goal, recent_liker, top_likers) = {
                 let cfg = ctx.config.read().await;
                 let mut state = ctx.state.write().await;
                 state.viewer_count = viewers;
-                (state.like_count, cfg.likes.goal, state.recent_liker.clone())
+                (state.like_count, cfg.likes.goal, state.recent_liker.clone(), state.top_likers.clone())
             };
             ctx.broadcast(WsMessage::Likes {
                 total,
                 delta: 0,
                 goal,
                 recent_liker,
+                top_likers,
                 viewer_count: viewers,
             });
         }

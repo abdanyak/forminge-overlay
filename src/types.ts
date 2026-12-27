@@ -23,6 +23,8 @@ export interface LikesOverlayConfig {
   show_goal_bar: boolean;
   show_viewer_count: boolean;
   show_recent_liker: boolean;
+  show_top_likers: boolean;
+  top_likers_count: number;
   heart_particles: boolean;
   accent_color: string;
   bg_color: string;
@@ -157,6 +159,8 @@ export interface CanvasItem {
 
 export interface CanvasConfig {
   orientation: 'landscape' | 'portrait';
+  width: number;
+  height: number;
   likes: CanvasItem;
   alerts: CanvasItem;
   valorant: CanvasItem;
@@ -238,11 +242,17 @@ export interface ChatEntry {
   timestamp: string;
 }
 
+export interface LikerStat {
+  user: string;
+  likes: number;
+}
+
 export interface RuntimeState {
   like_count: number;
   last_tiktok_total_likes: number;
   viewer_count: number;
   recent_liker: string | null;
+  top_likers: LikerStat[];
   tiktok_status: 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
   tiktok_username: string | null;
   tiktok_room_id: string | null;

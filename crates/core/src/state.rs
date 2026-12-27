@@ -1,13 +1,25 @@
 use crate::config::AppConfig;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, watch, RwLock};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LikerStat {
+    pub user: String,
+    pub likes: u64,
+}
+
+#[derive(Debug, Clone)]
+struct LikerEntry {
+    likes: u64,
+    simulated: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -140,6 +152,8 @@ pub struct PersistedSession {
     pub like_count: u64,
     pub counters: SessionCounters,
     pub valorant: ValorantState,
+    #[serde(default)]
+    pub real_likers: Vec<LikerStat>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -148,6 +162,10 @@ pub struct RuntimeState {
     pub last_tiktok_total_likes: u64,
     pub viewer_count: u64,
     pub recent_liker: Option<String>,
+    #[serde(default)]
+    pub top_likers: Vec<LikerStat>,
+    #[serde(skip)]
+    liker_totals: HashMap<String, LikerEntry>,
     pub tiktok_status: TikTokStatus,
     pub tiktok_username: Option<String>,
     pub tiktok_room_id: Option<String>,
@@ -166,6 +184,8 @@ impl Default for RuntimeState {
             last_tiktok_total_likes: 0,
             viewer_count: 0,
             recent_liker: None,
+            top_likers: Vec::new(),
+            liker_totals: HashMap::new(),
             tiktok_status: TikTokStatus::Disconnected,
             tiktok_username: None,
             tiktok_room_id: None,
@@ -180,6 +200,61 @@ impl Default for RuntimeState {
 }
 
 impl RuntimeState {
+    pub fn record_liker(&mut self, user: &str, delta: u64, simulated: bool) {
+        let name = user.trim();
+        if name.is_empty() || delta == 0 {
+            return;
+        }
+        // Keep map bounded so long streams never grow unboundedly.
+        if self.liker_totals.len() >= 500 && !self.liker_totals.contains_key(name) {
+            if let Some(min_key) = self
+                .liker_totals
+                .iter()
+                .min_by_key(|(_, v)| v.likes)
+                .map(|(k, _)| k.clone())
+            {
+                self.liker_totals.remove(&min_key);
+            }
+        }
+        let entry = self.liker_totals.entry(name.to_string()).or_insert(LikerEntry {
+            likes: 0,
+            simulated,
+        });
+        entry.likes = entry.likes.saturating_add(delta);
+        if !simulated {
+            entry.simulated = false;
+        }
+        self.recompute_top_likers();
+    }
+
+    pub fn recompute_top_likers(&mut self) {
+        let mut items: Vec<LikerStat> = self
+            .liker_totals
+            .iter()
+            .map(|(user, entry)| LikerStat {
+                user: user.clone(),
+                likes: entry.likes,
+            })
+            .collect();
+        items.sort_by(|a, b| b.likes.cmp(&a.likes).then_with(|| a.user.cmp(&b.user)));
+        items.truncate(10);
+        self.top_likers = items;
+    }
+
+    pub fn clear_all_likers(&mut self) {
+        self.liker_totals.clear();
+        self.top_likers.clear();
+        self.recent_liker = None;
+    }
+
+    pub fn clear_simulated_likers(&mut self) {
+        self.liker_totals.retain(|_, v| !v.simulated);
+        self.recompute_top_likers();
+        if self.top_likers.is_empty() {
+            self.recent_liker = None;
+        }
+    }
+
     pub fn push_log(&mut self, kind: impl Into<String>, user: impl Into<String>, detail: impl Into<String>, simulated: bool) -> EventLogEntry {
         let entry = EventLogEntry {
             id: uuid::Uuid::new_v4().to_string(),
@@ -204,16 +279,41 @@ impl RuntimeState {
                 state.like_count = saved.like_count;
                 state.counters = saved.counters;
                 state.valorant = saved.valorant;
+                for liker in saved.real_likers {
+                    if !liker.user.trim().is_empty() && liker.likes > 0 {
+                        state.liker_totals.insert(
+                            liker.user,
+                            LikerEntry {
+                                likes: liker.likes,
+                                simulated: false,
+                            },
+                        );
+                    }
+                }
+                state.recompute_top_likers();
             }
         }
         state
     }
 
     pub fn save_session(&self, data_dir: &Path) {
+        let mut real_likers: Vec<LikerStat> = self
+            .liker_totals
+            .iter()
+            .filter(|(_, v)| !v.simulated)
+            .map(|(user, v)| LikerStat {
+                user: user.clone(),
+                likes: v.likes,
+            })
+            .collect();
+        real_likers.sort_by(|a, b| b.likes.cmp(&a.likes).then_with(|| a.user.cmp(&b.user)));
+        real_likers.truncate(50);
+
         let saved = PersistedSession {
             like_count: self.like_count,
             counters: self.counters.clone(),
             valorant: self.valorant.clone(),
+            real_likers,
         };
         if fs::create_dir_all(data_dir).is_ok() {
             let path = session_file_path(data_dir);
@@ -251,6 +351,7 @@ pub enum WsMessage {
         delta: u64,
         goal: u64,
         recent_liker: Option<String>,
+        top_likers: Vec<LikerStat>,
         viewer_count: u64,
     },
     Alert(AlertPayload),
@@ -368,7 +469,7 @@ impl AppContext {
     }
 
     pub async fn handle_like(&self, delta: u64, authoritative_total: Option<u64>, user: Option<String>, simulated: bool) {
-        let (total, actual_delta, goal, viewers, broadcast_liker) = {
+        let (total, actual_delta, goal, viewers, broadcast_liker, top_likers) = {
             let cfg = self.config.read().await;
             let mut state = self.state.write().await;
             let actual_delta = if let Some(auth_total) = authoritative_total {
@@ -389,15 +490,17 @@ impl AppContext {
                 state.like_count = state.like_count.saturating_add(delta);
                 delta
             };
-            // Only track recent_liker from real TikTok Live events so Simulator tests
-            // never leave dummy viewer names stuck on the live overlay.
-            let broadcast_liker = if !simulated {
-                if let Some(ref u) = user {
-                    if !u.is_empty() {
-                        state.recent_liker = Some(u.clone());
-                    }
+            // Track recent_liker and top_likers for real live streams and explicit user simulations.
+            // Simulated entries are flagged so they never persist across restarts or leak into live connects.
+            let broadcast_liker = if let Some(ref u) = user {
+                let clean = u.trim();
+                if !clean.is_empty() {
+                    state.record_liker(clean, actual_delta, simulated);
+                    state.recent_liker = Some(clean.to_string());
+                    Some(clean.to_string())
+                } else {
+                    None
                 }
-                user.clone()
             } else {
                 None
             };
@@ -408,7 +511,14 @@ impl AppContext {
                 simulated,
             );
             let _ = self.ws_tx.send(WsMessage::EventLog(entry));
-            (state.like_count, actual_delta, cfg.likes.goal, state.viewer_count, broadcast_liker)
+            (
+                state.like_count,
+                actual_delta,
+                cfg.likes.goal,
+                state.viewer_count,
+                broadcast_liker,
+                state.top_likers.clone(),
+            )
         };
 
         self.broadcast(WsMessage::Likes {
@@ -416,6 +526,7 @@ impl AppContext {
             delta: actual_delta,
             goal,
             recent_liker: broadcast_liker,
+            top_likers,
             viewer_count: viewers,
         });
         if !simulated {
@@ -654,5 +765,30 @@ impl AppContext {
             simulated,
             timestamp: now,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn top_likers_ranks_and_clears_simulated_only() {
+        let mut s = RuntimeState::default();
+        s.record_liker("Alice", 50, false);
+        s.record_liker("Bob", 120, true);
+        s.record_liker("Alice", 30, false);
+        s.record_liker("Cara", 200, true);
+        assert_eq!(s.top_likers.len(), 3);
+        assert_eq!(s.top_likers[0].user, "Cara");
+        assert_eq!(s.top_likers[0].likes, 200);
+        assert_eq!(s.top_likers[1].user, "Bob");
+        assert_eq!(s.top_likers[2].user, "Alice");
+        assert_eq!(s.top_likers[2].likes, 80);
+
+        s.clear_simulated_likers();
+        assert_eq!(s.top_likers.len(), 1);
+        assert_eq!(s.top_likers[0].user, "Alice");
+        assert_eq!(s.top_likers[0].likes, 80);
     }
 }

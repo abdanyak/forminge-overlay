@@ -3,7 +3,7 @@ use crate::assets::{
     validate_and_save_asset, AssetKind, MAX_UPLOAD_BYTES,
 };
 use crate::config::AppConfig;
-use crate::simulator::{start_auto_sim, stop_auto_sim, trigger_simulated_event};
+use crate::simulator::{simulate_multi_likes, start_auto_sim, stop_auto_sim, trigger_simulated_event};
 use crate::state::{AlertQueueCommand, AppContext, WsMessage, APP_VERSION};
 use crate::tiktok;
 use crate::updater::check_github_release;
@@ -85,6 +85,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/valorant/badge/{tier_id}", get(valorant_badge_svg))
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
+        .route("/simulator/likes-multi", post(simulator_likes_multi))
         .route("/counters/reset", post(counters_reset))
         .route("/events/clear", post(events_clear))
         .route("/tts/speak", get(tts_speak))
@@ -174,15 +175,16 @@ async fn update_config(
 
     ctx.broadcast(WsMessage::ConfigUpdated(public_json));
 
-    let (total, recent_liker, viewers) = {
+    let (total, recent_liker, viewers, top_likers) = {
         let s = ctx.state.read().await;
-        (s.like_count, s.recent_liker.clone(), s.viewer_count)
+        (s.like_count, s.recent_liker.clone(), s.viewer_count, s.top_likers.clone())
     };
     ctx.broadcast(WsMessage::Likes {
         total,
         delta: 0,
         goal: new_goal,
         recent_liker,
+        top_likers,
         viewer_count: viewers,
     });
 
@@ -223,18 +225,19 @@ async fn likes_adjust(
     State(ctx): State<AppContext>,
     Json(body): Json<AdjustLikesBody>,
 ) -> Json<serde_json::Value> {
-    let (total, goal, recent_liker, viewers) = {
+    let (total, goal, recent_liker, viewers, top_likers) = {
         let cfg = ctx.config.read().await;
         let mut s = ctx.state.write().await;
         let next = (s.like_count as i64).saturating_add(body.delta).max(0) as u64;
         s.like_count = next;
-        (s.like_count, cfg.likes.goal, s.recent_liker.clone(), s.viewer_count)
+        (s.like_count, cfg.likes.goal, s.recent_liker.clone(), s.viewer_count, s.top_likers.clone())
     };
     ctx.broadcast(WsMessage::Likes {
         total,
         delta: if body.delta > 0 { body.delta as u64 } else { 0 },
         goal,
         recent_liker,
+        top_likers,
         viewer_count: viewers,
     });
     ctx.persist_session().await;
@@ -247,7 +250,7 @@ async fn likes_reset(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
         let mut s = ctx.state.write().await;
         s.like_count = 0;
         s.last_tiktok_total_likes = 0;
-        s.recent_liker = None;
+        s.clear_all_likers();
         (cfg.likes.goal, s.viewer_count)
     };
     ctx.broadcast(WsMessage::Likes {
@@ -255,6 +258,7 @@ async fn likes_reset(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
         delta: 0,
         goal,
         recent_liker: None,
+        top_likers: Vec::new(),
         viewer_count: viewers,
     });
     ctx.persist_session().await;
@@ -446,6 +450,33 @@ async fn simulator_auto(
         stop_auto_sim(&ctx).await;
     }
     Json(serde_json::json!({ "running": body.enabled }))
+}
+
+#[derive(Deserialize)]
+struct SimulatorLikesMultiBody {
+    users_count: Option<usize>,
+    min_likes: Option<u64>,
+    max_likes: Option<u64>,
+}
+
+async fn simulator_likes_multi(
+    State(ctx): State<AppContext>,
+    body: Option<Json<SimulatorLikesMultiBody>>,
+) -> Json<serde_json::Value> {
+    let default_n = {
+        let cfg = ctx.config.read().await;
+        cfg.likes.top_likers_count.max(5) as usize
+    };
+    let (users_count, min_likes, max_likes) = match body {
+        Some(Json(b)) => (
+            b.users_count.unwrap_or(default_n),
+            b.min_likes.unwrap_or(25),
+            b.max_likes.unwrap_or(320),
+        ),
+        None => (default_n, 25, 320),
+    };
+    let simulated_users = simulate_multi_likes(&ctx, users_count, min_likes, max_likes).await;
+    Json(serde_json::json!({ "ok": true, "users": simulated_users }))
 }
 
 async fn upload_asset(
