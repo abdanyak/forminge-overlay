@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, wsUrl } from './api';
+import { api, isTauri, runTauriUpdater, wsUrl } from './api';
 import {
   IconBell,
   IconHeart,
@@ -17,7 +17,7 @@ import { LikesPage } from './pages/LikesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { ValorantPage } from './pages/ValorantPage';
-import type { AppConfig, Language, PageId, RuntimeState } from './types';
+import type { AppConfig, Language, PageId, RuntimeState, UpdateCheckResult } from './types';
 
 const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: TranslationKey; icon: () => React.JSX.Element }> = [
   { id: 'dashboard', label: 'nav_dashboard', descKey: 'dash_desc', icon: IconHome },
@@ -33,9 +33,11 @@ export function App() {
   const [page, setPage] = useState<PageId>('dashboard');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
-  const [version, setVersion] = useState('0.1.0');
+  const [version, setVersion] = useState('0.1.2');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const notify = useCallback((msg: string) => {
@@ -58,6 +60,15 @@ export function App() {
         setConfig(cfg);
         setState(st.state);
         setVersion(st.version);
+
+        if (cfg.updater.auto_check) {
+          void api
+            .checkUpdate()
+            .then((res) => {
+              if (mounted && res.update_available) setAvailableUpdate(res);
+            })
+            .catch(() => {});
+        }
       } catch (e) {
         if (mounted) notify(e instanceof Error ? e.message : 'Cannot reach local backend server');
       }
@@ -100,7 +111,7 @@ export function App() {
                   ...prev,
                   like_count: msg.data.total ?? prev.like_count,
                   viewer_count: typeof msg.data.viewer_count === 'number' ? msg.data.viewer_count : prev.viewer_count,
-                  recent_liker: msg.data.recent_liker ?? prev.recent_liker,
+                  recent_liker: msg.data.recent_liker === null ? null : (msg.data.recent_liker ?? prev.recent_liker),
                 }
               : prev
           );
@@ -113,6 +124,7 @@ export function App() {
                   tiktok_username: msg.data.username ?? null,
                   tiktok_room_id: msg.data.room_id ?? null,
                   tiktok_error: msg.data.error ?? null,
+                  recent_liker: msg.data.status === 'connected' ? prev.recent_liker : null,
                 }
               : prev
           );
@@ -147,15 +159,38 @@ export function App() {
 
   const lang: Language = config?.language || 'id';
   const currentNav = NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0];
-
   const statusKey = (`status_${state?.tiktok_status || 'disconnected'}`) as TranslationKey;
+
+  async function handleBannerUpdate() {
+    setInstallingUpdate(true);
+    try {
+      if (isTauri()) {
+        const res = await runTauriUpdater();
+        if (res.status === 'unavailable' && availableUpdate?.release_url) {
+          window.open(availableUpdate.release_url, '_blank', 'noreferrer');
+        } else if (res.error) {
+          notify(res.error);
+        }
+      } else if (availableUpdate?.release_url) {
+        window.open(availableUpdate.release_url, '_blank', 'noreferrer');
+      }
+    } finally {
+      setInstallingUpdate(false);
+    }
+  }
 
   if (!config || !state) {
     return (
-      <div style={{ height: '100vh', display: 'grid', placeItems: 'center', background: '#f7f7f5', color: '#4a4a4a', gap: 12 }}>
+      <div style={{ height: '100vh', display: 'grid', placeItems: 'center', background: '#f4f4f5', color: '#52525b', gap: 12 }}>
         <div style={{ textAlign: 'center' }}>
-          <img src="/logo.png" alt="Forminge" style={{ width: 72, height: 72, borderRadius: 18, marginBottom: 12, border: '3px solid #111', boxShadow: '4px 4px 0 #111' }} />
-          <div style={{ fontWeight: 700, fontSize: 18, color: '#111111', fontFamily: 'var(--font-display)' }}>Forminge Overlay</div>
+          <img
+            src="/logo.png"
+            alt="Forminge"
+            style={{ width: 64, height: 64, borderRadius: 14, marginBottom: 14, border: '1.5px solid #18181b', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}
+          />
+          <div style={{ fontWeight: 800, fontSize: 17, color: '#09090b', fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>
+            Forminge Overlay
+          </div>
           <div style={{ fontSize: 12.5, marginTop: 4 }}>Connecting to local Rust engine...</div>
         </div>
       </div>
@@ -215,6 +250,30 @@ export function App() {
       </aside>
 
       <main className="main-col">
+        {availableUpdate?.update_available && (
+          <div className="update-banner">
+            <span>
+              {t(lang, 'set_update_found')} <strong>v{availableUpdate.latest_version}</strong>
+            </span>
+            <div className="btn-row">
+              <button
+                className="btn btn-sm"
+                onClick={() => void handleBannerUpdate()}
+                disabled={installingUpdate}
+              >
+                {installingUpdate ? '...' : t(lang, 'set_install_update')}
+              </button>
+              <button
+                className="btn btn-sm"
+                style={{ background: 'transparent', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
+                onClick={() => setAvailableUpdate(null)}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
+
         <header className="topbar">
           <div className="topbar-title">
             <h1>{t(lang, currentNav.label)}</h1>

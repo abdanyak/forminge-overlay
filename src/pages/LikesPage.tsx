@@ -87,7 +87,7 @@ export function LikesPage({ lang, config, likeCount, onSaveConfig, notify }: Pro
             </div>
             <div className="field">
               <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
-              <input className="range" type="range" min={12} max={34} value={draft.font_size} onChange={(e) => patch({ font_size: Number(e.target.value) })} />
+              <input className="range" type="range" min={16} max={44} value={draft.font_size} onChange={(e) => patch({ font_size: Number(e.target.value) })} />
             </div>
             <div className="field">
               <label className="label">{t(lang, 'border_radius')} ({draft.border_radius}px)</label>
@@ -98,7 +98,7 @@ export function LikesPage({ lang, config, likeCount, onSaveConfig, notify }: Pro
           <div className="field-row">
             <div className="field">
               <label className="label">{t(lang, 'likes_bar_height')} ({draft.bar_height}px)</label>
-              <input className="range" type="range" min={4} max={28} value={draft.bar_height} onChange={(e) => patch({ bar_height: Number(e.target.value) })} />
+              <input className="range" type="range" min={6} max={32} value={draft.bar_height} onChange={(e) => patch({ bar_height: Number(e.target.value) })} />
             </div>
             <div className="field">
               <label className="label">{t(lang, 'likes_position')}</label>

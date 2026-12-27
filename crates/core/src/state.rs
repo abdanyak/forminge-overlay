@@ -332,7 +332,7 @@ impl AppContext {
     }
 
     pub async fn handle_like(&self, delta: u64, authoritative_total: Option<u64>, user: Option<String>, simulated: bool) {
-        let (total, actual_delta, goal, viewers) = {
+        let (total, actual_delta, goal, viewers, broadcast_liker) = {
             let cfg = self.config.read().await;
             let mut state = self.state.write().await;
             let actual_delta = if let Some(auth_total) = authoritative_total {
@@ -353,11 +353,18 @@ impl AppContext {
                 state.like_count = state.like_count.saturating_add(delta);
                 delta
             };
-            if let Some(ref u) = user {
-                if !u.is_empty() {
-                    state.recent_liker = Some(u.clone());
+            // Only track recent_liker from real TikTok Live events so Simulator tests
+            // never leave dummy viewer names stuck on the live overlay.
+            let broadcast_liker = if !simulated {
+                if let Some(ref u) = user {
+                    if !u.is_empty() {
+                        state.recent_liker = Some(u.clone());
+                    }
                 }
-            }
+                user.clone()
+            } else {
+                None
+            };
             let entry = state.push_log(
                 "like",
                 user.clone().unwrap_or_else(|| "Viewer".to_string()),
@@ -365,17 +372,19 @@ impl AppContext {
                 simulated,
             );
             let _ = self.ws_tx.send(WsMessage::EventLog(entry));
-            (state.like_count, actual_delta, cfg.likes.goal, state.viewer_count)
+            (state.like_count, actual_delta, cfg.likes.goal, state.viewer_count, broadcast_liker)
         };
 
         self.broadcast(WsMessage::Likes {
             total,
             delta: actual_delta,
             goal,
-            recent_liker: user,
+            recent_liker: broadcast_liker,
             viewer_count: viewers,
         });
-        self.persist_session().await;
+        if !simulated {
+            self.persist_session().await;
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

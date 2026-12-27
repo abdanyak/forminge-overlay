@@ -73,7 +73,7 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             {state.like_count.toLocaleString('en-US')}
           </div>
           <div className="stat-meta">
-            / {config.likes.goal.toLocaleString('en-US')} ({Math.min(100, Math.round((state.like_count / Math.max(1, config.likes.goal)) * 100))}%)
+            / {config.likes.goal.toLocaleString('en-US')} {lang === 'en' ? 'likes' : 'tap'}
           </div>
         </div>
         <div className="stat-card">

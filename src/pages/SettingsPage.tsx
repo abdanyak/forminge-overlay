@@ -233,13 +233,13 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
 
         <pre
           style={{
-            background: '#fafaf8',
-            border: '2px solid #111111',
+            background: '#fafafa',
+            border: '1px solid #d4d4d8',
             borderRadius: 10,
-            padding: 12,
+            padding: 13,
             fontFamily: 'var(--font-mono)',
             fontSize: 11.5,
-            lineHeight: 1.45,
+            lineHeight: 1.5,
             maxHeight: 240,
             overflow: 'auto',
             whiteSpace: 'pre-wrap',

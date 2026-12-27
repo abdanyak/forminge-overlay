@@ -164,6 +164,11 @@ export function ValorantPage({ lang, config, valorant, onSaveConfig, notify }: P
               </div>
             </div>
 
+            <div className="field">
+              <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
+              <input className="range" type="range" min={16} max={36} value={draft.font_size} onChange={(e) => patch({ font_size: Number(e.target.value) })} />
+            </div>
+
             <div className="grid-2">
               {(
                 [

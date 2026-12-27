@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function SimulatorPage({ lang, config, state, notify }: Props) {
-  const [user, setUser] = useState('RizkyGaming');
+  const [user, setUser] = useState('');
   const [giftName, setGiftName] = useState('Galaxy');
   const [count, setCount] = useState(5);
   const [diamonds, setDiamonds] = useState(500);
@@ -46,7 +46,12 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
           <div className="field-row">
             <div className="field">
               <label className="label">{t(lang, 'sim_custom_user')}</label>
-              <input className="input" value={user} onChange={(e) => setUser(e.target.value)} />
+              <input
+                className="input"
+                value={user}
+                placeholder={lang === 'en' ? 'Optional (random if empty)' : 'Opsional (kosong = acak)'}
+                onChange={(e) => setUser(e.target.value)}
+              />
             </div>
             <div className="field">
               <label className="label">{t(lang, 'sim_gift_name')}</label>

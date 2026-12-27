@@ -54,14 +54,15 @@ pub async fn trigger_simulated_event(
     diamonds: Option<u64>,
     months: Option<u64>,
 ) -> Result<(), String> {
-    let u = user
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(random_user);
+    let explicit_user = user
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let u = explicit_user.clone().unwrap_or_else(random_user);
 
     match event {
         "like" | "like_burst" => {
             let delta = count.unwrap_or(25).clamp(1, 50_000);
-            ctx.handle_like(delta, None, Some(u), true).await;
+            ctx.handle_like(delta, None, explicit_user, true).await;
         }
         "join" => {
             ctx.handle_social_event(AlertKind::Join, u, None, 1, 0, 0, None, true)

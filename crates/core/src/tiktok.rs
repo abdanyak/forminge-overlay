@@ -42,6 +42,8 @@ async fn set_status(
         } else if status == TikTokStatus::Disconnected {
             state.tiktok_username = None;
             state.tiktok_room_id = None;
+            state.recent_liker = None;
+            state.last_tiktok_total_likes = 0;
         }
         state.tiktok_error = error.clone();
         state.tiktok_room_id.clone()
@@ -63,6 +65,18 @@ pub async fn disconnect(ctx: &AppContext) {
         let _ = tx.send(true);
     }
     set_status(ctx, TikTokStatus::Disconnected, None, None).await;
+    let (total, goal, viewers) = {
+        let cfg = ctx.config.read().await;
+        let s = ctx.state.read().await;
+        (s.like_count, cfg.likes.goal, s.viewer_count)
+    };
+    ctx.broadcast(WsMessage::Likes {
+        total,
+        delta: 0,
+        goal,
+        recent_liker: None,
+        viewer_count: viewers,
+    });
 }
 
 pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String> {

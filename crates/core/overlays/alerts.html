@@ -10,26 +10,29 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
     .stage {
       width: 100%; height: 100%;
       display: flex;
       justify-content: center;
-      padding: 24px;
+      padding: 20px;
       align-items: flex-start;
     }
     .stage.pos-center { align-items: center; }
     .stage.pos-bottom { align-items: flex-end; }
     .alert-card {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 15px;
-      max-width: 520px;
-      min-width: 300px;
-      padding: 14px 20px;
-      border: 2.5px solid #111111;
-      box-shadow: 5px 5px 0 #111111;
+      gap: 16px;
+      max-width: 560px;
+      min-width: 320px;
+      padding: 16px 22px;
+      border: 1.5px solid rgba(24, 24, 27, 0.14);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 18px 44px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(12px);
+      overflow: hidden;
       opacity: 0;
       pointer-events: none;
       transform: translateY(-20px) scale(0.95);
@@ -50,8 +53,8 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.65); }
-      70% { opacity: 1; transform: scale(1.04); }
+      0% { opacity: 0; transform: scale(0.68); }
+      70% { opacity: 1; transform: scale(1.03); }
       100% { opacity: 1; transform: scale(1); }
     }
     @keyframes fadeIn {
@@ -64,37 +67,37 @@
     }
 
     .icon-box {
-      width: 48px; height: 48px;
-      border-radius: 14px;
+      width: 56px; height: 56px;
+      border-radius: 16px;
       display: grid; place-items: center;
       flex-shrink: 0;
       overflow: hidden;
-      background: #1e293b;
+      background: #111111;
       position: relative;
     }
     .icon-box img { width: 100%; height: 100%; object-fit: cover; }
-    .icon-box svg { width: 24px; height: 24px; fill: #fff; }
+    .icon-box svg { width: 28px; height: 28px; fill: #fff; }
     .body { min-width: 0; flex: 1; }
     .kind-row {
-      display: flex; align-items: center; gap: 8px;
-      margin-bottom: 3px;
+      display: flex; align-items: center; gap: 9px;
+      margin-bottom: 4px;
     }
     .kind-label {
-      font-size: 0.7em;
+      font-size: 0.78em;
       font-weight: 800;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
     .pill {
-      font-size: 0.68em;
+      font-size: 0.78em;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 2px 9px;
       border-radius: 999px;
       color: #fff;
       font-variant-numeric: tabular-nums;
     }
     .message {
-      font-size: 1.05em;
+      font-size: 1.18em;
       font-weight: 700;
       line-height: 1.28;
       word-break: break-word;
@@ -102,7 +105,7 @@
     .bar {
       position: absolute;
       left: 0; right: 0; bottom: 0;
-      height: 3px;
+      height: 4px;
       transform-origin: left center;
     }
   </style>
@@ -150,6 +153,15 @@
 
     let lang = 'id';
 
+    function isDarkColor(hex) {
+      const clean = (hex || '#ffffff').replace('#', '').trim();
+      if (clean.length < 6) return false;
+      const r = parseInt(clean.slice(0, 2), 16) || 255;
+      const g = parseInt(clean.slice(2, 4), 16) || 255;
+      const b = parseInt(clean.slice(4, 6), 16) || 255;
+      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+    }
+
     function applyConfig(next) {
       if (!next) return;
       lang = next.language === 'en' ? 'en' : 'id';
@@ -157,14 +169,17 @@
       cfg = next.alerts;
       stage.className = 'stage pos-' + (cfg.position || 'top');
       card.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
-      card.style.color = cfg.text_color || '#f1f5f9';
-      card.style.fontSize = (cfg.font_size || 16) + 'px';
-      card.style.borderRadius = (cfg.border_radius ?? 16) + 'px';
+      card.style.color = cfg.text_color || '#111111';
+      card.style.borderColor = isDarkColor(cfg.bg_color)
+        ? 'rgba(255, 255, 255, 0.16)'
+        : 'rgba(24, 24, 27, 0.14)';
+      card.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
+      card.style.borderRadius = (cfg.border_radius ?? 18) + 'px';
     }
 
     function renderIcon(alert) {
       iconBox.innerHTML = '';
-      iconBox.style.backgroundColor = alert.accent_color || '#14b8a6';
+      iconBox.style.backgroundColor = alert.accent_color || '#111111';
       if (cfg.show_avatar !== false && alert.avatar_url) {
         const img = document.createElement('img');
         img.src = alert.avatar_url;
@@ -202,7 +217,7 @@
 
     function showAlert(alert) {
       activeId = alert.id;
-      const accent = alert.accent_color || '#14b8a6';
+      const accent = alert.accent_color || '#111111';
       const labelMap = LABELS[lang] || LABELS.id;
       kindLabel.textContent = labelMap[alert.kind] || alert.kind.toUpperCase();
       kindLabel.style.color = accent;
@@ -224,8 +239,6 @@
 
       card.className = 'alert-card';
       void card.offsetWidth;
-      card.style.position = 'relative';
-      card.style.overflow = 'hidden';
       const anim = ['slide-up', 'slide-down', 'pop', 'fade'].includes(alert.animation) ? alert.animation : 'slide-up';
       card.classList.add('visible', 'anim-' + anim);
 

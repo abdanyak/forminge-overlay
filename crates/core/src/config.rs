@@ -65,9 +65,9 @@ impl Default for LikesOverlayConfig {
             bg_color: "#ffffff".to_string(),
             bg_opacity: 0.96,
             text_color: "#111111".to_string(),
-            font_size: 16,
-            border_radius: 16,
-            bar_height: 10,
+            font_size: 22,
+            border_radius: 18,
+            bar_height: 12,
             position: "center".to_string(),
         }
     }
@@ -127,11 +127,11 @@ impl Default for AlertsOverlayConfig {
         Self {
             enabled: true,
             delay_between_ms: 450,
-            font_size: 16,
+            font_size: 20,
             bg_color: "#ffffff".to_string(),
             bg_opacity: 0.96,
             text_color: "#111111".to_string(),
-            border_radius: 16,
+            border_radius: 18,
             position: "top".to_string(),
             show_avatar: true,
             join: AlertEventRule {
@@ -291,8 +291,8 @@ impl Default for ValorantOverlayConfig {
             bg_color: "#ffffff".to_string(),
             bg_opacity: 0.96,
             text_color: "#111111".to_string(),
-            border_radius: 16,
-            font_size: 15,
+            border_radius: 18,
+            font_size: 20,
         }
     }
 }

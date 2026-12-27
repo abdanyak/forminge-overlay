@@ -110,7 +110,7 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
             </div>
             <div className="field">
               <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
-              <input className="range" type="range" min={12} max={28} value={draft.font_size} onChange={(e) => patchGlobal({ font_size: Number(e.target.value) })} />
+              <input className="range" type="range" min={16} max={38} value={draft.font_size} onChange={(e) => patchGlobal({ font_size: Number(e.target.value) })} />
             </div>
           </div>
 

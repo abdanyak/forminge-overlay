@@ -10,7 +10,7 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
     .stage {
       width: 100%; height: 100%;
@@ -22,82 +22,87 @@
     .widget {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 14px 18px;
-      border: 2.5px solid #111111;
-      box-shadow: 5px 5px 0 #111111;
-      min-width: 260px;
-      max-width: 440px;
+      gap: 16px;
+      padding: 16px 22px;
+      border: 1.5px solid rgba(24, 24, 27, 0.14);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
+      backdrop-filter: blur(12px);
+      min-width: 300px;
+      max-width: 500px;
       width: 100%;
     }
     .widget.layout-pill {
       width: auto;
-      padding: 9px 16px;
+      padding: 11px 20px;
       border-radius: 999px !important;
-      gap: 10px;
+      gap: 12px;
     }
     .rank-icon {
-      width: 58px; height: 58px;
+      width: 68px; height: 68px;
       flex-shrink: 0;
       object-fit: contain;
     }
-    .widget.layout-compact .rank-icon { width: 46px; height: 46px; }
-    .widget.layout-pill .rank-icon { width: 34px; height: 34px; }
+    .widget.layout-compact .rank-icon { width: 54px; height: 54px; }
+    .widget.layout-pill .rank-icon { width: 42px; height: 42px; }
     .content { flex: 1; min-width: 0; }
     .header-line {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
     .tier {
       font-weight: 800;
-      font-size: 1.28em;
-      letter-spacing: -0.02em;
+      font-size: 1.42em;
+      letter-spacing: -0.025em;
       white-space: nowrap;
+      line-height: 1.1;
     }
     .rr-val {
       font-weight: 800;
-      font-size: 0.95em;
+      font-size: 1.12em;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .riot-id {
-      font-size: 0.74em;
-      opacity: 0.68;
-      margin-top: 2px;
+      font-size: 0.84em;
+      opacity: 0.65;
+      margin-top: 3px;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .bar-track {
-      margin-top: 9px;
-      height: 8px;
+      margin-top: 11px;
+      height: 10px;
       width: 100%;
       border-radius: 999px;
-      background: rgba(128,128,128,0.22);
-      border: 1.5px solid currentColor;
+      background: rgba(128, 128, 128, 0.2);
       overflow: hidden;
     }
     .bar-fill {
       height: 100%;
       border-radius: 999px;
-      transition: width 360ms ease;
+      transition: width 360ms cubic-bezier(.22,1,.36,1);
     }
     .stats-row {
-      margin-top: 9px;
+      margin-top: 11px;
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.8em;
+      gap: 12px;
+      font-size: 0.94em;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
-    .win, .loss, .net-pos, .net-neg { color: inherit; }
-    .net-zero { opacity: 0.68; }
-    .peak { opacity: 0.65; font-size: 0.9em; margin-left: auto; }
+    .wl-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.14);
+    }
+    .net-zero { opacity: 0.72; }
+    .peak { opacity: 0.68; font-size: 0.9em; margin-left: auto; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -114,7 +119,7 @@
           <div id="barFill" class="bar-fill"></div>
         </div>
         <div id="statsRow" class="stats-row">
-          <span id="wlWrap"><span id="wText" class="win">0W</span> · <span id="lText" class="loss">0L</span></span>
+          <span id="wlWrap" class="wl-pill"><span id="wText">0W</span> · <span id="lText">0L</span></span>
           <span id="netText" class="net-zero">0 RR</span>
           <span id="peakText" class="peak"></span>
         </div>
@@ -140,22 +145,34 @@
     let cfg = {};
     let val = { tier_id: 0, tier_name: 'Unranked', rr: 0, session_wins: 0, session_losses: 0, session_rr_delta: 0, peak_tier_name: '', icon_url: '/api/valorant/badge/0' };
 
+    function isDarkColor(hex) {
+      const clean = (hex || '#ffffff').replace('#', '').trim();
+      if (clean.length < 6) return false;
+      const r = parseInt(clean.slice(0, 2), 16) || 255;
+      const g = parseInt(clean.slice(2, 4), 16) || 255;
+      const b = parseInt(clean.slice(4, 6), 16) || 255;
+      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+    }
+
     function applyConfig(next) {
       if (!next || !next.valorant) return;
       cfg = next.valorant;
       const layout = cfg.layout || 'card';
       widget.className = 'widget layout-' + layout;
       widget.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
-      widget.style.color = cfg.text_color || '#f1f5f9';
-      widget.style.fontSize = (cfg.font_size || 15) + 'px';
-      widget.style.borderRadius = (cfg.border_radius ?? 16) + 'px';
-      barFill.style.backgroundColor = cfg.accent_color || '#f43f5e';
-      rrEl.style.color = cfg.accent_color || '#f43f5e';
+      widget.style.color = cfg.text_color || '#111111';
+      widget.style.borderColor = isDarkColor(cfg.bg_color)
+        ? 'rgba(255, 255, 255, 0.16)'
+        : 'rgba(24, 24, 27, 0.14)';
+      widget.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
+      widget.style.borderRadius = (cfg.border_radius ?? 18) + 'px';
+      barFill.style.backgroundColor = cfg.accent_color || '#111111';
+      rrEl.style.color = cfg.accent_color || '#111111';
       iconEl.style.display = cfg.show_rank_icon === false ? 'none' : 'block';
       riotEl.style.display = (cfg.show_riot_id !== false && layout !== 'pill' && cfg.riot_name) ? 'block' : 'none';
       riotEl.textContent = cfg.riot_name ? `${cfg.riot_name}#${cfg.riot_tag || ''}` : '';
       barTrack.style.display = (cfg.show_rr_bar === false || layout === 'pill') ? 'none' : 'block';
-      wlWrap.style.display = cfg.show_wl === false ? 'none' : 'inline';
+      wlWrap.style.display = cfg.show_wl === false ? 'none' : 'inline-block';
       netText.style.display = cfg.show_net_rr === false ? 'none' : 'inline';
       peakText.style.display = (cfg.show_peak !== false && layout === 'card') ? 'inline' : 'none';
       statsRow.style.display = (cfg.show_wl === false && cfg.show_net_rr === false && cfg.show_peak === false) ? 'none' : 'flex';
@@ -178,7 +195,7 @@
       lText.textContent = `${val.session_losses || 0}L`;
       const d = Number(val.session_rr_delta || 0);
       netText.textContent = (d > 0 ? `+${d}` : `${d}`) + ' RR';
-      netText.className = d > 0 ? 'net-pos' : (d < 0 ? 'net-neg' : 'net-zero');
+      netText.className = d === 0 ? 'net-zero' : '';
       peakText.textContent = val.peak_tier_name && val.peak_tier_name !== 'Unranked' ? `Peak: ${val.peak_tier_name}` : '';
     }
 
