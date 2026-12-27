@@ -35,7 +35,11 @@ const dict = {
     tiktok_placeholder: 'contoh: username_kamu',
     connect: 'Sambungkan',
     disconnect: 'Putuskan',
+    cancel: 'Batal',
+    open_logs_btn: 'Buka Log',
     auto_connect: 'Otomatis sambung saat aplikasi dibuka',
+    tiktok_connecting_room: 'Mencari room live TikTok...',
+    tiktok_opening_stream: 'Room ditemukan, membuka stream WebSocket...',
 
     stat_likes: 'Total Like',
     stat_follows: 'Follow',
@@ -304,7 +308,11 @@ const dict = {
     tiktok_placeholder: 'example: your_username',
     connect: 'Connect',
     disconnect: 'Disconnect',
+    cancel: 'Cancel',
+    open_logs_btn: 'Open Logs',
     auto_connect: 'Auto-connect on launch',
+    tiktok_connecting_room: 'Finding live TikTok room...',
+    tiktok_opening_stream: 'Room found, opening WebSocket stream...',
 
     stat_likes: 'Total Likes',
     stat_follows: 'Follows',

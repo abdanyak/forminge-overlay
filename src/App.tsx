@@ -40,7 +40,7 @@ export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.2.3');
+  const [version, setVersion] = useState('0.2.4');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
@@ -293,7 +293,16 @@ export function App() {
             <p>{t(lang, currentNav.descKey)}</p>
           </div>
           <div className="topbar-actions">
-            <div className="status-badge">
+            <div
+              className="status-badge"
+              title={
+                state.tiktok_error
+                  ? state.tiktok_error
+                  : state.tiktok_room_id
+                  ? `Room ID: ${state.tiktok_room_id}`
+                  : undefined
+              }
+            >
               <span className={`dot ${state.tiktok_status}`} />
               <span>
                 {t(lang, statusKey)}

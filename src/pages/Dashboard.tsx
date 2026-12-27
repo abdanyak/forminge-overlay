@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, overlayBaseUrl } from '../api';
 import { t } from '../i18n';
 import type { AppConfig, Language, RuntimeState } from '../types';
@@ -14,6 +14,31 @@ interface Props {
 export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) {
   const [username, setUsername] = useState(config.tiktok.username || '');
   const [busy, setBusy] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const hydratedRef = useRef(Boolean(config.tiktok.username));
+
+  useEffect(() => {
+    if (!hydratedRef.current && config.tiktok.username) {
+      hydratedRef.current = true;
+      setUsername(config.tiktok.username);
+    }
+  }, [config.tiktok.username]);
+
+  const isConnecting =
+    state.tiktok_status === 'connecting' || state.tiktok_status === 'reconnecting';
+  const isActive = state.tiktok_status === 'connected' || isConnecting;
+
+  useEffect(() => {
+    if (!isConnecting) {
+      setElapsedSec(0);
+      return;
+    }
+    const started = Date.now();
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isConnecting, state.tiktok_status]);
 
   const base = overlayBaseUrl(config.server_port);
   const overlayLinks = [
@@ -23,8 +48,6 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
     { key: 'url_valorant' as const, path: '/overlay/valorant' },
     { key: 'url_all' as const, path: '/overlay/all' },
   ];
-
-  const isConnected = state.tiktok_status === 'connected' || state.tiktok_status === 'connecting';
 
   async function handleConnect() {
     if (!username.trim()) return;
@@ -114,12 +137,12 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
               placeholder={t(lang, 'tiktok_placeholder')}
               onChange={(e) => setUsername(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !isConnected) void handleConnect();
+                if (e.key === 'Enter' && !isActive) void handleConnect();
               }}
             />
-            {isConnected ? (
+            {isActive ? (
               <button id="tiktok-disconnect-btn" className="btn btn-danger" onClick={handleDisconnect} disabled={busy}>
-                {t(lang, 'disconnect')}
+                {isConnecting ? t(lang, 'cancel') : t(lang, 'disconnect')}
               </button>
             ) : (
               <button id="tiktok-connect-btn" className="btn btn-primary" onClick={handleConnect} disabled={busy || !username.trim()}>
@@ -127,6 +150,19 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
               </button>
             )}
           </div>
+
+          {state.tiktok_status === 'connecting' && (
+            <div className="notice" id="tiktok-connecting-info">
+              {state.tiktok_room_id ? t(lang, 'tiktok_opening_stream') : t(lang, 'tiktok_connecting_room')}{' '}
+              {elapsedSec > 0 ? `(${elapsedSec}s)` : ''}
+            </div>
+          )}
+
+          {state.tiktok_status === 'connected' && state.tiktok_room_id && (
+            <div className="notice" id="tiktok-connected-info" style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+              ● @{state.tiktok_username} · Room ID: {state.tiktok_room_id}
+            </div>
+          )}
 
           <div className="switch-row">
             <span className="label">{t(lang, 'auto_connect')}</span>
@@ -145,7 +181,23 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             </label>
           </div>
 
-          {state.tiktok_error && <div className="notice error">{state.tiktok_error}</div>}
+          {state.tiktok_error && (
+            <div
+              className={`notice ${state.tiktok_status === 'reconnecting' ? 'warn' : 'error'}`}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+            >
+              <span>{state.tiktok_error}</span>
+              {(state.tiktok_status === 'error' || state.tiktok_status === 'reconnecting') && (
+                <button
+                  className="btn btn-sm"
+                  style={{ flexShrink: 0 }}
+                  onClick={() => void api.openLogsFolder().catch((err) => notify(String(err)))}
+                >
+                  {t(lang, 'open_logs_btn')}
+                </button>
+              )}
+            </div>
+          )}
           <div className="notice warn">{t(lang, 'tiktok_note')}</div>
         </div>
 

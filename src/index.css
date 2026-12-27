@@ -214,13 +214,23 @@ button, input, select, textarea {
 }
 
 .dot.connected { background: var(--ink); }
-.dot.connecting, .dot.reconnecting {
+.dot.connecting {
   background: #a1a1aa;
   border-color: #71717a;
+  animation: dot-pulse 1.1s ease-in-out infinite;
+}
+.dot.reconnecting {
+  background: #f59e0b;
+  border-color: #b45309;
+  animation: dot-pulse 1.1s ease-in-out infinite;
 }
 .dot.error {
   border-style: dashed;
   background: transparent;
+}
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.82); }
 }
 
 /* Main column */

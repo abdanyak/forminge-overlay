@@ -142,7 +142,7 @@ pub fn init_logging(data_dir: &Path, app_label: &str) -> PathBuf {
     let _ = ACTIVE_LOGS_DIR.set(dir.clone());
 
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,piratetok_live_rs=warn,cpal=warn"));
+        .unwrap_or_else(|_| EnvFilter::new("info,piratetok_live_rs=info,cpal=warn"));
 
     let file_handle = LOG_FILE_HANDLE.get_or_init(|| {
         let f = open_rotated_log_file(&dir, "app.log").unwrap_or_else(|_| {
