@@ -1,6 +1,15 @@
 export type Language = 'id' | 'en';
-export type AlertKind = 'join' | 'follow' | 'subscribe' | 'share' | 'gift';
-export type PageId = 'dashboard' | 'likes' | 'alerts' | 'avatar' | 'valorant' | 'simulator' | 'settings';
+export type AlertKind = 'join' | 'follow' | 'share' | 'gift';
+export type PageId =
+  | 'dashboard'
+  | 'likes'
+  | 'alerts'
+  | 'avatar'
+  | 'valorant'
+  | 'canvas'
+  | 'voice'
+  | 'simulator'
+  | 'settings';
 
 export interface TikTokConfig {
   username: string;
@@ -35,6 +44,24 @@ export interface AlertEventRule {
   sound_volume: number;
   sound_file: string | null;
   min_diamonds: number;
+  tts_enabled: boolean;
+  tts_template: string;
+}
+
+export interface CustomGiftRule {
+  id: string;
+  enabled: boolean;
+  gift_name: string;
+  match_mode: 'exact' | 'contains';
+  template: string;
+  accent_color: string;
+  duration_ms: number;
+  animation: string;
+  sound_enabled: boolean;
+  sound_volume: number;
+  sound_file: string | null;
+  tts_enabled: boolean;
+  tts_template: string;
 }
 
 export interface AlertsOverlayConfig {
@@ -52,6 +79,7 @@ export interface AlertsOverlayConfig {
   subscribe: AlertEventRule;
   share: AlertEventRule;
   gift: AlertEventRule;
+  custom_gifts: CustomGiftRule[];
 }
 
 export interface AvatarOverlayConfig {
@@ -100,6 +128,41 @@ export interface ValorantOverlayConfig {
   font_size: number;
 }
 
+export interface TtsConfig {
+  alert_tts_enabled: boolean;
+  alert_tts_private: boolean;
+  alert_tts_lang: 'id' | 'en';
+  alert_tts_volume: number;
+  alert_tts_rate: number;
+  comment_tts_enabled: boolean;
+  comment_tts_lang: 'id' | 'en';
+  comment_tts_volume: number;
+  comment_tts_rate: number;
+  comment_tts_template: string;
+  comment_tts_min_len: number;
+  comment_tts_cooldown_ms: number;
+  comment_tts_ignore_commands: boolean;
+  comment_tts_output_device: string;
+}
+
+export interface CanvasItem {
+  visible: boolean;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  scale: number;
+  z: number;
+}
+
+export interface CanvasConfig {
+  orientation: 'landscape' | 'portrait';
+  likes: CanvasItem;
+  alerts: CanvasItem;
+  valorant: CanvasItem;
+  avatar: CanvasItem;
+}
+
 export interface UpdaterConfig {
   auto_check: boolean;
   github_repo: string;
@@ -114,6 +177,8 @@ export interface AppConfig {
   alerts: AlertsOverlayConfig;
   avatar: AvatarOverlayConfig;
   valorant: ValorantOverlayConfig;
+  tts: TtsConfig;
+  canvas: CanvasConfig;
   updater: UpdaterConfig;
 }
 
@@ -160,6 +225,15 @@ export interface EventLogEntry {
   kind: string;
   user: string;
   detail: string;
+  simulated: boolean;
+  timestamp: string;
+}
+
+export interface ChatEntry {
+  id: string;
+  user: string;
+  comment: string;
+  avatar_url: string | null;
   simulated: boolean;
   timestamp: string;
 }

@@ -56,6 +56,7 @@ export const api = {
   adjustLikes: (delta: number) => req<{ like_count: number }>('/api/likes/adjust', { method: 'POST', body: JSON.stringify({ delta }) }),
   resetLikes: () => req('/api/likes/reset', { method: 'POST' }),
   resetCounters: () => req('/api/counters/reset', { method: 'POST' }),
+  clearEvents: () => req('/api/events/clear', { method: 'POST' }),
   skipAlert: () => req('/api/alerts/skip', { method: 'POST' }),
   clearAlerts: () => req('/api/alerts/clear', { method: 'POST' }),
   getAudioDevices: () => req<{ devices: string[] }>('/api/audio/devices'),

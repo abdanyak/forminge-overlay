@@ -31,7 +31,6 @@
       padding: 16px 22px;
       border: 1.5px solid rgba(24, 24, 27, 0.14);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 18px 44px rgba(0, 0, 0, 0.18);
-      backdrop-filter: blur(12px);
       overflow: hidden;
       opacity: 0;
       pointer-events: none;
@@ -201,25 +200,68 @@
       iconBox.appendChild(svg);
     }
 
-    function playSound(url, volume) {
+    let currentTts = null;
+
+    function stopMedia() {
       if (currentAudio) {
         try { currentAudio.pause(); } catch {}
         currentAudio = null;
       }
-      if (!url) return;
+      if (currentTts) {
+        try { currentTts.pause(); } catch {}
+        currentTts = null;
+      }
+    }
+
+    function playTts(text, langCode, volume, rate) {
+      if (!text) return;
+      const url = `/api/tts/speak?lang=${encodeURIComponent(langCode || 'id')}&text=${encodeURIComponent(text)}`;
       try {
         const a = new Audio(url);
-        a.volume = Math.max(0, Math.min(1, typeof volume === 'number' ? volume : 0.7));
-        currentAudio = a;
+        a.volume = Math.max(0, Math.min(1, typeof volume === 'number' ? volume : 0.85));
+        a.playbackRate = Math.max(0.6, Math.min(1.6, typeof rate === 'number' ? rate : 1));
+        currentTts = a;
         a.play().catch(() => {});
       } catch {}
+    }
+
+    function playSoundThenTts(alert) {
+      stopMedia();
+      const shouldTts = !alert.tts_private && Boolean(alert.tts_text);
+      if (alert.sound_url) {
+        try {
+          const a = new Audio(alert.sound_url);
+          a.volume = Math.max(0, Math.min(1, typeof alert.sound_volume === 'number' ? alert.sound_volume : 0.7));
+          currentAudio = a;
+          if (shouldTts) {
+            let fired = false;
+            const trigger = () => {
+              if (fired || activeId !== alert.id) return;
+              fired = true;
+              playTts(alert.tts_text, alert.tts_lang, alert.tts_volume, alert.tts_rate);
+            };
+            a.addEventListener('ended', trigger, { once: true });
+            a.addEventListener('error', trigger, { once: true });
+            setTimeout(trigger, 3500);
+          }
+          a.play().catch(() => {
+            if (shouldTts) playTts(alert.tts_text, alert.tts_lang, alert.tts_volume, alert.tts_rate);
+          });
+        } catch {
+          if (shouldTts) playTts(alert.tts_text, alert.tts_lang, alert.tts_volume, alert.tts_rate);
+        }
+      } else if (shouldTts) {
+        playTts(alert.tts_text, alert.tts_lang, alert.tts_volume, alert.tts_rate);
+      }
     }
 
     function showAlert(alert) {
       activeId = alert.id;
       const accent = alert.accent_color || '#111111';
       const labelMap = LABELS[lang] || LABELS.id;
-      kindLabel.textContent = labelMap[alert.kind] || alert.kind.toUpperCase();
+      kindLabel.textContent = alert.custom_rule_name
+        ? alert.custom_rule_name.toUpperCase()
+        : (labelMap[alert.kind] || alert.kind.toUpperCase());
       kindLabel.style.color = accent;
       accentBar.style.backgroundColor = accent;
       msgText.textContent = alert.message || alert.user;
@@ -227,10 +269,6 @@
 
       if (alert.kind === 'gift' && alert.diamonds > 0) {
         metaPill.textContent = Forminge.formatNumber(alert.diamonds) + ' 💎';
-        metaPill.style.backgroundColor = accent;
-        metaPill.style.display = 'inline-block';
-      } else if (alert.kind === 'subscribe' && alert.months > 0) {
-        metaPill.textContent = alert.months + (lang === 'en' ? ' mo' : ' bln');
         metaPill.style.backgroundColor = accent;
         metaPill.style.display = 'inline-block';
       } else {
@@ -250,8 +288,8 @@
       });
 
       const isPreviewMuted = location.search.includes('muted=1');
-      if (!isPreviewMuted && alert.sound_url) {
-        playSound(alert.sound_url, alert.sound_volume);
+      if (!isPreviewMuted) {
+        playSoundThenTts(alert);
       }
     }
 

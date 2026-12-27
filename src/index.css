@@ -250,8 +250,7 @@ button, input, select, textarea {
   gap: 16px;
   padding: 16px 28px;
   border-bottom: 1px solid var(--border-color);
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(12px);
+  background: #ffffff;
 }
 
 .topbar-title h1 {

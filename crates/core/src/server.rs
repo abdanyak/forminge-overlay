@@ -38,6 +38,7 @@ pub fn init_context(data_dir: PathBuf) -> AppContext {
 
     let ctx = AppContext::new(data_dir, config, alert_tx, audio_reload_tx, valorant_refresh_tx);
 
+    ctx.spawn_session_flusher();
     crate::alerts::spawn_alert_worker(ctx.clone(), alert_rx);
     crate::audio::spawn_audio_monitor(ctx.clone(), audio_reload_rx);
     crate::valorant::spawn_valorant_poller(ctx.clone(), valorant_refresh_rx);
@@ -85,6 +86,8 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
         .route("/counters/reset", post(counters_reset))
+        .route("/events/clear", post(events_clear))
+        .route("/tts/speak", get(tts_speak))
         .route("/assets/upload/{kind}", post(upload_asset))
         .route("/assets/{filename}", get(serve_asset))
         .route("/sounds/default/{event}", get(serve_default_sound))
@@ -526,6 +529,42 @@ async fn logs_open(State(ctx): State<AppContext>) -> Result<Json<serde_json::Val
     let dir = crate::logging::active_logs_dir(&ctx.data_dir);
     crate::logging::open_folder_in_os(&dir).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(serde_json::json!({ "logs_dir": dir.to_string_lossy().to_string() })))
+}
+
+async fn events_clear(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    {
+        let mut s = ctx.state.write().await;
+        s.recent_events.clear();
+    }
+    ctx.broadcast(WsMessage::EventsCleared);
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct TtsQuery {
+    text: String,
+    lang: Option<String>,
+}
+
+async fn tts_speak(
+    State(ctx): State<AppContext>,
+    axum::extract::Query(q): axum::extract::Query<TtsQuery>,
+) -> Response {
+    let lang = q.lang.as_deref().unwrap_or("id");
+    match crate::tts::synthesize_tts_mp3(&ctx.http_client, &q.text, lang).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, "audio/mpeg"),
+                (header::CACHE_CONTROL, "public, max-age=300"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::warn!("TTS synthesis failed: {e}");
+            (StatusCode::SERVICE_UNAVAILABLE, e).into_response()
+        }
+    }
 }
 
 async fn ws_handler(

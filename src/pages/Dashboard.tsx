@@ -82,7 +82,7 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             {state.counters.follows.toLocaleString('en-US')}
           </div>
           <div className="stat-meta">
-            Join: {state.counters.joins} · Sub: {state.counters.subscribes}
+            Join: {state.counters.joins}
           </div>
         </div>
         <div className="stat-card">
@@ -179,16 +179,28 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             <div>
               <div className="card-title">{t(lang, 'recent_feed_title')}</div>
             </div>
-            <button
-              className="btn btn-sm"
-              onClick={async () => {
-                await api.resetCounters();
-                await api.resetLikes();
-                notify(t(lang, 'saved'));
-              }}
-            >
-              {t(lang, 'reset_counters')}
-            </button>
+            <div className="btn-row">
+              <button
+                id="clear-events-btn"
+                className="btn btn-sm btn-danger"
+                onClick={async () => {
+                  await api.clearEvents();
+                  notify(t(lang, 'logs_cleared'));
+                }}
+              >
+                {t(lang, 'clear_logs')}
+              </button>
+              <button
+                className="btn btn-sm"
+                onClick={async () => {
+                  await api.resetCounters();
+                  await api.resetLikes();
+                  notify(t(lang, 'saved'));
+                }}
+              >
+                {t(lang, 'reset_counters')}
+              </button>
+            </div>
           </div>
 
           {state.recent_events.length === 0 ? (
@@ -217,7 +229,6 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             <button id="qt-like" className="btn" onClick={() => void fire('like_burst')}>♥ +50 Like</button>
             <button id="qt-join" className="btn" onClick={() => void fire('join')}>{t(lang, 'ev_join')}</button>
             <button id="qt-follow" className="btn" onClick={() => void fire('follow')}>{t(lang, 'ev_follow')}</button>
-            <button id="qt-sub" className="btn" onClick={() => void fire('subscribe')}>{t(lang, 'ev_subscribe')}</button>
             <button id="qt-share" className="btn" onClick={() => void fire('share')}>{t(lang, 'ev_share')}</button>
             <button id="qt-gift" className="btn btn-primary" onClick={() => void fire('gift')}>🎁 {t(lang, 'ev_gift')}</button>
           </div>

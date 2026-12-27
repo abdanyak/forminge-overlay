@@ -241,25 +241,12 @@ async fn handle_tiktok_event(ctx: &AppContext, event: TikTokLiveEvent) {
             )
             .await;
         }
-        TikTokLiveEvent::SubNotify(msg) => {
-            let (user, avatar) = extract_user(&msg.sender);
-            let months = (msg.sub_month.max(1)) as u64;
-            ctx.handle_social_event(
-                AlertKind::Subscribe,
-                user,
-                None,
-                1,
-                0,
-                months,
-                avatar,
-                false,
-            )
-            .await;
-        }
-        TikTokLiveEvent::SubscriptionNotify(msg) => {
+        TikTokLiveEvent::Chat(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            ctx.handle_social_event(AlertKind::Subscribe, user, None, 1, 0, 1, avatar, false)
-                .await;
+            ctx.handle_chat(user, msg.comment, avatar, false).await;
+        }
+        TikTokLiveEvent::SubNotify(_) | TikTokLiveEvent::SubscriptionNotify(_) => {
+            // Subscription alerts hidden/paused per user preference (focus on TikTok core events)
         }
         TikTokLiveEvent::RoomUserSeq(msg) => {
             let viewers = msg.viewer_count.max(0) as u64;

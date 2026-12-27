@@ -2,7 +2,14 @@ import { useRef, useState } from 'react';
 import { api, API_BASE, overlayBaseUrl } from '../api';
 import { PreviewBox } from '../components/PreviewBox';
 import { t } from '../i18n';
-import type { AlertEventRule, AlertKind, AlertsOverlayConfig, AppConfig, Language } from '../types';
+import type {
+  AlertEventRule,
+  AlertKind,
+  AlertsOverlayConfig,
+  AppConfig,
+  CustomGiftRule,
+  Language,
+} from '../types';
 
 interface Props {
   lang: Language;
@@ -11,14 +18,33 @@ interface Props {
   notify: (msg: string) => void;
 }
 
-const KINDS: AlertKind[] = ['join', 'follow', 'subscribe', 'share', 'gift'];
+const KINDS: AlertKind[] = ['join', 'follow', 'share', 'gift'];
+
+function makeCustomRule(): CustomGiftRule {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    enabled: true,
+    gift_name: 'Rose',
+    match_mode: 'exact',
+    template: 'WAH! {user} mengirim {count}× {gift}!',
+    accent_color: '#111111',
+    duration_ms: 5500,
+    animation: 'pop',
+    sound_enabled: true,
+    sound_volume: 0.85,
+    sound_file: null,
+    tts_enabled: true,
+    tts_template: 'Terima kasih {user} sudah mengirim {count} {gift}!',
+  };
+}
 
 export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
   const [draft, setDraft] = useState<AlertsOverlayConfig>(config.alerts);
   const [active, setActive] = useState<AlertKind>('follow');
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cgFileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const rule = draft[active];
 
@@ -28,6 +54,27 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
 
   function patchRule(p: Partial<AlertEventRule>) {
     setDraft((prev) => ({ ...prev, [active]: { ...prev[active], ...p } }));
+  }
+
+  function patchCustomGift(id: string, p: Partial<CustomGiftRule>) {
+    setDraft((prev) => ({
+      ...prev,
+      custom_gifts: (prev.custom_gifts || []).map((g) => (g.id === id ? { ...g, ...p } : g)),
+    }));
+  }
+
+  function addCustomGift() {
+    setDraft((prev) => ({
+      ...prev,
+      custom_gifts: [...(prev.custom_gifts || []), makeCustomRule()],
+    }));
+  }
+
+  function deleteCustomGift(id: string) {
+    setDraft((prev) => ({
+      ...prev,
+      custom_gifts: (prev.custom_gifts || []).filter((g) => g.id !== id),
+    }));
   }
 
   async function save() {
@@ -42,7 +89,7 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
 
   async function handleSoundUpload(file: File | undefined) {
     if (!file) return;
-    setUploading(true);
+    setUploading(active);
     try {
       const res = await api.uploadAsset('sound', file);
       const next: AlertsOverlayConfig = {
@@ -55,23 +102,64 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e));
     } finally {
-      setUploading(false);
+      setUploading(null);
       if (fileRef.current) fileRef.current.value = '';
     }
+  }
+
+  async function handleCustomGiftSoundUpload(id: string, file: File | undefined) {
+    if (!file) return;
+    setUploading(id);
+    try {
+      const res = await api.uploadAsset('sound', file);
+      const next: AlertsOverlayConfig = {
+        ...draft,
+        custom_gifts: (draft.custom_gifts || []).map((g) =>
+          g.id === id ? { ...g, sound_file: res.filename, sound_enabled: true } : g
+        ),
+      };
+      setDraft(next);
+      await onSaveConfig({ ...config, alerts: next });
+      notify(t(lang, 'saved'));
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUploading(null);
+      const el = cgFileRefs.current[id];
+      if (el) el.value = '';
+    }
+  }
+
+  function playSoundUrl(url: string, volume: number) {
+    const audio = new Audio(url);
+    audio.volume = Math.max(0, Math.min(1, volume));
+    void audio.play().catch(() => {});
   }
 
   function playPreviewSound() {
     const url = rule.sound_file
       ? `${API_BASE}/api/assets/${rule.sound_file}`
       : `${API_BASE}/api/sounds/default/${active}`;
-    const audio = new Audio(url);
-    audio.volume = Math.max(0, Math.min(1, rule.sound_volume));
-    void audio.play().catch(() => {});
+    playSoundUrl(url, rule.sound_volume);
   }
 
   async function fireTest() {
     playPreviewSound();
     await api.fireSim({ event: active });
+  }
+
+  async function testCustomGift(cg: CustomGiftRule) {
+    await onSaveConfig({ ...config, alerts: draft });
+    const url = cg.sound_file
+      ? `${API_BASE}/api/assets/${cg.sound_file}`
+      : `${API_BASE}/api/sounds/default/gift`;
+    if (cg.sound_enabled) playSoundUrl(url, cg.sound_volume);
+    await api.fireSim({
+      event: 'gift',
+      gift_name: cg.gift_name.trim() || 'Rose',
+      count: 1,
+      diamonds: 100,
+    });
   }
 
   const labelKey = (k: AlertKind) => `ev_${k}` as const;
@@ -143,11 +231,11 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
             </label>
           </div>
 
-          <hr style={{ border: 0, borderTop: '1px solid var(--border-subtle)' }} />
+          <hr style={{ border: 0, borderTop: '1px solid var(--border-color)' }} />
 
           <div className="tabs">
             {KINDS.map((k) => (
-              <button key={k} className={`tab-btn ${active === k ? 'active' : ''}`} onClick={() => setActive(k)}>
+              <button key={k} id={`alert-tab-${k}`} className={`tab-btn ${active === k ? 'active' : ''}`} onClick={() => setActive(k)}>
                 {t(lang, labelKey(k))}
               </button>
             ))}
@@ -220,8 +308,8 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
                 style={{ display: 'none' }}
                 onChange={(e) => void handleSoundUpload(e.target.files?.[0])}
               />
-              <button className="btn" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                {uploading ? '...' : t(lang, 'upload')}
+              <button className="btn" disabled={uploading === active} onClick={() => fileRef.current?.click()}>
+                {uploading === active ? '...' : t(lang, 'upload')}
               </button>
               <button className="btn" onClick={playPreviewSound}>▶ {t(lang, 'test')}</button>
               {rule.sound_file && (
@@ -241,6 +329,28 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
               {rule.sound_file ? `${t(lang, 'alerts_sound_using_custom')}: ${rule.sound_file}` : t(lang, 'alerts_sound_using_default')}
             </span>
           </div>
+
+          <hr style={{ border: 0, borderTop: '1px solid var(--border-color)' }} />
+
+          <div className="switch-row">
+            <span className="label">{t(lang, 'alerts_tts_enabled')}</span>
+            <label className="switch">
+              <input type="checkbox" checked={rule.tts_enabled ?? false} onChange={(e) => patchRule({ tts_enabled: e.target.checked })} />
+              <span className="switch-track" />
+            </label>
+          </div>
+          {rule.tts_enabled && (
+            <div className="field">
+              <label className="label">{t(lang, 'alerts_tts_template')}</label>
+              <input
+                className="input"
+                value={rule.tts_template || ''}
+                placeholder={rule.template}
+                onChange={(e) => patchRule({ tts_template: e.target.value })}
+              />
+              <span className="hint">{t(lang, 'alerts_tts_hint')}</span>
+            </div>
+          )}
         </div>
 
         <div className="stack">
@@ -249,7 +359,7 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
             title="Live Alerts Preview"
             src={`${API_BASE}/overlay/alerts?muted=1`}
             openUrl={`${overlayBaseUrl(config.server_port)}/overlay/alerts`}
-            height={220}
+            height={230}
           />
           <div className="card stack">
             <div className="btn-row">
@@ -262,6 +372,175 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
             <div className="notice">{t(lang, 'alerts_preview_note')}</div>
           </div>
         </div>
+      </div>
+
+      {/* Custom Gift Rules */}
+      <div className="card stack">
+        <div className="card-header" style={{ marginBottom: 4 }}>
+          <div>
+            <div className="card-title">{t(lang, 'cg_title')}</div>
+            <div className="card-desc">{t(lang, 'cg_desc')}</div>
+          </div>
+          <div className="btn-row">
+            <button id="add-custom-gift-btn" className="btn btn-primary" onClick={addCustomGift}>
+              {t(lang, 'cg_add')}
+            </button>
+            <button className="btn" onClick={save} disabled={saving}>
+              {saving ? t(lang, 'saving') : t(lang, 'save')}
+            </button>
+          </div>
+        </div>
+
+        {(draft.custom_gifts || []).length === 0 ? (
+          <div className="notice">{t(lang, 'cg_empty')}</div>
+        ) : (
+          <div className="stack">
+            {(draft.custom_gifts || []).map((cg) => (
+              <div
+                key={cg.id}
+                style={{
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 12,
+                  padding: 16,
+                  background: 'var(--bg-input)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                }}
+              >
+                <div className="card-header" style={{ marginBottom: 0 }}>
+                  <div className="btn-row">
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={cg.enabled}
+                        onChange={(e) => patchCustomGift(cg.id, { enabled: e.target.checked })}
+                      />
+                      <span className="switch-track" />
+                    </label>
+                    <strong>{cg.gift_name || 'Gift Rule'}</strong>
+                  </div>
+                  <div className="btn-row">
+                    <button className="btn btn-sm" onClick={() => void testCustomGift(cg)}>
+                      ▶ {t(lang, 'test')}
+                    </button>
+                    <button className="btn btn-sm btn-danger" onClick={() => deleteCustomGift(cg.id)}>
+                      {t(lang, 'cg_delete')}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="field-row-3">
+                  <div className="field">
+                    <label className="label">{t(lang, 'cg_gift_name')}</label>
+                    <input
+                      className="input"
+                      value={cg.gift_name}
+                      placeholder="Rose / Galaxy / Lion"
+                      onChange={(e) => patchCustomGift(cg.id, { gift_name: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label">{t(lang, 'cg_match_mode')}</label>
+                    <select
+                      className="select"
+                      value={cg.match_mode}
+                      onChange={(e) =>
+                        patchCustomGift(cg.id, { match_mode: e.target.value === 'contains' ? 'contains' : 'exact' })
+                      }
+                    >
+                      <option value="exact">{t(lang, 'cg_match_exact')}</option>
+                      <option value="contains">{t(lang, 'cg_match_contains')}</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label className="label">{t(lang, 'accent_color')}</label>
+                    <div className="color-input-wrap">
+                      <input className="color-swatch" type="color" value={cg.accent_color} onChange={(e) => patchCustomGift(cg.id, { accent_color: e.target.value })} />
+                      <input className="input input-mono" value={cg.accent_color} onChange={(e) => patchCustomGift(cg.id, { accent_color: e.target.value })} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="field-row">
+                  <div className="field">
+                    <label className="label">{t(lang, 'alerts_template')}</label>
+                    <input className="input" value={cg.template} onChange={(e) => patchCustomGift(cg.id, { template: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label className="label">{t(lang, 'alerts_tts_template')}</label>
+                    <input className="input" value={cg.tts_template} onChange={(e) => patchCustomGift(cg.id, { tts_template: e.target.value })} />
+                  </div>
+                </div>
+
+                <div className="field-row-3">
+                  <div className="field">
+                    <label className="label">{t(lang, 'alerts_duration')}</label>
+                    <input className="input" type="number" min={800} max={30000} value={cg.duration_ms} onChange={(e) => patchCustomGift(cg.id, { duration_ms: Number(e.target.value) || 5000 })} />
+                  </div>
+                  <div className="field">
+                    <label className="label">{t(lang, 'alerts_animation')}</label>
+                    <select className="select" value={cg.animation} onChange={(e) => patchCustomGift(cg.id, { animation: e.target.value })}>
+                      <option value="pop">Pop</option>
+                      <option value="slide-up">Slide Up</option>
+                      <option value="slide-down">Slide Down</option>
+                      <option value="fade">Fade</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label className="label">{t(lang, 'alerts_sound_volume')} ({Math.round(cg.sound_volume * 100)}%)</label>
+                    <input className="range" type="range" min={0} max={1} step={0.05} value={cg.sound_volume} onChange={(e) => patchCustomGift(cg.id, { sound_volume: Number(e.target.value) })} />
+                  </div>
+                </div>
+
+                <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                  <div className="btn-row">
+                    <input
+                      ref={(el) => {
+                        cgFileRefs.current[cg.id] = el;
+                      }}
+                      type="file"
+                      accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => void handleCustomGiftSoundUpload(cg.id, e.target.files?.[0])}
+                    />
+                    <button
+                      className="btn btn-sm"
+                      disabled={uploading === cg.id}
+                      onClick={() => cgFileRefs.current[cg.id]?.click()}
+                    >
+                      {uploading === cg.id ? '...' : t(lang, 'cg_sound_label')}
+                    </button>
+                    {cg.sound_file && (
+                      <button
+                        className="btn btn-sm"
+                        onClick={() =>
+                          patchCustomGift(cg.id, { sound_file: null })
+                        }
+                      >
+                        {t(lang, 'restore_default')}
+                      </button>
+                    )}
+                    <span className="hint">
+                      {cg.sound_file ? cg.sound_file : t(lang, 'alerts_sound_using_default')}
+                    </span>
+                  </div>
+                  <div className="switch-row" style={{ padding: 0 }}>
+                    <span className="label">{t(lang, 'alerts_tts_enabled')}</span>
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={cg.tts_enabled}
+                        onChange={(e) => patchCustomGift(cg.id, { tts_enabled: e.target.checked })}
+                      />
+                      <span className="switch-track" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

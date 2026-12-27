@@ -2,22 +2,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, isTauri, runTauriUpdater, wsUrl } from './api';
 import {
   IconBell,
+  IconHeadphones,
   IconHeart,
   IconHome,
+  IconLayout,
   IconMic,
   IconSettings,
   IconTrophy,
   IconZap,
 } from './components/Icons';
 import { t, type TranslationKey } from './i18n';
+import { privateTts } from './lib/privateTts';
 import { AlertsPage } from './pages/AlertsPage';
 import { AvatarPage } from './pages/AvatarPage';
+import { CanvasPage } from './pages/CanvasPage';
 import { Dashboard } from './pages/Dashboard';
 import { LikesPage } from './pages/LikesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { ValorantPage } from './pages/ValorantPage';
-import type { AppConfig, Language, PageId, RuntimeState, UpdateCheckResult } from './types';
+import { VoicePage } from './pages/VoicePage';
+import type { AppConfig, ChatEntry, Language, PageId, RuntimeState, UpdateCheckResult } from './types';
 
 const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: TranslationKey; icon: () => React.JSX.Element }> = [
   { id: 'dashboard', label: 'nav_dashboard', descKey: 'dash_desc', icon: IconHome },
@@ -25,6 +30,8 @@ const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: Translation
   { id: 'alerts', label: 'nav_alerts', descKey: 'alerts_desc', icon: IconBell },
   { id: 'avatar', label: 'nav_avatar', descKey: 'avatar_desc', icon: IconMic },
   { id: 'valorant', label: 'nav_valorant', descKey: 'val_desc', icon: IconTrophy },
+  { id: 'canvas', label: 'nav_canvas', descKey: 'canvas_desc', icon: IconLayout },
+  { id: 'voice', label: 'nav_voice', descKey: 'voice_desc', icon: IconHeadphones },
   { id: 'simulator', label: 'nav_simulator', descKey: 'sim_desc', icon: IconZap },
   { id: 'settings', label: 'nav_settings', descKey: 'set_desc', icon: IconSettings },
 ];
@@ -33,12 +40,18 @@ export function App() {
   const [page, setPage] = useState<PageId>('dashboard');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
-  const [version, setVersion] = useState('0.1.2');
+  const [chats, setChats] = useState<ChatEntry[]>([]);
+  const [version, setVersion] = useState('0.2.0');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
+  const configRef = useRef<AppConfig | null>(null);
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -134,6 +147,44 @@ export function App() {
           setState((prev) =>
             prev ? { ...prev, recent_events: [msg.data, ...prev.recent_events].slice(0, 100) } : prev
           );
+        } else if (msg.type === 'events_cleared') {
+          setState((prev) => (prev ? { ...prev, recent_events: [] } : prev));
+        } else if (msg.type === 'chat') {
+          const entry = msg.data as ChatEntry;
+          setChats((prev) => [entry, ...prev].slice(0, 80));
+          const tts = configRef.current?.tts;
+          if (tts?.comment_tts_enabled) {
+            const text = (entry.comment || '').trim();
+            if (text.length >= (tts.comment_tts_min_len || 2)) {
+              if (!tts.comment_tts_ignore_commands || !text.startsWith('!')) {
+                const rendered = (tts.comment_tts_template || '{user} bilang: {comment}')
+                  .replace('{user}', entry.user)
+                  .replace('{comment}', text);
+                privateTts.enqueue(
+                  {
+                    text: rendered,
+                    lang: tts.comment_tts_lang,
+                    volume: tts.comment_tts_volume,
+                    rate: tts.comment_tts_rate,
+                    sinkId: tts.comment_tts_output_device,
+                  },
+                  tts.comment_tts_cooldown_ms
+                );
+              }
+            }
+          }
+        } else if (msg.type === 'alert') {
+          // If AI Alert TTS is set to private mode, play it strictly inside Dashboard
+          const a = msg.data;
+          if (a?.tts_private && a?.tts_text) {
+            privateTts.enqueue({
+              text: a.tts_text,
+              lang: a.tts_lang === 'en' ? 'en' : 'id',
+              volume: typeof a.tts_volume === 'number' ? a.tts_volume : 0.85,
+              rate: typeof a.tts_rate === 'number' ? a.tts_rate : 1.0,
+              sinkId: configRef.current?.tts?.comment_tts_output_device || '',
+            });
+          }
         } else if (msg.type === 'valorant') {
           setState((prev) => (prev ? { ...prev, valorant: msg.data } : prev));
         } else if (msg.type === 'avatar') {
@@ -305,6 +356,12 @@ export function App() {
           )}
           {page === 'valorant' && (
             <ValorantPage lang={lang} config={config} valorant={state.valorant} onSaveConfig={saveConfig} notify={notify} />
+          )}
+          {page === 'canvas' && (
+            <CanvasPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
+          )}
+          {page === 'voice' && (
+            <VoicePage lang={lang} config={config} chats={chats} onSaveConfig={saveConfig} notify={notify} />
           )}
           {page === 'simulator' && (
             <SimulatorPage lang={lang} config={config} state={state} notify={notify} />

@@ -16,7 +16,7 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
   const [giftName, setGiftName] = useState('Galaxy');
   const [count, setCount] = useState(5);
   const [diamonds, setDiamonds] = useState(500);
-  const [months, setMonths] = useState(3);
+  const [commentText, setCommentText] = useState('Halo bang, semangat live nya!');
   const [intervalMs, setIntervalMs] = useState(2400);
 
   async function fire(event: string) {
@@ -24,10 +24,9 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
       await api.fireSim({
         event,
         user: user.trim() || undefined,
-        gift_name: event === 'gift' ? giftName : undefined,
+        gift_name: event === 'gift' ? giftName : event === 'chat' ? commentText : undefined,
         count: event === 'gift' || event === 'like_burst' ? count : undefined,
         diamonds: event === 'gift' ? diamonds : undefined,
-        months: event === 'subscribe' ? months : undefined,
       });
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e));
@@ -59,7 +58,7 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
             </div>
           </div>
 
-          <div className="field-row-3">
+          <div className="field-row">
             <div className="field">
               <label className="label">{t(lang, 'sim_count')}</label>
               <input className="input" type="number" min={1} max={10000} value={count} onChange={(e) => setCount(Math.max(1, Number(e.target.value) || 1))} />
@@ -68,18 +67,19 @@ export function SimulatorPage({ lang, config, state, notify }: Props) {
               <label className="label">{t(lang, 'sim_diamonds')}</label>
               <input className="input" type="number" min={1} value={diamonds} onChange={(e) => setDiamonds(Math.max(1, Number(e.target.value) || 1))} />
             </div>
-            <div className="field">
-              <label className="label">{t(lang, 'sim_months')}</label>
-              <input className="input" type="number" min={1} max={120} value={months} onChange={(e) => setMonths(Math.max(1, Number(e.target.value) || 1))} />
-            </div>
+          </div>
+
+          <div className="field">
+            <label className="label">{lang === 'en' ? 'Comment Text (Private Reader Test)' : 'Isi Komentar (Tes Baca Privat)'}</label>
+            <input className="input" value={commentText} onChange={(e) => setCommentText(e.target.value)} />
           </div>
 
           <div className="btn-row">
             <button className="btn" onClick={() => void fire('like_burst')}>♥ Like Burst (+{count})</button>
             <button className="btn" onClick={() => void fire('join')}>{t(lang, 'ev_join')}</button>
             <button className="btn" onClick={() => void fire('follow')}>{t(lang, 'ev_follow')}</button>
-            <button className="btn" onClick={() => void fire('subscribe')}>{t(lang, 'ev_subscribe')}</button>
             <button className="btn" onClick={() => void fire('share')}>{t(lang, 'ev_share')}</button>
+            <button className="btn" onClick={() => void fire('chat')}>💬 {lang === 'en' ? 'Comment' : 'Komentar'}</button>
             <button className="btn btn-primary" onClick={() => void fire('gift')}>🎁 {t(lang, 'ev_gift')}</button>
           </div>
         </div>

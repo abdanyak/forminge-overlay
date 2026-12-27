@@ -26,27 +26,63 @@
       border: 0;
       background: transparent;
       pointer-events: none;
+      transform-origin: top left;
     }
-    #f-likes  { top: 20px;    left: 20px;  width: 500px; height: 260px; }
-    #f-alerts { top: 18px;    right: 20px; width: 610px; height: 240px; }
-    #f-val    { bottom: 20px; left: 20px;  width: 500px; height: 250px; }
-    #f-avatar { bottom: 0;    right: 24px; width: 360px; height: 390px; }
   </style>
 </head>
 <body>
   <div id="canvas" class="canvas">
     <iframe id="f-likes" src="/overlay/likes"></iframe>
     <iframe id="f-alerts" src="/overlay/alerts" allow="autoplay"></iframe>
-    <iframe id="f-val" src="/overlay/valorant"></iframe>
+    <iframe id="f-valorant" src="/overlay/valorant"></iframe>
     <iframe id="f-avatar" src="/overlay/avatar"></iframe>
   </div>
+  <script src="/overlay/shared.js"></script>
   <script>
     const canvas = document.getElementById('canvas');
+    const frames = {
+      likes: document.getElementById('f-likes'),
+      alerts: document.getElementById('f-alerts'),
+      valorant: document.getElementById('f-valorant'),
+      avatar: document.getElementById('f-avatar'),
+    };
+    let cw = 1280;
+    let ch = 720;
+
     function fit() {
-      const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
-      canvas.style.transform = `scale(${Math.max(0.1, s)})`;
+      const s = Math.min(window.innerWidth / cw, window.innerHeight / ch);
+      canvas.style.transform = `scale(${Math.max(0.05, s)})`;
     }
+
+    function applyCanvas(c) {
+      if (!c) return;
+      const portrait = c.orientation === 'portrait';
+      cw = portrait ? 720 : 1280;
+      ch = portrait ? 1280 : 720;
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+      for (const key of Object.keys(frames)) {
+        const el = frames[key];
+        const item = c[key];
+        if (!item) continue;
+        el.style.display = item.visible === false ? 'none' : 'block';
+        el.style.left = (item.x ?? 0) + 'px';
+        el.style.top = (item.y ?? 0) + 'px';
+        el.style.width = (item.w ?? 400) + 'px';
+        el.style.height = (item.h ?? 220) + 'px';
+        el.style.zIndex = String(item.z ?? 1);
+        el.style.transform = `scale(${item.scale ?? 1})`;
+      }
+      fit();
+    }
+
     window.addEventListener('resize', fit);
+    Forminge.connectWS({
+      onMessage(type, data) {
+        if (type === 'snapshot' && data.config) applyCanvas(data.config.canvas);
+        else if (type === 'config_updated' && data) applyCanvas(data.canvas);
+      }
+    });
     fit();
   </script>
 </body>

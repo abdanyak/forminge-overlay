@@ -100,6 +100,12 @@ pub async fn trigger_simulated_event(
             )
             .await;
         }
+        "chat" | "comment" => {
+            let text = gift_name
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "Halo bang, semangat live nya!".to_string());
+            ctx.handle_chat(u, text, None, true).await;
+        }
         other => return Err(format!("Unknown simulator event: {other}")),
     }
 
@@ -129,22 +135,21 @@ pub async fn start_auto_sim(ctx: AppContext, interval_ms: u64) {
                     }
                 }
                 _ = tokio::time::sleep(cadence) => {
-                    let (pick, rand_likes, rand_gifts, rand_months) = {
+                    let (pick, rand_likes, rand_gifts) = {
                         let mut rng = rand::rng();
                         (
                             rng.random_range(0..100u8),
                             rng.random_range(12..120u64),
                             rng.random_range(1..5u64),
-                            rng.random_range(1..12u64),
                         )
                     };
                     let res = match pick {
-                        0..=30 => trigger_simulated_event(&ctx, "like", None, None, Some(rand_likes), None, None).await,
-                        31..=48 => trigger_simulated_event(&ctx, "join", None, None, None, None, None).await,
-                        49..=66 => trigger_simulated_event(&ctx, "follow", None, None, None, None, None).await,
-                        67..=80 => trigger_simulated_event(&ctx, "share", None, None, None, None, None).await,
-                        81..=93 => trigger_simulated_event(&ctx, "gift", None, None, Some(rand_gifts), None, None).await,
-                        _ => trigger_simulated_event(&ctx, "subscribe", None, None, None, None, Some(rand_months)).await,
+                        0..=28 => trigger_simulated_event(&ctx, "like", None, None, Some(rand_likes), None, None).await,
+                        29..=46 => trigger_simulated_event(&ctx, "join", None, None, None, None, None).await,
+                        47..=64 => trigger_simulated_event(&ctx, "follow", None, None, None, None, None).await,
+                        65..=76 => trigger_simulated_event(&ctx, "share", None, None, None, None, None).await,
+                        77..=88 => trigger_simulated_event(&ctx, "gift", None, None, Some(rand_gifts), None, None).await,
+                        _ => trigger_simulated_event(&ctx, "chat", None, None, None, None, None).await,
                     };
                     if let Err(e) = res {
                         tracing::warn!("Auto simulator error: {e}");

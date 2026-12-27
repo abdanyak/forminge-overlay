@@ -7,6 +7,7 @@ pub mod server;
 pub mod simulator;
 pub mod state;
 pub mod tiktok;
+pub mod tts;
 pub mod updater;
 pub mod valorant;
 

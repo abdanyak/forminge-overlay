@@ -35,6 +35,12 @@ pub struct AlertPayload {
     pub animation: String,
     pub sound_url: Option<String>,
     pub sound_volume: f32,
+    pub tts_text: Option<String>,
+    pub tts_lang: String,
+    pub tts_volume: f32,
+    pub tts_rate: f32,
+    pub tts_private: bool,
+    pub custom_rule_name: Option<String>,
     pub simulated: bool,
     pub timestamp: DateTime<Utc>,
 }
@@ -255,6 +261,15 @@ pub enum WsMessage {
     },
     Valorant(ValorantState),
     EventLog(EventLogEntry),
+    EventsCleared,
+    Chat {
+        id: String,
+        user: String,
+        comment: String,
+        avatar_url: Option<String>,
+        simulated: bool,
+        timestamp: DateTime<Utc>,
+    },
     Counters(SessionCounters),
     SimStatus {
         running: bool,
@@ -280,6 +295,7 @@ pub struct AppContext {
     pub sim_stop_tx: Arc<RwLock<Option<watch::Sender<bool>>>>,
     pub valorant_refresh_tx: mpsc::Sender<()>,
     pub http_client: reqwest::Client,
+    session_dirty: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl AppContext {
@@ -309,6 +325,7 @@ impl AppContext {
             sim_stop_tx: Arc::new(RwLock::new(None)),
             valorant_refresh_tx,
             http_client,
+            session_dirty: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
 
@@ -316,9 +333,28 @@ impl AppContext {
         let _ = self.ws_tx.send(msg);
     }
 
+    /// Marks session state dirty so the background flusher writes session.json at most once
+    /// every 10 seconds (prevents Windows Defender real-time scan thrashing during bursts).
     pub async fn persist_session(&self) {
-        let state = self.state.read().await;
-        state.save_session(&self.data_dir);
+        self.session_dirty
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    pub fn spawn_session_flusher(&self) {
+        let ctx = self.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
+            loop {
+                interval.tick().await;
+                if ctx
+                    .session_dirty
+                    .swap(false, std::sync::atomic::Ordering::AcqRel)
+                {
+                    let state = ctx.state.read().await;
+                    state.save_session(&ctx.data_dir);
+                }
+            }
+        });
     }
 
     pub async fn snapshot_message(&self) -> WsMessage {
@@ -405,7 +441,7 @@ impl AppContext {
             user.trim().to_string()
         };
 
-        let (rule, alerts_enabled) = {
+        let (rule, custom_rule, alerts_enabled, tts_cfg) = {
             let cfg = self.config.read().await;
             let rule = match kind {
                 AlertKind::Join => cfg.alerts.join.clone(),
@@ -414,7 +450,30 @@ impl AppContext {
                 AlertKind::Share => cfg.alerts.share.clone(),
                 AlertKind::Gift => cfg.alerts.gift.clone(),
             };
-            (rule, cfg.alerts.enabled)
+            let matched = if kind == AlertKind::Gift {
+                let target = gift_name.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+                if target.is_empty() {
+                    None
+                } else {
+                    cfg.alerts
+                        .custom_gifts
+                        .iter()
+                        .find(|cg| {
+                            cg.enabled && !cg.gift_name.trim().is_empty() && {
+                                let needle = cg.gift_name.trim().to_ascii_lowercase();
+                                if cg.match_mode == "contains" {
+                                    target.contains(&needle)
+                                } else {
+                                    target == needle
+                                }
+                            }
+                        })
+                        .cloned()
+                }
+            } else {
+                None
+            };
+            (rule, matched, cfg.alerts.enabled, cfg.tts.clone())
         };
 
         let (counters, log_entry) = {
@@ -456,30 +515,83 @@ impl AppContext {
         self.broadcast(WsMessage::EventLog(log_entry));
         self.persist_session().await;
 
-        if !alerts_enabled || !rule.enabled {
+        if !alerts_enabled {
             return;
         }
-        if kind == AlertKind::Gift && diamonds < rule.min_diamonds {
+        // Subscribe alerts are hidden/disabled while focusing on TikTok core events
+        if kind == AlertKind::Subscribe {
             return;
+        }
+        if custom_rule.is_none() {
+            if !rule.enabled {
+                return;
+            }
+            if kind == AlertKind::Gift && diamonds < rule.min_diamonds {
+                return;
+            }
         }
 
         let gift_label = gift_name.as_deref().unwrap_or("Gift");
-        let message = rule
-            .template
-            .replace("{user}", &display_user)
-            .replace("{gift}", gift_label)
-            .replace("{count}", &count.max(1).to_string())
-            .replace("{diamonds}", &diamonds.to_string())
-            .replace("{months}", &months.max(1).to_string());
+        let render_tpl = |tpl: &str| {
+            tpl.replace("{user}", &display_user)
+                .replace("{gift}", gift_label)
+                .replace("{count}", &count.max(1).to_string())
+                .replace("{diamonds}", &diamonds.to_string())
+                .replace("{months}", &months.max(1).to_string())
+        };
 
-        let sound_url = if rule.sound_enabled {
-            match rule.sound_file {
+        let (template, accent_color, duration_ms, animation, sound_enabled, sound_volume, sound_file, rule_tts_enabled, rule_tts_tpl, custom_rule_name) =
+            if let Some(cg) = custom_rule {
+                (
+                    cg.template,
+                    cg.accent_color,
+                    cg.duration_ms,
+                    cg.animation,
+                    cg.sound_enabled,
+                    cg.sound_volume,
+                    cg.sound_file,
+                    cg.tts_enabled,
+                    cg.tts_template,
+                    Some(cg.gift_name),
+                )
+            } else {
+                (
+                    rule.template,
+                    rule.accent_color,
+                    rule.duration_ms,
+                    rule.animation,
+                    rule.sound_enabled,
+                    rule.sound_volume,
+                    rule.sound_file,
+                    rule.tts_enabled,
+                    rule.tts_template,
+                    None,
+                )
+            };
+
+        let message = render_tpl(&template);
+
+        let sound_url = if sound_enabled {
+            match sound_file {
                 Some(ref f) if !f.is_empty() => Some(format!("/api/assets/{f}")),
                 _ => {
                     let event_name = format!("{kind:?}").to_lowercase();
                     Some(format!("/api/sounds/default/{event_name}"))
                 }
             }
+        } else {
+            None
+        };
+
+        let tts_text = if tts_cfg.alert_tts_enabled && rule_tts_enabled {
+            let tpl = if rule_tts_tpl.trim().is_empty() {
+                &message
+            } else {
+                &rule_tts_tpl
+            };
+            let rendered = render_tpl(tpl);
+            let trimmed = rendered.trim().to_string();
+            (!trimmed.is_empty()).then_some(trimmed)
         } else {
             None
         };
@@ -494,15 +606,53 @@ impl AppContext {
             diamonds,
             months: months.max(1),
             avatar_url,
-            accent_color: rule.accent_color,
-            duration_ms: rule.duration_ms,
-            animation: rule.animation,
+            accent_color,
+            duration_ms,
+            animation,
             sound_url,
-            sound_volume: rule.sound_volume,
+            sound_volume,
+            tts_text,
+            tts_lang: tts_cfg.alert_tts_lang,
+            tts_volume: tts_cfg.alert_tts_volume,
+            tts_rate: tts_cfg.alert_tts_rate,
+            tts_private: tts_cfg.alert_tts_private,
+            custom_rule_name,
             simulated,
             timestamp: Utc::now(),
         };
 
         let _ = self.alert_tx.send(AlertQueueCommand::Enqueue(payload)).await;
+    }
+
+    pub async fn handle_chat(
+        &self,
+        user: String,
+        comment: String,
+        avatar_url: Option<String>,
+        simulated: bool,
+    ) {
+        let display_user = if user.trim().is_empty() {
+            "TikTok Viewer".to_string()
+        } else {
+            user.trim().to_string()
+        };
+        let clean_comment = comment.trim().to_string();
+        if clean_comment.is_empty() {
+            return;
+        }
+        let now = Utc::now();
+        let entry = {
+            let mut state = self.state.write().await;
+            state.push_log("chat", display_user.clone(), clean_comment.clone(), simulated)
+        };
+        self.broadcast(WsMessage::EventLog(entry));
+        self.broadcast(WsMessage::Chat {
+            id: uuid::Uuid::new_v4().to_string(),
+            user: display_user,
+            comment: clean_comment,
+            avatar_url,
+            simulated,
+            timestamp: now,
+        });
     }
 }

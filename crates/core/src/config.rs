@@ -85,6 +85,8 @@ pub struct AlertEventRule {
     pub sound_volume: f32,
     pub sound_file: Option<String>,
     pub min_diamonds: u64,
+    pub tts_enabled: bool,
+    pub tts_template: String,
 }
 
 impl Default for AlertEventRule {
@@ -92,13 +94,53 @@ impl Default for AlertEventRule {
         Self {
             enabled: true,
             template: "{user} interacted!".to_string(),
-            accent_color: "#14b8a6".to_string(),
+            accent_color: "#111111".to_string(),
             duration_ms: 4200,
             animation: "slide-up".to_string(),
             sound_enabled: true,
             sound_volume: 0.65,
             sound_file: None,
             min_diamonds: 0,
+            tts_enabled: false,
+            tts_template: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomGiftRule {
+    pub id: String,
+    pub enabled: bool,
+    pub gift_name: String,
+    pub match_mode: String, // "exact" | "contains"
+    pub template: String,
+    pub accent_color: String,
+    pub duration_ms: u64,
+    pub animation: String,
+    pub sound_enabled: bool,
+    pub sound_volume: f32,
+    pub sound_file: Option<String>,
+    pub tts_enabled: bool,
+    pub tts_template: String,
+}
+
+impl Default for CustomGiftRule {
+    fn default() -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            enabled: true,
+            gift_name: String::new(),
+            match_mode: "exact".to_string(),
+            template: "WAH! {user} mengirim {count}× {gift}!".to_string(),
+            accent_color: "#111111".to_string(),
+            duration_ms: 5500,
+            animation: "pop".to_string(),
+            sound_enabled: true,
+            sound_volume: 0.85,
+            sound_file: None,
+            tts_enabled: true,
+            tts_template: "Terima kasih {user} sudah mengirim {count} {gift}!".to_string(),
         }
     }
 }
@@ -120,6 +162,7 @@ pub struct AlertsOverlayConfig {
     pub subscribe: AlertEventRule,
     pub share: AlertEventRule,
     pub gift: AlertEventRule,
+    pub custom_gifts: Vec<CustomGiftRule>,
 }
 
 impl Default for AlertsOverlayConfig {
@@ -144,6 +187,8 @@ impl Default for AlertsOverlayConfig {
                 sound_volume: 0.35,
                 sound_file: None,
                 min_diamonds: 0,
+                tts_enabled: false,
+                tts_template: "Selamat datang {user}".to_string(),
             },
             follow: AlertEventRule {
                 enabled: true,
@@ -155,6 +200,8 @@ impl Default for AlertsOverlayConfig {
                 sound_volume: 0.65,
                 sound_file: None,
                 min_diamonds: 0,
+                tts_enabled: true,
+                tts_template: "Terima kasih {user} sudah follow!".to_string(),
             },
             subscribe: AlertEventRule {
                 enabled: true,
@@ -166,6 +213,8 @@ impl Default for AlertsOverlayConfig {
                 sound_volume: 0.75,
                 sound_file: None,
                 min_diamonds: 0,
+                tts_enabled: true,
+                tts_template: "Terima kasih {user} sudah berlangganan {months} bulan!".to_string(),
             },
             share: AlertEventRule {
                 enabled: true,
@@ -177,6 +226,8 @@ impl Default for AlertsOverlayConfig {
                 sound_volume: 0.55,
                 sound_file: None,
                 min_diamonds: 0,
+                tts_enabled: false,
+                tts_template: "Terima kasih {user} sudah share live!".to_string(),
             },
             gift: AlertEventRule {
                 enabled: true,
@@ -188,7 +239,10 @@ impl Default for AlertsOverlayConfig {
                 sound_volume: 0.8,
                 sound_file: None,
                 min_diamonds: 0,
+                tts_enabled: true,
+                tts_template: "Terima kasih {user} atas {count} {gift}!".to_string(),
             },
+            custom_gifts: Vec::new(),
         }
     }
 }
@@ -299,6 +353,126 @@ impl Default for ValorantOverlayConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct TtsConfig {
+    pub alert_tts_enabled: bool,
+    pub alert_tts_private: bool,
+    pub alert_tts_lang: String,
+    pub alert_tts_volume: f32,
+    pub alert_tts_rate: f32,
+    pub comment_tts_enabled: bool,
+    pub comment_tts_lang: String,
+    pub comment_tts_volume: f32,
+    pub comment_tts_rate: f32,
+    pub comment_tts_template: String,
+    pub comment_tts_min_len: usize,
+    pub comment_tts_cooldown_ms: u64,
+    pub comment_tts_ignore_commands: bool,
+    pub comment_tts_output_device: String,
+}
+
+impl Default for TtsConfig {
+    fn default() -> Self {
+        Self {
+            alert_tts_enabled: false,
+            alert_tts_private: false,
+            alert_tts_lang: "id".to_string(),
+            alert_tts_volume: 0.85,
+            alert_tts_rate: 1.0,
+            comment_tts_enabled: false,
+            comment_tts_lang: "id".to_string(),
+            comment_tts_volume: 0.9,
+            comment_tts_rate: 1.05,
+            comment_tts_template: "{user} bilang: {comment}".to_string(),
+            comment_tts_min_len: 2,
+            comment_tts_cooldown_ms: 1200,
+            comment_tts_ignore_commands: true,
+            comment_tts_output_device: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CanvasItem {
+    pub visible: bool,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub scale: f32,
+    pub z: i32,
+}
+
+impl Default for CanvasItem {
+    fn default() -> Self {
+        Self {
+            visible: true,
+            x: 20.0,
+            y: 20.0,
+            w: 480.0,
+            h: 240.0,
+            scale: 1.0,
+            z: 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CanvasConfig {
+    pub orientation: String, // "landscape" (1280x720) | "portrait" (720x1280)
+    pub likes: CanvasItem,
+    pub alerts: CanvasItem,
+    pub valorant: CanvasItem,
+    pub avatar: CanvasItem,
+}
+
+impl Default for CanvasConfig {
+    fn default() -> Self {
+        Self {
+            orientation: "landscape".to_string(),
+            likes: CanvasItem {
+                visible: true,
+                x: 20.0,
+                y: 20.0,
+                w: 500.0,
+                h: 260.0,
+                scale: 1.0,
+                z: 2,
+            },
+            alerts: CanvasItem {
+                visible: true,
+                x: 650.0,
+                y: 18.0,
+                w: 610.0,
+                h: 240.0,
+                scale: 1.0,
+                z: 4,
+            },
+            valorant: CanvasItem {
+                visible: true,
+                x: 20.0,
+                y: 450.0,
+                w: 500.0,
+                h: 250.0,
+                scale: 1.0,
+                z: 2,
+            },
+            avatar: CanvasItem {
+                visible: true,
+                x: 896.0,
+                y: 330.0,
+                w: 360.0,
+                h: 390.0,
+                scale: 1.0,
+                z: 3,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct UpdaterConfig {
     pub auto_check: bool,
     pub github_repo: String,
@@ -324,6 +498,8 @@ pub struct AppConfig {
     pub alerts: AlertsOverlayConfig,
     pub avatar: AvatarOverlayConfig,
     pub valorant: ValorantOverlayConfig,
+    pub tts: TtsConfig,
+    pub canvas: CanvasConfig,
     pub updater: UpdaterConfig,
 }
 
@@ -338,6 +514,8 @@ impl Default for AppConfig {
             alerts: AlertsOverlayConfig::default(),
             avatar: AvatarOverlayConfig::default(),
             valorant: ValorantOverlayConfig::default(),
+            tts: TtsConfig::default(),
+            canvas: CanvasConfig::default(),
             updater: UpdaterConfig::default(),
         }
     }
@@ -351,6 +529,7 @@ impl AppConfig {
             "likes": self.likes,
             "alerts": self.alerts,
             "avatar": self.avatar,
+            "canvas": self.canvas,
             "valorant": {
                 "riot_name": self.valorant.riot_name,
                 "riot_tag": self.valorant.riot_tag,
@@ -377,12 +556,12 @@ impl AppConfig {
             self.server_port = 3847;
         }
         self.likes.bg_opacity = self.likes.bg_opacity.clamp(0.0, 1.0);
-        self.likes.font_size = self.likes.font_size.clamp(10, 64);
+        self.likes.font_size = self.likes.font_size.clamp(12, 64);
         self.likes.border_radius = self.likes.border_radius.clamp(0, 64);
         self.likes.bar_height = self.likes.bar_height.clamp(4, 40);
 
         self.alerts.bg_opacity = self.alerts.bg_opacity.clamp(0.0, 1.0);
-        self.alerts.font_size = self.alerts.font_size.clamp(10, 48);
+        self.alerts.font_size = self.alerts.font_size.clamp(12, 48);
         self.alerts.delay_between_ms = self.alerts.delay_between_ms.clamp(0, 10_000);
         for rule in [
             &mut self.alerts.join,
@@ -393,6 +572,17 @@ impl AppConfig {
         ] {
             rule.duration_ms = rule.duration_ms.clamp(800, 30_000);
             rule.sound_volume = rule.sound_volume.clamp(0.0, 1.0);
+        }
+        for cg in &mut self.alerts.custom_gifts {
+            cg.gift_name = cg.gift_name.trim().to_string();
+            cg.duration_ms = cg.duration_ms.clamp(800, 30_000);
+            cg.sound_volume = cg.sound_volume.clamp(0.0, 1.0);
+            if cg.match_mode != "contains" {
+                cg.match_mode = "exact".to_string();
+            }
+            if cg.id.trim().is_empty() {
+                cg.id = uuid::Uuid::new_v4().to_string();
+            }
         }
 
         self.avatar.threshold = self.avatar.threshold.clamp(0.002, 0.9);
@@ -405,7 +595,7 @@ impl AppConfig {
 
         self.valorant.poll_interval_secs = self.valorant.poll_interval_secs.clamp(30, 3600);
         self.valorant.bg_opacity = self.valorant.bg_opacity.clamp(0.0, 1.0);
-        self.valorant.font_size = self.valorant.font_size.clamp(10, 40);
+        self.valorant.font_size = self.valorant.font_size.clamp(12, 48);
         self.valorant.region = match self.valorant.region.as_str() {
             "ap" | "na" | "eu" | "kr" | "latam" | "br" => self.valorant.region.clone(),
             _ => "ap".to_string(),
@@ -414,6 +604,36 @@ impl AppConfig {
             "pc" | "console" => self.valorant.platform.clone(),
             _ => "pc".to_string(),
         };
+
+        self.tts.alert_tts_volume = self.tts.alert_tts_volume.clamp(0.0, 1.0);
+        self.tts.alert_tts_rate = self.tts.alert_tts_rate.clamp(0.6, 1.6);
+        self.tts.comment_tts_volume = self.tts.comment_tts_volume.clamp(0.0, 1.0);
+        self.tts.comment_tts_rate = self.tts.comment_tts_rate.clamp(0.6, 1.6);
+        self.tts.comment_tts_cooldown_ms = self.tts.comment_tts_cooldown_ms.clamp(200, 15_000);
+        self.tts.comment_tts_min_len = self.tts.comment_tts_min_len.clamp(1, 50);
+        if self.tts.alert_tts_lang != "en" {
+            self.tts.alert_tts_lang = "id".to_string();
+        }
+        if self.tts.comment_tts_lang != "en" {
+            self.tts.comment_tts_lang = "id".to_string();
+        }
+
+        if self.canvas.orientation != "portrait" {
+            self.canvas.orientation = "landscape".to_string();
+        }
+        for item in [
+            &mut self.canvas.likes,
+            &mut self.canvas.alerts,
+            &mut self.canvas.valorant,
+            &mut self.canvas.avatar,
+        ] {
+            item.w = item.w.clamp(120.0, 1280.0);
+            item.h = item.h.clamp(80.0, 1280.0);
+            item.x = item.x.clamp(-200.0, 1280.0);
+            item.y = item.y.clamp(-200.0, 1280.0);
+            item.scale = item.scale.clamp(0.3, 2.5);
+            item.z = item.z.clamp(0, 50);
+        }
     }
 
     pub fn load_from_dir(data_dir: &Path) -> Self {
