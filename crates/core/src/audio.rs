@@ -61,6 +61,32 @@ pub fn list_input_devices() -> Vec<String> {
 }
 
 #[cfg(feature = "audio-capture")]
+pub fn list_output_devices() -> (Vec<String>, Option<String>) {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    let host = cpal::default_host();
+    let default_name = host.default_output_device().and_then(|d| d.name().ok());
+    let mut devices: Vec<String> = host
+        .output_devices()
+        .ok()
+        .map(|ds| ds.filter_map(|d| d.name().ok()).collect())
+        .unwrap_or_default();
+    if let Some(ref def) = default_name {
+        if !devices.iter().any(|n| n == def) {
+            devices.insert(0, def.clone());
+        }
+    }
+    // Deduplicate while preserving order
+    let mut seen = std::collections::HashSet::new();
+    devices.retain(|n| seen.insert(n.clone()));
+    (devices, default_name)
+}
+
+#[cfg(not(feature = "audio-capture"))]
+pub fn list_output_devices() -> (Vec<String>, Option<String>) {
+    (Vec::new(), None)
+}
+
+#[cfg(feature = "audio-capture")]
 fn spawn_capture_thread(
     selected_name: Option<String>,
     latest_rms: Arc<std::sync::Mutex<f32>>,

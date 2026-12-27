@@ -12,7 +12,6 @@ import {
   IconZap,
 } from './components/Icons';
 import { t, type TranslationKey } from './i18n';
-import { privateTts } from './lib/privateTts';
 import { AlertsPage } from './pages/AlertsPage';
 import { AvatarPage } from './pages/AvatarPage';
 import { CanvasPage } from './pages/CanvasPage';
@@ -41,17 +40,12 @@ export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.2.2');
+  const [version, setVersion] = useState('0.2.3');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
-  const configRef = useRef<AppConfig | null>(null);
-
-  useEffect(() => {
-    configRef.current = config;
-  }, [config]);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -153,39 +147,6 @@ export function App() {
         } else if (msg.type === 'chat') {
           const entry = msg.data as ChatEntry;
           setChats((prev) => [entry, ...prev].slice(0, 80));
-          const tts = configRef.current?.tts;
-          if (tts?.comment_tts_enabled) {
-            const text = (entry.comment || '').trim();
-            if (text.length >= (tts.comment_tts_min_len || 2)) {
-              if (!tts.comment_tts_ignore_commands || !text.startsWith('!')) {
-                const rendered = (tts.comment_tts_template || '{user} bilang: {comment}')
-                  .replace('{user}', entry.user)
-                  .replace('{comment}', text);
-                privateTts.enqueue(
-                  {
-                    text: rendered,
-                    lang: tts.comment_tts_lang,
-                    volume: tts.comment_tts_volume,
-                    rate: tts.comment_tts_rate,
-                    sinkId: tts.comment_tts_output_device,
-                  },
-                  tts.comment_tts_cooldown_ms
-                );
-              }
-            }
-          }
-        } else if (msg.type === 'alert') {
-          // If AI Alert TTS is set to private mode, play it strictly inside Dashboard
-          const a = msg.data;
-          if (a?.tts_private && a?.tts_text) {
-            privateTts.enqueue({
-              text: a.tts_text,
-              lang: a.tts_lang === 'en' ? 'en' : 'id',
-              volume: typeof a.tts_volume === 'number' ? a.tts_volume : 0.85,
-              rate: typeof a.tts_rate === 'number' ? a.tts_rate : 1.0,
-              sinkId: configRef.current?.tts?.comment_tts_output_device || '',
-            });
-          }
         } else if (msg.type === 'valorant') {
           setState((prev) => (prev ? { ...prev, valorant: msg.data } : prev));
         } else if (msg.type === 'avatar') {

@@ -172,7 +172,7 @@ pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String
             };
 
             match next {
-                Ok(event) => handle_tiktok_event(&ctx, event).await,
+                Ok(event) => handle_tiktok_event(&ctx, &clean, event).await,
                 Err(e) => {
                     tracing::info!("TikTok Live stream ended/closed for @{clean}: {e}");
                     if *stop_rx.borrow() {
@@ -195,7 +195,7 @@ pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String
     Ok(())
 }
 
-async fn handle_tiktok_event(ctx: &AppContext, event: TikTokLiveEvent) {
+async fn handle_tiktok_event(ctx: &AppContext, clean: &str, event: TikTokLiveEvent) {
     match event {
         TikTokLiveEvent::Like(msg) => {
             let (user, _) = extract_user(&msg.user);
@@ -278,9 +278,41 @@ async fn handle_tiktok_event(ctx: &AppContext, event: TikTokLiveEvent) {
                 viewer_count: viewers,
             });
         }
-        TikTokLiveEvent::LiveEnded(_) | TikTokLiveEvent::Disconnected => {
-            set_status(ctx, TikTokStatus::Disconnected, None, Some("Live stream ended".to_string()))
-                .await;
+        TikTokLiveEvent::Reconnecting {
+            attempt,
+            max_retries,
+            delay_secs,
+        } => {
+            tracing::warn!(
+                "TikTok Live reconnecting for @{clean} ({attempt}/{max_retries}) in {delay_secs}s"
+            );
+            set_status(
+                ctx,
+                TikTokStatus::Reconnecting,
+                Some(clean.to_string()),
+                Some(format!("Reconnecting ({attempt}/{max_retries}) in {delay_secs}s")),
+            )
+            .await;
+        }
+        TikTokLiveEvent::LiveEnded(_) => {
+            tracing::info!("TikTok Live stream ended for @{clean}");
+            set_status(
+                ctx,
+                TikTokStatus::Disconnected,
+                Some(clean.to_string()),
+                Some("Live stream ended".to_string()),
+            )
+            .await;
+        }
+        TikTokLiveEvent::Disconnected => {
+            tracing::warn!("TikTok Live disconnected (max retries reached or closed) for @{clean}");
+            set_status(
+                ctx,
+                TikTokStatus::Error,
+                Some(clean.to_string()),
+                Some("Connection closed / max retries reached".to_string()),
+            )
+            .await;
         }
         _ => {}
     }

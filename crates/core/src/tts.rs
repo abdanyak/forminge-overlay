@@ -70,31 +70,52 @@ pub async fn synthesize_tts_mp3(
         }
     }
 
-    let url = format!(
-        "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl={lang}&q={}",
-        urlencode_query(&text)
-    );
+    let encoded = urlencode_query(&text);
+    let endpoints = [
+        format!("https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl={lang}&q={encoded}"),
+        format!("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl={lang}&q={encoded}"),
+    ];
 
-    let resp = client
-        .get(&url)
-        .header("User-Agent", "Mozilla/5.0")
-        .send()
-        .await
-        .map_err(|e| format!("TTS request failed: {e}"))?;
+    let mut last_err = String::from("No TTS endpoint succeeded");
+    let mut fetched: Option<Vec<u8>> = None;
 
-    if !resp.status().is_success() {
-        return Err(format!("TTS endpoint returned HTTP {}", resp.status()));
+    for url in &endpoints {
+        match client
+            .get(url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+            .header("Referer", "https://translate.google.com/")
+            .send()
+            .await
+        {
+            Ok(resp) => {
+                if !resp.status().is_success() {
+                    last_err = format!("TTS HTTP {}", resp.status());
+                    tracing::warn!("TTS endpoint failed ({}): {last_err}", url);
+                    continue;
+                }
+                match resp.bytes().await {
+                    Ok(b) => {
+                        let v = b.to_vec();
+                        let looks_html = v.starts_with(b"<!") || v.starts_with(b"<h") || v.starts_with(b"<H");
+                        if v.len() > 128 && !looks_html {
+                            fetched = Some(v);
+                            break;
+                        }
+                        last_err = format!("TTS returned invalid audio payload ({} bytes)", v.len());
+                    }
+                    Err(e) => last_err = format!("Failed reading TTS audio bytes: {e}"),
+                }
+            }
+            Err(e) => {
+                last_err = format!("TTS request failed: {e}");
+                tracing::warn!("TTS request error: {e}");
+            }
+        }
     }
 
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed reading TTS audio bytes: {e}"))?
-        .to_vec();
-
-    if bytes.is_empty() {
-        return Err("TTS returned empty audio".to_string());
-    }
+    let Some(bytes) = fetched else {
+        return Err(last_err);
+    };
 
     {
         let mut w = cache_handle.write().await;

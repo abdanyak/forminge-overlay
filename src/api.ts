@@ -60,7 +60,22 @@ export const api = {
   skipAlert: () => req('/api/alerts/skip', { method: 'POST' }),
   clearAlerts: () => req('/api/alerts/clear', { method: 'POST' }),
   getAudioDevices: () => req<{ devices: string[] }>('/api/audio/devices'),
+  getAudioOutputs: () => req<{ devices: string[]; default_device: string | null }>('/api/audio/outputs'),
   reloadAudio: () => req('/api/audio/reload', { method: 'POST' }),
+  getTtsStatus: () =>
+    req<{
+      playing: boolean;
+      paused: boolean;
+      queued: number;
+      active_device: string | null;
+      last_spoken: string | null;
+      last_error: string | null;
+      backend: string;
+    }>('/api/tts/status'),
+  playTts: (body: { text: string; lang?: 'id' | 'en'; volume?: number; rate?: number; output_device?: string; bypass_pause?: boolean }) =>
+    req<{ ok: boolean }>('/api/tts/play', { method: 'POST', body: JSON.stringify(body) }),
+  pauseTts: (paused: boolean) => req('/api/tts/pause', { method: 'POST', body: JSON.stringify({ paused }) }),
+  clearTts: () => req('/api/tts/clear', { method: 'POST' }),
   testTalk: (duration_ms = 1800) => req('/api/avatar/test-talk', { method: 'POST', body: JSON.stringify({ duration_ms }) }),
   refreshValorant: () => req<{ valorant: ValorantState }>('/api/valorant/refresh', { method: 'POST' }),
   manualValorant: (body: { action: string; rr_delta?: number; tier_id?: number; tier_name?: string; rr?: number }) =>

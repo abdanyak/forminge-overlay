@@ -396,6 +396,7 @@ pub struct AppContext {
     pub sim_stop_tx: Arc<RwLock<Option<watch::Sender<bool>>>>,
     pub valorant_refresh_tx: mpsc::Sender<()>,
     pub http_client: reqwest::Client,
+    pub tts_player: crate::tts_player::TtsPlayerHandle,
     session_dirty: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -414,6 +415,7 @@ impl AppContext {
             .timeout(std::time::Duration::from_secs(12))
             .build()
             .unwrap_or_default();
+        let tts_player = crate::tts_player::TtsPlayerHandle::new(http_client.clone());
 
         Self {
             data_dir,
@@ -426,6 +428,7 @@ impl AppContext {
             sim_stop_tx: Arc::new(RwLock::new(None)),
             valorant_refresh_tx,
             http_client,
+            tts_player,
             session_dirty: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
@@ -722,8 +725,8 @@ impl AppContext {
             animation,
             sound_url,
             sound_volume,
-            tts_text,
-            tts_lang: tts_cfg.alert_tts_lang,
+            tts_text: tts_text.clone(),
+            tts_lang: tts_cfg.alert_tts_lang.clone(),
             tts_volume: tts_cfg.alert_tts_volume,
             tts_rate: tts_cfg.alert_tts_rate,
             tts_private: tts_cfg.alert_tts_private,
@@ -731,6 +734,22 @@ impl AppContext {
             simulated,
             timestamp: Utc::now(),
         };
+
+        if tts_cfg.alert_tts_private {
+            if let Some(speech) = tts_text {
+                let _ = self.tts_player.enqueue(
+                    crate::tts_player::TtsSpeakJob {
+                        text: speech,
+                        lang: tts_cfg.alert_tts_lang,
+                        volume: tts_cfg.alert_tts_volume,
+                        rate: tts_cfg.alert_tts_rate,
+                        output_device: Some(tts_cfg.comment_tts_output_device),
+                        bypass_pause: false,
+                    },
+                    0,
+                );
+            }
+        }
 
         let _ = self.alert_tx.send(AlertQueueCommand::Enqueue(payload)).await;
     }
@@ -756,6 +775,33 @@ impl AppContext {
             let mut state = self.state.write().await;
             state.push_log("chat", display_user.clone(), clean_comment.clone(), simulated)
         };
+        let tts_cfg = self.config.read().await.tts.clone();
+        if tts_cfg.comment_tts_enabled {
+            let min_len = tts_cfg.comment_tts_min_len.max(1) as usize;
+            let pass_len = clean_comment.chars().count() >= min_len;
+            let pass_cmd = !tts_cfg.comment_tts_ignore_commands || !clean_comment.starts_with('!');
+            if pass_len && pass_cmd {
+                let tpl = if tts_cfg.comment_tts_template.trim().is_empty() {
+                    "{user} bilang: {comment}"
+                } else {
+                    tts_cfg.comment_tts_template.as_str()
+                };
+                let rendered = tpl
+                    .replace("{user}", &display_user)
+                    .replace("{comment}", &clean_comment);
+                let _ = self.tts_player.enqueue(
+                    crate::tts_player::TtsSpeakJob {
+                        text: rendered,
+                        lang: tts_cfg.comment_tts_lang,
+                        volume: tts_cfg.comment_tts_volume,
+                        rate: tts_cfg.comment_tts_rate,
+                        output_device: Some(tts_cfg.comment_tts_output_device),
+                        bypass_pause: false,
+                    },
+                    tts_cfg.comment_tts_cooldown_ms,
+                );
+            }
+        }
         self.broadcast(WsMessage::EventLog(entry));
         self.broadcast(WsMessage::Chat {
             id: uuid::Uuid::new_v4().to_string(),

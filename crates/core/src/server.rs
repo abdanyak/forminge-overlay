@@ -39,6 +39,7 @@ pub fn init_context(data_dir: PathBuf) -> AppContext {
     let ctx = AppContext::new(data_dir, config, alert_tx, audio_reload_tx, valorant_refresh_tx);
 
     ctx.spawn_session_flusher();
+    ctx.tts_player.spawn_worker();
     crate::alerts::spawn_alert_worker(ctx.clone(), alert_rx);
     crate::audio::spawn_audio_monitor(ctx.clone(), audio_reload_rx);
     crate::valorant::spawn_valorant_poller(ctx.clone(), valorant_refresh_rx);
@@ -77,6 +78,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/alerts/skip", post(alerts_skip))
         .route("/alerts/clear", post(alerts_clear))
         .route("/audio/devices", get(audio_devices))
+        .route("/audio/outputs", get(audio_outputs))
         .route("/audio/reload", post(audio_reload))
         .route("/avatar/test-talk", post(avatar_test_talk))
         .route("/valorant/refresh", post(valorant_refresh))
@@ -89,6 +91,10 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/counters/reset", post(counters_reset))
         .route("/events/clear", post(events_clear))
         .route("/tts/speak", get(tts_speak))
+        .route("/tts/status", get(tts_status))
+        .route("/tts/play", post(tts_play))
+        .route("/tts/pause", post(tts_pause))
+        .route("/tts/clear", post(tts_clear))
         .route("/assets/upload/{kind}", post(upload_asset))
         .route("/assets/{filename}", get(serve_asset))
         .route("/sounds/default/{event}", get(serve_default_sound))
@@ -596,6 +602,65 @@ async fn tts_speak(
             (StatusCode::SERVICE_UNAVAILABLE, e).into_response()
         }
     }
+}
+
+async fn audio_outputs() -> Json<serde_json::Value> {
+    let (devices, default_device) = crate::audio::list_output_devices();
+    Json(serde_json::json!({
+        "devices": devices,
+        "default_device": default_device,
+    }))
+}
+
+async fn tts_status(State(ctx): State<AppContext>) -> Json<crate::tts_player::TtsPlayerStatus> {
+    Json(ctx.tts_player.status())
+}
+
+#[derive(Deserialize)]
+struct TtsPlayBody {
+    text: String,
+    lang: Option<String>,
+    volume: Option<f32>,
+    rate: Option<f32>,
+    output_device: Option<String>,
+    bypass_pause: Option<bool>,
+}
+
+async fn tts_play(
+    State(ctx): State<AppContext>,
+    Json(body): Json<TtsPlayBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let cfg = ctx.config.read().await.tts.clone();
+    let job = crate::tts_player::TtsSpeakJob {
+        text: body.text,
+        lang: body.lang.unwrap_or(cfg.comment_tts_lang),
+        volume: body.volume.unwrap_or(cfg.comment_tts_volume),
+        rate: body.rate.unwrap_or(cfg.comment_tts_rate),
+        output_device: body.output_device.or(Some(cfg.comment_tts_output_device)),
+        bypass_pause: body.bypass_pause.unwrap_or(true),
+    };
+    ctx.tts_player
+        .enqueue(job, 0)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true, "status": ctx.tts_player.status() })))
+}
+
+#[derive(Deserialize)]
+struct TtsPauseBody {
+    paused: bool,
+}
+
+async fn tts_pause(
+    State(ctx): State<AppContext>,
+    Json(body): Json<TtsPauseBody>,
+) -> Json<crate::tts_player::TtsPlayerStatus> {
+    ctx.tts_player.set_paused(body.paused);
+    Json(ctx.tts_player.status())
+}
+
+async fn tts_clear(State(ctx): State<AppContext>) -> Json<crate::tts_player::TtsPlayerStatus> {
+    ctx.tts_player.clear();
+    Json(ctx.tts_player.status())
 }
 
 async fn ws_handler(
