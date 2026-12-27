@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="flork-mono">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,125 +10,121 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: var(--fm-font, 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif);
     }
-    .stage {
-      width: 100%; height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .widget {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 16px 22px;
-      border: 1.5px solid rgba(24, 24, 27, 0.14);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
-      min-width: 0;
-      max-width: 100%;
-      width: 100%;
-    }
-    .widget.layout-pill {
-      width: auto;
-      padding: 11px 20px;
-      border-radius: 999px !important;
-      gap: 12px;
-    }
+    .stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
     body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
-    body.tight .widget { box-shadow: none; }
-    .rank-icon {
-      width: 68px; height: 68px;
-      flex-shrink: 0;
-      object-fit: contain;
-    }
-    .widget.layout-compact .rank-icon { width: 54px; height: 54px; }
-    .widget.layout-pill .rank-icon { width: 42px; height: 42px; }
+    .widget-shell { position: relative; width: 100%; max-width: 100%; min-width: 0; }
+    .widget { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 18px; min-width: 0; width: 100%; overflow: hidden; }
+    .widget.layout-pill { width: auto; padding: 10px 18px; gap: 10px; }
+    .hud-rail, .sparkle-corner, .sticker-tag { display: none; }
+    .icon-bay { display: grid; place-items: center; flex-shrink: 0; }
+    .rank-icon { width: 60px; height: 60px; object-fit: contain; display: block; }
+    .widget.layout-compact .rank-icon { width: 48px; height: 48px; }
+    .widget.layout-pill .rank-icon { width: 38px; height: 38px; }
     .content { flex: 1; min-width: 0; }
-    .header-line {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .tier {
-      font-weight: 800;
-      font-size: 1.42em;
-      letter-spacing: -0.025em;
-      white-space: nowrap;
-      line-height: 1.1;
-    }
-    .rr-val {
-      font-weight: 800;
-      font-size: 1.12em;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .riot-id {
-      font-size: 0.84em;
-      opacity: 0.65;
-      margin-top: 3px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .bar-track {
-      margin-top: 11px;
-      height: 10px;
-      width: 100%;
-      border-radius: 999px;
-      background: rgba(128, 128, 128, 0.2);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 360ms cubic-bezier(.22,1,.36,1);
-    }
-    .stats-row {
-      margin-top: 11px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 0.94em;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-    .wl-pill {
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: rgba(128, 128, 128, 0.14);
-    }
+    .header-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .tier { font-weight: 900; font-size: 1.24em; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+    .rr-val { font-weight: 900; font-size: 1.02em; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
+    .riot-id { font-size: 0.8em; opacity: 0.7; margin-top: 2px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { margin-top: 9px; height: 10px; width: 100%; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; transition: width 360ms cubic-bezier(.22,1,.36,1); position: relative; }
+    .stats-row { margin-top: 9px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 0.86em; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .wl-pill { padding: 2px 9px; }
     .net-zero { opacity: 0.72; }
-    .peak { opacity: 0.68; font-size: 0.9em; margin-left: auto; font-weight: 700; }
+    .peak { opacity: 0.74; font-size: 0.88em; margin-left: auto; font-weight: 700; }
+
+    /* THEME 1: FLORK COMIC COLLECTOR CARD */
+    [data-theme="flork-mono"] .widget-shell { padding: 8px 5px 5px 0; }
+    [data-theme="flork-mono"] .sticker-tag {
+      display: inline-block; position: absolute; top: 0; right: 16px; z-index: 5;
+      background: #111111; color: #ffffff; font-size: 0.56em; font-weight: 900; letter-spacing: 0.1em;
+      padding: 2px 8px; border-radius: 3px; transform: rotate(3deg);
+    }
+    [data-theme="flork-mono"] .widget {
+      background: var(--fm-card-bg, #ffffff); color: #111111;
+      border: 2.5px solid #111111; border-radius: 10px;
+      box-shadow: 5px 5px 0 #111111;
+    }
+    [data-theme="flork-mono"] .icon-bay {
+      background: #f4f4f5; border: 2px solid #111111; border-radius: 10px;
+      padding: 3px; transform: rotate(-3deg); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+    }
+    [data-theme="flork-mono"] .bar-track { background: #ffffff; border: 2px solid #111111; border-radius: 4px; height: 12px; }
+    [data-theme="flork-mono"] .bar-fill { background: repeating-linear-gradient(-45deg, #111111 0 8px, #52525b 8px 14px); }
+    [data-theme="flork-mono"] .wl-pill { background: #ffffff; border: 2px solid #111111; border-radius: 4px; }
+
+    /* THEME 2: CYBER HUD SPLIT TELEMETRY */
+    [data-theme="neon-cyber"] .widget-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 55%, #e879f9 100%);
+      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+      filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.28));
+    }
+    body.tight[data-theme="neon-cyber"] .widget-shell { filter: none; }
+    [data-theme="neon-cyber"] .widget {
+      background:
+        repeating-linear-gradient(0deg, rgba(34, 211, 238, 0.045) 0 1px, transparent 1px 3px),
+        var(--fm-card-bg, rgba(7, 11, 24, 0.96));
+      color: #e0f2fe; border: 0; border-radius: 0;
+      clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+      font-family: var(--fm-font); padding-left: 18px;
+    }
+    [data-theme="neon-cyber"] .hud-rail { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #22d3ee, #e879f9); }
+    [data-theme="neon-cyber"] .icon-bay { background: rgba(34, 211, 238, 0.08); padding: 4px 10px 4px 4px; border-right: 1px solid rgba(34, 211, 238, 0.38); }
+    [data-theme="neon-cyber"] .tier { text-shadow: 0 0 10px rgba(34, 211, 238, 0.42); }
+    [data-theme="neon-cyber"] .rr-val { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.55); }
+    [data-theme="neon-cyber"] .bar-track { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(34, 211, 238, 0.45); border-radius: 0; padding: 2px; height: 12px; }
+    [data-theme="neon-cyber"] .bar-fill { background: repeating-linear-gradient(90deg, #22d3ee 0 9px, transparent 9px 12px); }
+    [data-theme="neon-cyber"] .wl-pill { background: rgba(34, 211, 238, 0.12); border-left: 2px solid #22d3ee; border-radius: 0; }
+
+    /* THEME 3: PASTEL CLOUD PROFILE CARD */
+    [data-theme="pastel-anime"] .widget {
+      background: linear-gradient(150deg, var(--fm-card-bg, #fff5f9) 0%, #f3e8ff 100%);
+      color: #581c59; border: 2.5px solid #f9a8d4; border-radius: 28px;
+      outline: 1.5px dashed rgba(236, 72, 153, 0.42); outline-offset: -6px;
+      box-shadow: 0 8px 20px rgba(236, 72, 153, 0.18);
+    }
+    body.tight[data-theme="pastel-anime"] .widget { box-shadow: none; }
+    [data-theme="pastel-anime"] .sparkle-corner { display: block; position: absolute; top: 9px; right: 16px; color: #f472b6; font-size: 0.8em; }
+    [data-theme="pastel-anime"] .icon-bay { background: #ffffff; border-radius: 50%; padding: 4px; border: 2px solid #fbcfe8; box-shadow: 0 4px 12px rgba(236, 72, 153, 0.22); }
+    [data-theme="pastel-anime"] .rr-val { color: #ec4899; }
+    [data-theme="pastel-anime"] .bar-track { background: #ffffff; border: 2px solid #fbcfe8; border-radius: 999px; padding: 2px; height: 14px; }
+    [data-theme="pastel-anime"] .bar-fill { border-radius: 999px; background: linear-gradient(90deg, #f472b6 0%, #c084fc 52%, #93c5fd 100%); }
+    [data-theme="pastel-anime"] .bar-fill::after { content: ''; position: absolute; left: 4px; right: 4px; top: 1px; height: 35%; border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
+    [data-theme="pastel-anime"] .wl-pill { background: #ffffff; border: 1.5px solid #fbcfe8; border-radius: 999px; color: #9d174d; }
+    [data-theme="pastel-anime"] .peak { background: #f3e8ff; padding: 2px 8px; border-radius: 999px; color: #7e22ce; }
   </style>
 </head>
 <body>
   <div class="stage">
-    <div id="widget" class="widget">
-      <img id="rankIcon" class="rank-icon" src="/api/valorant/badge/0" alt="Rank" />
-      <div class="content">
-        <div class="header-line">
-          <span id="tierName" class="tier">Unranked</span>
-          <span id="rrVal" class="rr-val">0 RR</span>
+    <div id="shell" class="widget-shell">
+      <span class="sticker-tag">VAL RANK</span>
+      <div id="widget" class="widget">
+        <span class="hud-rail" aria-hidden="true"></span>
+        <span class="sparkle-corner" aria-hidden="true">✦ ♡</span>
+        <div class="icon-bay">
+          <img id="rankIcon" class="rank-icon" src="/api/valorant/badge/0" alt="Rank" />
         </div>
-        <div id="riotId" class="riot-id"></div>
-        <div id="barTrack" class="bar-track">
-          <div id="barFill" class="bar-fill"></div>
-        </div>
-        <div id="statsRow" class="stats-row">
-          <span id="wlWrap" class="wl-pill"><span id="wText">0W</span> · <span id="lText">0L</span></span>
-          <span id="netText" class="net-zero">0 RR</span>
-          <span id="peakText" class="peak"></span>
+        <div class="content">
+          <div class="header-line">
+            <span id="tierName" class="tier">Unranked</span>
+            <span id="rrVal" class="rr-val">0 RR</span>
+          </div>
+          <div id="riotId" class="riot-id"></div>
+          <div id="barTrack" class="bar-track"><div id="barFill" class="bar-fill"></div></div>
+          <div id="statsRow" class="stats-row">
+            <span id="wlWrap" class="wl-pill"><span id="wText">0W</span> · <span id="lText">0L</span></span>
+            <span id="netText" class="net-zero">0 RR</span>
+            <span id="peakText" class="peak"></span>
+          </div>
         </div>
       </div>
     </div>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
+    const shell = document.getElementById('shell');
     const widget = document.getElementById('widget');
     const iconEl = document.getElementById('rankIcon');
     const tierEl = document.getElementById('tierName');
@@ -146,40 +142,19 @@
     let cfg = {};
     let val = { tier_id: 0, tier_name: 'Unranked', rr: 0, session_wins: 0, session_losses: 0, session_rr_delta: 0, peak_tier_name: '', icon_url: '/api/valorant/badge/0' };
 
-    function isDarkColor(hex) {
-      const clean = (hex || '#ffffff').replace('#', '').trim();
-      if (clean.length < 6) return false;
-      const r = parseInt(clean.slice(0, 2), 16) || 255;
-      const g = parseInt(clean.slice(2, 4), 16) || 255;
-      const b = parseInt(clean.slice(4, 6), 16) || 255;
-      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
-    }
-
     function applyConfig(next) {
       if (!next) return;
       const theme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'valorant'));
       if (!next.valorant) return;
       cfg = next.valorant;
-      const useTheme = theme.id !== 'flork-mono';
       const layout = cfg.layout || 'card';
       widget.className = 'widget layout-' + layout;
-      widget.style.backgroundColor = Forminge.hexToRgba(useTheme ? theme.bg : cfg.bg_color, cfg.bg_opacity);
-      widget.style.color = useTheme ? theme.text : (cfg.text_color || '#111111');
-      widget.style.borderColor = useTheme
-        ? theme.border
-        : isDarkColor(cfg.bg_color)
-        ? 'rgba(255, 255, 255, 0.16)'
-        : 'rgba(24, 24, 27, 0.14)';
-      widget.style.borderWidth = theme.borderWidth;
-      widget.style.boxShadow = document.body.classList.contains('tight') ? 'none' : theme.shadow;
-      widget.style.fontFamily = theme.font;
-      widget.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
-      widget.style.borderRadius = (useTheme ? theme.radius : (cfg.border_radius ?? 18)) + 'px';
-      barTrack.style.background = theme.trackBg;
-      wlWrap.style.background = theme.pillBg;
-      barFill.style.background = useTheme ? theme.barGradient : (cfg.accent_color || '#111111');
-      rrEl.style.color = useTheme ? theme.accent : (cfg.accent_color || '#111111');
-      iconEl.style.display = cfg.show_rank_icon === false ? 'none' : 'block';
+      const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.15, cfg.bg_opacity) : 0.96;
+      const baseBg = theme.id === 'flork-mono' ? '#ffffff' : theme.bg;
+      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(baseBg, op));
+      widget.style.fontSize = Math.max(15, Math.min(28, cfg.font_size || 20)) + 'px';
+
+      iconEl.parentElement.style.display = cfg.show_rank_icon === false ? 'none' : 'grid';
       riotEl.style.display = (cfg.show_riot_id !== false && layout !== 'pill' && cfg.riot_name) ? 'block' : 'none';
       riotEl.textContent = cfg.riot_name ? `${cfg.riot_name}#${cfg.riot_tag || ''}` : '';
       barTrack.style.display = (cfg.show_rr_bar === false || layout === 'pill') ? 'none' : 'block';
@@ -196,10 +171,7 @@
       const targetIcon = val.icon_url || `/api/valorant/badge/${val.tier_id || 0}`;
       if (iconEl.getAttribute('src') !== targetIcon) {
         iconEl.setAttribute('src', targetIcon);
-        iconEl.onerror = () => {
-          iconEl.onerror = null;
-          iconEl.src = `/api/valorant/badge/${val.tier_id || 0}`;
-        };
+        iconEl.onerror = () => { iconEl.onerror = null; iconEl.src = `/api/valorant/badge/${val.tier_id || 0}`; };
       }
       barFill.style.width = Math.max(0, Math.min(100, Number(val.rr || 0))) + '%';
       wText.textContent = `${val.session_wins || 0}W`;
@@ -214,34 +186,24 @@
       onMessage(type, data) {
         if (type === 'snapshot') {
           applyConfig(data.config);
-          if (data.state && data.state.valorant) {
-            val = data.state.valorant;
-            render();
-          }
-        } else if (type === 'config_updated') {
-          applyConfig(data);
-        } else if (type === 'valorant') {
-          val = data;
-          render();
-        }
+          if (data.state && data.state.valorant) { val = data.state.valorant; render(); }
+        } else if (type === 'config_updated') applyConfig(data);
+        else if (type === 'valorant') { val = data; render(); }
       }
     });
 
     if (new URLSearchParams(window.location.search).get('tight') === '1') {
       document.body.classList.add('tight');
-      const wEl = document.getElementById('widget');
       let lastH = 0;
       const reportSize = () => {
-        if (window.parent === window || !wEl) return;
-        const h = Math.ceil(wEl.offsetHeight);
+        if (window.parent === window) return;
+        const h = Math.ceil(shell.offsetHeight);
         if (h > 0 && Math.abs(h - lastH) >= 1) {
           lastH = h;
           window.parent.postMessage({ source: 'forminge-overlay', widget: 'valorant', h }, '*');
         }
       };
-      if (typeof ResizeObserver !== 'undefined' && wEl) {
-        new ResizeObserver(reportSize).observe(wEl);
-      }
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportSize).observe(shell);
       requestAnimationFrame(reportSize);
     }
   </script>

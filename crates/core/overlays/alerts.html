@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="flork-mono">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,7 +10,7 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: var(--fm-font, 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif);
     }
     .stage {
       width: 100%; height: 100%;
@@ -21,115 +21,348 @@
     }
     .stage.pos-center { align-items: center; }
     .stage.pos-bottom { align-items: flex-end; }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+
+    /* Wrapper carries theme-specific overhanging decorations cleanly inside its bounds */
+    .alert-shell {
+      position: relative;
+      max-width: 100%;
+      min-width: min(320px, 100%);
+      width: auto;
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.tight .alert-shell { width: 100%; min-width: 0; }
+    .alert-shell.visible { opacity: 1; }
+
+    .sticker-tab, .bubble-tail, .hud-rail, .hud-prefix, .sparkle { display: none; }
+
     .alert-card {
       position: relative;
       display: flex;
       align-items: center;
-      gap: 16px;
-      max-width: 100%;
-      min-width: min(320px, 100%);
-      width: auto;
-      padding: 16px 22px;
-      border: 1.5px solid rgba(24, 24, 27, 0.14);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 18px 44px rgba(0, 0, 0, 0.18);
+      gap: 14px;
+      width: 100%;
       overflow: hidden;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(-20px) scale(0.95);
     }
-    .alert-card.visible { opacity: 1; }
-    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
-    body.tight .alert-card { width: 100%; max-width: 100%; min-width: 0; box-shadow: none; }
-    .anim-slide-up.visible { animation: slideUpIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
-    .anim-slide-down.visible { animation: slideDownIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
-    .anim-pop.visible { animation: popIn 420ms cubic-bezier(.34,1.56,.64,1) forwards; }
-    .anim-fade.visible { animation: fadeIn 280ms ease forwards; }
-    .leaving { animation: fadeOut 260ms ease forwards !important; }
-
-    @keyframes slideUpIn {
-      from { opacity: 0; transform: translateY(28px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes slideDownIn {
-      from { opacity: 0; transform: translateY(-28px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.68); }
-      70% { opacity: 1; transform: scale(1.03); }
-      100% { opacity: 1; transform: scale(1); }
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: scale(0.98); }
-      to { opacity: 1; transform: scale(1); }
-    }
-    @keyframes fadeOut {
-      from { opacity: 1; transform: translateY(0) scale(1); }
-      to { opacity: 0; transform: translateY(-10px) scale(0.97); }
-    }
-
     .icon-box {
-      width: 56px; height: 56px;
-      border-radius: 16px;
+      width: 52px; height: 52px;
       display: grid; place-items: center;
       flex-shrink: 0;
       overflow: hidden;
-      background: #111111;
       position: relative;
+      z-index: 2;
     }
     .icon-box img { width: 100%; height: 100%; object-fit: cover; }
-    .icon-box svg { width: 28px; height: 28px; fill: #fff; }
-    .body { min-width: 0; flex: 1; }
+    .icon-box svg { width: 26px; height: 26px; fill: #fff; }
+    .body { min-width: 0; flex: 1; position: relative; z-index: 2; }
     .kind-row {
-      display: flex; align-items: center; gap: 9px;
+      display: flex; align-items: center; gap: 8px;
       margin-bottom: 4px;
+      flex-wrap: wrap;
     }
     .kind-label {
-      font-size: 0.78em;
+      font-size: 0.74em;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
     .pill {
-      font-size: 0.78em;
-      font-weight: 700;
+      font-size: 0.72em;
+      font-weight: 800;
       padding: 2px 9px;
-      border-radius: 999px;
-      color: #fff;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .message {
-      font-size: 1.18em;
-      font-weight: 700;
-      line-height: 1.28;
+      font-size: 1.08em;
+      font-weight: 800;
+      line-height: 1.25;
       word-break: break-word;
     }
     .bar {
       position: absolute;
       left: 0; right: 0; bottom: 0;
-      height: 4px;
+      height: 5px;
       transform-origin: left center;
+      z-index: 3;
+    }
+
+    /* =====================================================================
+       THEME 1: FLORK COMIC STICKER — Speech bubble + hard ink offset shadow
+       ===================================================================== */
+    [data-theme="flork-mono"] .alert-shell {
+      padding: 15px 6px 15px 2px;
+    }
+    [data-theme="flork-mono"] .sticker-tab {
+      display: inline-block;
+      position: absolute;
+      top: 3px;
+      left: 18px;
+      z-index: 5;
+      background: #111111;
+      color: #ffffff;
+      font-size: 0.58em;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      padding: 2px 10px;
+      border: 2px solid #111111;
+      border-radius: 4px;
+      transform: rotate(-3deg);
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+    }
+    [data-theme="flork-mono"] .alert-card {
+      position: relative;
+      z-index: 2;
+      background: var(--fm-card-bg, #ffffff);
+      color: #111111;
+      border: 2.5px solid #111111;
+      border-radius: 14px;
+      padding: 16px 18px 18px 16px;
+      box-shadow: 5px 5px 0 #111111;
+    }
+    [data-theme="flork-mono"] .bubble-tail {
+      display: block;
+      position: absolute;
+      bottom: 6px;
+      left: 32px;
+      width: 20px;
+      height: 20px;
+      background: var(--fm-card-bg, #ffffff);
+      border-right: 2.5px solid #111111;
+      border-bottom: 2.5px solid #111111;
+      transform: rotate(45deg);
+      z-index: 3;
+      box-shadow: 4px 4px 0 #111111;
+    }
+    [data-theme="flork-mono"] .icon-box {
+      background: #111111;
+      border: 2.5px solid #111111;
+      border-radius: 50%;
+      box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.22);
+      transform: rotate(-5deg);
+    }
+    [data-theme="flork-mono"] .kind-label {
+      color: #111111;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 2px;
+    }
+    [data-theme="flork-mono"] .pill {
+      background: #ffffff;
+      color: #111111;
+      border: 2px solid #111111;
+      border-radius: 4px;
+      transform: rotate(2deg);
+    }
+    [data-theme="flork-mono"] .bar {
+      height: 6px;
+      background: repeating-linear-gradient(-45deg, #111111 0 8px, #e4e4e7 8px 14px);
+      border-top: 1.5px solid #111111;
+    }
+    [data-theme="flork-mono"] .alert-shell.visible {
+      animation: comicPop 420ms cubic-bezier(.34, 1.56, .64, 1) forwards;
+    }
+    @keyframes comicPop {
+      0% { opacity: 0; transform: translateY(20px) rotate(-5deg) scale(0.86); }
+      70% { opacity: 1; transform: translateY(-2px) rotate(1deg) scale(1.02); }
+      100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+    }
+
+    /* =====================================================================
+       THEME 2: CYBER HUD TACTICAL — Chamfered polygon + scanlines + hex icon
+       ===================================================================== */
+    [data-theme="neon-cyber"] .alert-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 50%, #e879f9 100%);
+      clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+      filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.34));
+    }
+    body.tight[data-theme="neon-cyber"] .alert-shell { filter: none; }
+    [data-theme="neon-cyber"] .alert-card {
+      background:
+        repeating-linear-gradient(0deg, rgba(34, 211, 238, 0.055) 0 1px, transparent 1px 3px),
+        var(--fm-card-bg, rgba(7, 11, 24, 0.96));
+      color: #e0f2fe;
+      border: 0;
+      border-radius: 0;
+      padding: 15px 20px 14px 18px;
+      clip-path: polygon(17px 0, 100% 0, 100% calc(100% - 17px), calc(100% - 17px) 100%, 0 100%, 0 17px);
+      font-family: var(--fm-font);
+    }
+    [data-theme="neon-cyber"] .hud-rail {
+      display: block;
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      background: linear-gradient(180deg, #22d3ee 0%, #e879f9 100%);
+      box-shadow: 0 0 12px #22d3ee;
+      z-index: 3;
+    }
+    [data-theme="neon-cyber"] .hud-prefix {
+      display: inline;
+      color: #e879f9;
+      font-size: 0.68em;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+    }
+    [data-theme="neon-cyber"] .icon-box {
+      width: 54px; height: 54px;
+      background: linear-gradient(135deg, #06b6d4, #e879f9);
+      clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+      border-radius: 0;
+    }
+    [data-theme="neon-cyber"] .icon-box svg { fill: #050814; width: 25px; height: 25px; }
+    [data-theme="neon-cyber"] .kind-label {
+      color: #22d3ee;
+      text-shadow: 0 0 10px rgba(34, 211, 238, 0.55);
+      letter-spacing: 0.12em;
+    }
+    [data-theme="neon-cyber"] .pill {
+      background: rgba(232, 121, 249, 0.18);
+      color: #f5d0fe;
+      border: 1px solid #e879f9;
+      border-radius: 0;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+      padding: 2px 12px;
+    }
+    [data-theme="neon-cyber"] .message {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    [data-theme="neon-cyber"] .bar {
+      top: 0;
+      bottom: auto;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, #22d3ee 0 12px, transparent 12px 16px);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+    }
+    [data-theme="neon-cyber"] .alert-shell.visible {
+      animation: hudSlide 320ms cubic-bezier(.16, 1, .3, 1) forwards;
+    }
+    @keyframes hudSlide {
+      0% { opacity: 0; transform: translateX(-34px) skewX(-6deg); }
+      75% { opacity: 1; transform: translateX(3px) skewX(1deg); }
+      100% { opacity: 1; transform: translateX(0) skewX(0); }
+    }
+
+    /* =====================================================================
+       THEME 3: PASTEL RIBBON CLOUD — Vertical stacked card + top medallion
+       ===================================================================== */
+    [data-theme="pastel-anime"] .alert-shell {
+      padding: 36px 4px 8px;
+    }
+    [data-theme="pastel-anime"] .alert-card {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      background: linear-gradient(160deg, var(--fm-card-bg, #fff4f8) 0%, #f5ecff 100%);
+      color: #581c59;
+      border: 2.5px solid #f9a8d4;
+      border-radius: 30px;
+      outline: 1.5px dashed rgba(236, 72, 153, 0.42);
+      outline-offset: -7px;
+      padding: 36px 24px 18px;
+      box-shadow: 0 10px 26px rgba(236, 72, 153, 0.22);
+      overflow: visible;
+    }
+    [data-theme="pastel-anime"] .icon-box {
+      position: absolute;
+      top: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fb7185, #c084fc);
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 3px #fbcfe8, 0 6px 14px rgba(236, 72, 153, 0.3);
+      z-index: 6;
+    }
+    [data-theme="pastel-anime"] .sparkle {
+      display: block;
+      position: absolute;
+      font-size: 0.9em;
+      color: #f472b6;
+      z-index: 5;
+      text-shadow: 0 0 8px rgba(244, 114, 182, 0.6);
+    }
+    [data-theme="pastel-anime"] .sparkle-l { top: 12px; left: 16px; }
+    [data-theme="pastel-anime"] .sparkle-r { top: 12px; right: 16px; color: #a855f7; }
+    [data-theme="pastel-anime"] .kind-row {
+      justify-content: center;
+      margin-bottom: 2px;
+    }
+    [data-theme="pastel-anime"] .kind-label {
+      color: #ec4899;
+      background: #ffffff;
+      padding: 2px 12px;
+      border-radius: 999px;
+      border: 1.5px solid #fbcfe8;
+      font-size: 0.68em;
+    }
+    [data-theme="pastel-anime"] .pill {
+      background: linear-gradient(90deg, #f472b6, #a855f7);
+      color: #ffffff;
+      border-radius: 999px;
+    }
+    [data-theme="pastel-anime"] .message {
+      font-size: 1.06em;
+      color: #581c59;
+    }
+    [data-theme="pastel-anime"] .bar {
+      left: 26px;
+      right: 26px;
+      bottom: 10px;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f472b6 0%, #c084fc 50%, #93c5fd 100%);
+      transform-origin: center center;
+    }
+    [data-theme="pastel-anime"] .alert-shell.visible {
+      animation: cloudFloat 480ms cubic-bezier(.34, 1.56, .64, 1) forwards;
+    }
+    @keyframes cloudFloat {
+      0% { opacity: 0; transform: translateY(-22px) scale(0.82); }
+      72% { opacity: 1; transform: translateY(3px) scale(1.03); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .leaving { animation: fadeOut 240ms ease forwards !important; }
+    @keyframes fadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0; transform: translateY(-10px) scale(0.95); }
     }
   </style>
 </head>
 <body>
   <div id="stage" class="stage">
-    <div id="card" class="alert-card">
-      <div id="iconBox" class="icon-box"></div>
-      <div class="body">
-        <div class="kind-row">
-          <span id="kindLabel" class="kind-label">FOLLOW</span>
-          <span id="metaPill" class="pill" style="display:none;"></span>
+    <div id="shell" class="alert-shell">
+      <span id="stickerTab" class="sticker-tab">LIVE!</span>
+      <span class="bubble-tail" aria-hidden="true"></span>
+      <div id="card" class="alert-card">
+        <span class="hud-rail" aria-hidden="true"></span>
+        <span class="sparkle sparkle-l" aria-hidden="true">✦</span>
+        <span class="sparkle sparkle-r" aria-hidden="true">♡</span>
+        <div id="iconBox" class="icon-box"></div>
+        <div class="body">
+          <div class="kind-row">
+            <span class="hud-prefix">//</span>
+            <span id="kindLabel" class="kind-label">FOLLOW</span>
+            <span id="metaPill" class="pill" style="display:none;"></span>
+          </div>
+          <div id="msgText" class="message"></div>
         </div>
-        <div id="msgText" class="message"></div>
+        <div id="accentBar" class="bar"></div>
       </div>
-      <div id="accentBar" class="bar"></div>
     </div>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
     const stage = document.getElementById('stage');
+    const shell = document.getElementById('shell');
     const card = document.getElementById('card');
+    const stickerTab = document.getElementById('stickerTab');
     const iconBox = document.getElementById('iconBox');
     const kindLabel = document.getElementById('kindLabel');
     const metaPill = document.getElementById('metaPill');
@@ -138,77 +371,65 @@
 
     let cfg = {};
     let currentAudio = null;
+    let currentTts = null;
     let activeId = null;
+    let lang = 'id';
+    let activeTheme = Forminge.THEMES['flork-mono'];
 
     const ICONS = {
       join: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
       follow: 'M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-      subscribe: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
       share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z',
       gift: 'M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z'
     };
 
     const LABELS = {
-      id: { join: 'BERGABUNG', follow: 'FOLLOW BARU', subscribe: 'BERLANGGANAN', share: 'SHARE LIVE', gift: 'GIFT MASUK' },
-      en: { join: 'JOINED LIVE', follow: 'NEW FOLLOWER', subscribe: 'NEW SUBSCRIBER', share: 'SHARED LIVE', gift: 'GIFT RECEIVED' }
+      id: { join: 'BERGABUNG', follow: 'FOLLOW BARU', share: 'SHARE LIVE', gift: 'GIFT MASUK' },
+      en: { join: 'JOINED LIVE', follow: 'NEW FOLLOWER', share: 'SHARED LIVE', gift: 'GIFT RECEIVED' }
     };
 
-    let lang = 'id';
+    const isTight = new URLSearchParams(window.location.search).get('tight') === '1';
+    if (isTight) document.body.classList.add('tight');
 
-    function isDarkColor(hex) {
-      const clean = (hex || '#ffffff').replace('#', '').trim();
-      if (clean.length < 6) return false;
-      const r = parseInt(clean.slice(0, 2), 16) || 255;
-      const g = parseInt(clean.slice(2, 4), 16) || 255;
-      const b = parseInt(clean.slice(4, 6), 16) || 255;
-      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+    function reportSize() {
+      if (!isTight || window.parent === window) return;
+      const h = Math.ceil(shell.offsetHeight);
+      if (h > 0) {
+        window.parent.postMessage({ source: 'forminge-overlay', widget: 'alerts', h }, '*');
+      }
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(reportSize).observe(shell);
     }
 
-    let activeTheme = Forminge.THEMES['flork-mono'];
     function applyConfig(next) {
       if (!next) return;
       lang = next.language === 'en' ? 'en' : 'id';
       activeTheme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'alerts'));
       if (!next.alerts) return;
       cfg = next.alerts;
-      const useTheme = activeTheme.id !== 'flork-mono';
       stage.className = 'stage pos-' + (cfg.position || 'top');
-      card.style.backgroundColor = Forminge.hexToRgba(useTheme ? activeTheme.bg : cfg.bg_color, cfg.bg_opacity);
-      card.style.color = useTheme ? activeTheme.text : (cfg.text_color || '#111111');
-      card.style.borderColor = useTheme
-        ? activeTheme.border
-        : isDarkColor(cfg.bg_color)
-        ? 'rgba(255, 255, 255, 0.16)'
-        : 'rgba(24, 24, 27, 0.14)';
-      card.style.borderWidth = activeTheme.borderWidth;
-      card.style.boxShadow = document.body.classList.contains('tight') ? 'none' : activeTheme.shadow;
-      card.style.fontFamily = activeTheme.font;
-      card.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
-      card.style.borderRadius = (useTheme ? activeTheme.radius : (cfg.border_radius ?? 18)) + 'px';
-      if (useTheme) {
-        iconBox.style.background = activeTheme.badgeBg;
-        accentBar.style.background = activeTheme.barGradient;
-        kindLabel.style.color = activeTheme.accent;
-      }
+
+      const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.15, cfg.bg_opacity) : 0.96;
+      const baseBg = activeTheme.id === 'flork-mono' ? '#ffffff' : activeTheme.bg;
+      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(baseBg, op));
+      card.style.fontSize = Math.max(15, Math.min(26, cfg.font_size || 19)) + 'px';
+
       if (new URLSearchParams(window.location.search).get('demo') === '1' && !activeId) {
+        stickerTab.textContent = lang === 'en' ? 'LIVE EVENT!' : 'EVENT LIVE!';
         kindLabel.textContent = lang === 'en' ? 'GIFT RECEIVED' : 'GIFT MASUK';
-        kindLabel.style.color = useTheme ? activeTheme.accent : '#111111';
         metaPill.textContent = '1,000 💎';
-        metaPill.style.background = useTheme ? activeTheme.badgeBg : '#111111';
-        metaPill.style.color = activeTheme.badgeColor;
         metaPill.style.display = 'inline-block';
         msgText.textContent = 'Budi mengirim Galaxy!';
-        iconBox.style.background = useTheme ? activeTheme.badgeBg : '#111111';
         renderSvgIcon('gift');
-        accentBar.style.background = useTheme ? activeTheme.barGradient : '#111111';
-        accentBar.style.transform = 'scaleX(0.7)';
-        card.className = 'alert-card visible';
+        accentBar.style.transform = 'scaleX(0.72)';
+        shell.className = 'alert-shell visible';
+        requestAnimationFrame(reportSize);
       }
     }
 
     function renderIcon(alert) {
       iconBox.innerHTML = '';
-      iconBox.style.backgroundColor = alert.accent_color || '#111111';
       if (cfg.show_avatar !== false && alert.avatar_url) {
         const img = document.createElement('img');
         img.src = alert.avatar_url;
@@ -230,17 +451,9 @@
       iconBox.appendChild(svg);
     }
 
-    let currentTts = null;
-
     function stopMedia() {
-      if (currentAudio) {
-        try { currentAudio.pause(); } catch {}
-        currentAudio = null;
-      }
-      if (currentTts) {
-        try { currentTts.pause(); } catch {}
-        currentTts = null;
-      }
+      if (currentAudio) { try { currentAudio.pause(); } catch {} currentAudio = null; }
+      if (currentTts) { try { currentTts.pause(); } catch {} currentTts = null; }
     }
 
     function playTts(text, langCode, volume, rate) {
@@ -287,38 +500,35 @@
 
     function showAlert(alert) {
       activeId = alert.id;
-      const accent = alert.accent_color || '#111111';
       const labelMap = LABELS[lang] || LABELS.id;
-      kindLabel.textContent = alert.custom_rule_name
+      const labelText = alert.custom_rule_name
         ? alert.custom_rule_name.toUpperCase()
         : (labelMap[alert.kind] || alert.kind.toUpperCase());
-      kindLabel.style.color = accent;
-      accentBar.style.backgroundColor = accent;
+      stickerTab.textContent = labelText;
+      kindLabel.textContent = labelText;
       msgText.textContent = alert.message || alert.user;
       renderIcon(alert);
 
       if (alert.kind === 'gift' && alert.diamonds > 0) {
         metaPill.textContent = Forminge.formatNumber(alert.diamonds) + ' 💎';
-        metaPill.style.backgroundColor = accent;
         metaPill.style.display = 'inline-block';
       } else {
         metaPill.style.display = 'none';
       }
 
-      card.className = 'alert-card';
-      void card.offsetWidth;
-      const anim = ['slide-up', 'slide-down', 'pop', 'fade'].includes(alert.animation) ? alert.animation : 'slide-up';
-      card.classList.add('visible', 'anim-' + anim);
+      shell.className = 'alert-shell';
+      void shell.offsetWidth;
+      shell.classList.add('visible');
 
       accentBar.style.transition = 'none';
       accentBar.style.transform = 'scaleX(1)';
       requestAnimationFrame(() => {
         accentBar.style.transition = `transform ${Math.max(500, alert.duration_ms || 4000)}ms linear`;
         accentBar.style.transform = 'scaleX(0)';
+        reportSize();
       });
 
-      const isPreviewMuted = location.search.includes('muted=1');
-      if (!isPreviewMuted) {
+      if (!location.search.includes('muted=1')) {
         playSoundThenTts(alert);
       }
     }
@@ -326,14 +536,10 @@
     function clearAlert() {
       if (!activeId) return;
       activeId = null;
-      card.classList.add('leaving');
+      shell.classList.add('leaving');
       setTimeout(() => {
-        if (!activeId) card.className = 'alert-card';
-      }, 280);
-    }
-
-    if (new URLSearchParams(window.location.search).get('tight') === '1') {
-      document.body.classList.add('tight');
+        if (!activeId) shell.className = 'alert-shell';
+      }, 260);
     }
 
     Forminge.connectWS({

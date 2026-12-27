@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="flork-mono">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,7 +10,7 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: var(--fm-font, 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif);
     }
     .stage {
       width: 100%; height: 100%;
@@ -25,210 +25,249 @@
     .stage.pos-top-right { align-items: flex-start; justify-content: flex-end; }
     .stage.pos-bottom-left { align-items: flex-end; justify-content: flex-start; }
     .stage.pos-bottom-right { align-items: flex-end; justify-content: flex-end; }
+
+    .card-shell {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      transform-origin: top center;
+      transition: transform 180ms cubic-bezier(.22,1,.36,1);
+    }
+    .stage.pos-center .card-shell { transform-origin: center center; }
+    .stage.pos-bottom-left .card-shell,
+    .stage.pos-bottom-right .card-shell { transform-origin: bottom center; }
+    .card-shell.bump { transform: scale(1.03); }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+    body.tight .card-shell.bump { transform: none; }
+
     .card {
       position: relative;
       min-width: 0;
       max-width: 100%;
       width: 100%;
       padding: 14px 18px;
-      border: 1.5px solid rgba(24, 24, 27, 0.14);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
-      transform-origin: top center;
-      transition: transform 180ms cubic-bezier(.22,1,.36,1), background-color 200ms ease;
+      overflow: hidden;
     }
-    .stage.pos-center .card { transform-origin: center center; }
-    .stage.pos-bottom-left .card,
-    .stage.pos-bottom-right .card { transform-origin: bottom center; }
-    .card.bump { transform: scale(1.03); }
-    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
-    body.tight .card { width: 100%; max-width: 100%; box-shadow: none; }
-    body.tight .card.bump { transform: none; }
-    .top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .title-wrap { display: flex; align-items: center; gap: 11px; }
+    .hud-rail, .hud-prefix, .sparkle-tag { display: none; }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .heart-badge {
-      width: 38px; height: 38px;
-      border-radius: 12px;
+      width: 36px; height: 36px;
       display: grid; place-items: center;
       flex-shrink: 0;
     }
-    .heart-badge svg { width: 20px; height: 20px; fill: #fff; }
-    .title {
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      font-size: 0.92em;
-      opacity: 0.86;
-    }
+    .heart-badge svg { width: 18px; height: 18px; fill: #fff; }
+    .title { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.86em; }
     .viewers {
-      font-size: 0.86em;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(128, 128, 128, 0.14);
-      font-variant-numeric: tabular-nums;
-      display: inline-flex; align-items: center; gap: 5px;
-      white-space: nowrap;
+      font-size: 0.8em; font-weight: 800; padding: 3px 10px;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
     }
     .numbers {
-      margin-top: 12px;
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      margin-top: 10px; display: flex; align-items: baseline; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
     }
-    .total-group {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-    }
-    .total {
-      font-size: 2.35em;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-    .unit {
-      font-size: 0.95em;
-      font-weight: 700;
-      opacity: 0.65;
-    }
-    .goal {
-      font-size: 1.05em;
-      font-weight: 700;
-      opacity: 0.72;
-      font-variant-numeric: tabular-nums;
-    }
-    .bar-track {
-      margin-top: 14px;
-      width: 100%;
-      border-radius: 999px;
-      background: rgba(128, 128, 128, 0.2);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      transition: width 380ms cubic-bezier(.22,1,.36,1);
-    }
+    .total-group { display: flex; align-items: baseline; gap: 7px; }
+    .total { font-size: 2.15em; font-weight: 900; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+    .unit { font-size: 0.9em; font-weight: 700; opacity: 0.68; }
+    .goal { font-size: 0.98em; font-weight: 700; opacity: 0.74; font-variant-numeric: tabular-nums; }
+    .bar-track { margin-top: 12px; width: 100%; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; width: 0%; transition: width 380ms cubic-bezier(.22,1,.36,1); position: relative; }
     .meta-row {
-      margin-top: 11px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.88em;
-      font-weight: 700;
-      opacity: 0.82;
+      margin-top: 9px; display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; font-size: 0.84em; font-weight: 700;
     }
-    .recent {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 60%;
-    }
-    .remaining {
-      margin-left: auto;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      opacity: 0.76;
-    }
-    .top-likers {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(128, 128, 128, 0.22);
-      display: none;
-    }
+    .recent { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+    .remaining { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.78; }
+
+    .top-likers { margin-top: 10px; padding-top: 10px; display: none; }
     .top-likers-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.72em;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      opacity: 0.65;
-      margin-bottom: 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.72em; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      opacity: 0.7; margin-bottom: 6px;
     }
-    .top-likers-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+    .top-likers-list { display: flex; flex-direction: column; gap: 5px; }
     .tl-row {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 8px;
-      border-radius: 10px;
-      background: rgba(128, 128, 128, 0.09);
-      overflow: hidden;
-      font-size: 0.84em;
-      font-weight: 700;
+      position: relative; display: flex; align-items: center; gap: 8px;
+      padding: 4px 8px; overflow: hidden; font-size: 0.84em; font-weight: 700;
     }
-    .tl-bar {
-      position: absolute;
-      inset: 0 auto 0 0;
-      opacity: 0.14;
-      pointer-events: none;
-      transition: width 320ms cubic-bezier(.22,1,.36,1);
-    }
+    .tl-bar { position: absolute; inset: 0 auto 0 0; opacity: 0.16; pointer-events: none; transition: width 320ms cubic-bezier(.22,1,.36,1); }
     .tl-rank {
-      position: relative;
-      z-index: 1;
-      min-width: 24px;
-      height: 22px;
-      padding: 0 5px;
+      position: relative; z-index: 1; min-width: 24px; height: 22px; padding: 0 5px;
+      display: grid; place-items: center; font-size: 0.78em; font-weight: 900;
+      font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
+    .tl-name { position: relative; z-index: 1; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tl-count { position: relative; z-index: 1; font-variant-numeric: tabular-nums; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
+
+    /* =====================================================================
+       THEME 1: FLORK COMIC TALLY — Thick ink border + hard offset shadow
+       ===================================================================== */
+    [data-theme="flork-mono"] .card-shell { padding: 0 5px 5px 0; }
+    [data-theme="flork-mono"] .card {
+      background: var(--fm-card-bg, #ffffff);
+      color: #111111;
+      border: 2.5px solid #111111;
+      border-radius: 10px;
+      box-shadow: 5px 5px 0 #111111;
+    }
+    [data-theme="flork-mono"] .heart-badge {
+      background: #111111;
+      border: 2px solid #111111;
+      border-radius: 8px;
+      transform: rotate(-5deg);
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+    }
+    [data-theme="flork-mono"] .viewers {
+      background: #ffffff;
+      border: 2px solid #111111;
+      border-radius: 4px;
+    }
+    [data-theme="flork-mono"] .bar-track {
+      background: #ffffff;
+      border: 2px solid #111111;
+      border-radius: 4px;
+    }
+    [data-theme="flork-mono"] .bar-fill {
+      background: repeating-linear-gradient(-45deg, #111111 0 8px, #52525b 8px 14px);
+    }
+    [data-theme="flork-mono"] .top-likers { border-top: 2px dashed #111111; }
+    [data-theme="flork-mono"] .tl-row {
+      background: #ffffff;
+      border: 1.5px solid #111111;
       border-radius: 6px;
-      display: grid;
-      place-items: center;
-      font-size: 0.8em;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      background: rgba(128, 128, 128, 0.18);
-      flex-shrink: 0;
     }
-    .tl-rank.is-top {
-      color: #ffffff;
+    [data-theme="flork-mono"] .tl-bar { background: #111111; opacity: 0.08; }
+    [data-theme="flork-mono"] .tl-rank { background: #f4f4f5; border: 1.5px solid #111111; border-radius: 4px; }
+    [data-theme="flork-mono"] .tl-rank.is-top { background: #111111; color: #ffffff; transform: rotate(-4deg); }
+
+    /* =====================================================================
+       THEME 2: CYBER HUD TELEMETRY — Chamfered polygon + LED segmented bar
+       ===================================================================== */
+    [data-theme="neon-cyber"] .card-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 55%, #e879f9 100%);
+      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+      filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.25));
     }
-    .tl-name {
-      position: relative;
-      z-index: 1;
-      flex: 1;
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    body.tight[data-theme="neon-cyber"] .card-shell { filter: none; }
+    [data-theme="neon-cyber"] .card {
+      background:
+        repeating-linear-gradient(0deg, rgba(34, 211, 238, 0.045) 0 1px, transparent 1px 3px),
+        var(--fm-card-bg, rgba(7, 11, 24, 0.96));
+      color: #e0f2fe;
+      border: 0;
+      border-radius: 0;
+      clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+      font-family: var(--fm-font);
+      padding-left: 24px;
     }
-    .tl-count {
-      position: relative;
-      z-index: 1;
-      font-variant-numeric: tabular-nums;
-      font-weight: 800;
-      opacity: 0.88;
-      white-space: nowrap;
-      flex-shrink: 0;
+    [data-theme="neon-cyber"] .hud-rail {
+      display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      background: linear-gradient(180deg, #22d3ee, #e879f9);
+      box-shadow: 0 0 10px #22d3ee;
     }
-    .particle-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
+    [data-theme="neon-cyber"] .hud-prefix { display: inline; color: #e879f9; font-weight: 900; margin-right: 2px; }
+    [data-theme="neon-cyber"] .heart-badge {
+      background: linear-gradient(135deg, #06b6d4, #e879f9);
+      clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
     }
-    .p-heart {
+    [data-theme="neon-cyber"] .heart-badge svg { fill: #050814; }
+    [data-theme="neon-cyber"] .title { color: #22d3ee; text-shadow: 0 0 10px rgba(34, 211, 238, 0.45); letter-spacing: 0.14em; }
+    [data-theme="neon-cyber"] .total { color: #f0f9ff; text-shadow: 0 0 12px rgba(34, 211, 238, 0.38); }
+    [data-theme="neon-cyber"] .viewers {
+      background: rgba(232, 121, 249, 0.16); color: #f5d0fe; border: 1px solid #e879f9; border-radius: 0;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    }
+    [data-theme="neon-cyber"] .bar-track {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      border-radius: 0;
+      padding: 2px;
+    }
+    [data-theme="neon-cyber"] .bar-fill {
+      background: repeating-linear-gradient(90deg, #22d3ee 0 9px, transparent 9px 12px);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+    }
+    [data-theme="neon-cyber"] .top-likers { border-top: 1px solid rgba(34, 211, 238, 0.35); }
+    [data-theme="neon-cyber"] .tl-row {
+      background: rgba(34, 211, 238, 0.06);
+      border-left: 2px solid #22d3ee;
+      border-bottom: 1px solid rgba(34, 211, 238, 0.18);
+      border-radius: 0;
+    }
+    [data-theme="neon-cyber"] .tl-bar { background: linear-gradient(90deg, #22d3ee, #e879f9); opacity: 0.15; }
+    [data-theme="neon-cyber"] .tl-rank { background: rgba(232, 121, 249, 0.18); color: #e879f9; border-radius: 0; }
+    [data-theme="neon-cyber"] .tl-rank.is-top { background: #22d3ee; color: #050814; }
+    [data-theme="neon-cyber"] .tl-count { color: #22d3ee; }
+
+    /* =====================================================================
+       THEME 3: PASTEL CLOUD RIBBON — Dashed lace + candy glossy progress bar
+       ===================================================================== */
+    [data-theme="pastel-anime"] .card-shell { padding: 2px 3px 4px; }
+    [data-theme="pastel-anime"] .card {
+      background: linear-gradient(155deg, var(--fm-card-bg, #fff5f9) 0%, #f3e8ff 100%);
+      color: #581c59;
+      border: 2.5px solid #f9a8d4;
+      border-radius: 28px;
+      outline: 1.5px dashed rgba(236, 72, 153, 0.42);
+      outline-offset: -6px;
+      padding: 16px 20px;
+      box-shadow: 0 8px 22px rgba(236, 72, 153, 0.18);
+    }
+    body.tight[data-theme="pastel-anime"] .card { box-shadow: none; }
+    [data-theme="pastel-anime"] .sparkle-tag {
+      display: inline; color: #db2777; font-size: 0.95em; font-weight: 900;
+    }
+    [data-theme="pastel-anime"] .heart-badge {
+      background: linear-gradient(135deg, #fb7185, #c084fc);
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 2.5px #fbcfe8;
+    }
+    [data-theme="pastel-anime"] .title {
+      color: #db2777;
+      background: #ffffff;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #fbcfe8;
+      font-size: 0.78em;
+    }
+    [data-theme="pastel-anime"] .total { color: #9d174d; }
+    [data-theme="pastel-anime"] .viewers {
+      background: #ffffff; color: #a855f7; border: 1.5px solid #e9d5ff; border-radius: 999px;
+    }
+    [data-theme="pastel-anime"] .bar-track {
+      background: #ffffff;
+      border: 2px solid #fbcfe8;
+      border-radius: 999px;
+      padding: 2px;
+    }
+    [data-theme="pastel-anime"] .bar-fill {
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f472b6 0%, #c084fc 52%, #93c5fd 100%);
+    }
+    [data-theme="pastel-anime"] .bar-fill::after {
+      content: '';
       position: absolute;
-      width: 22px; height: 22px;
-      animation: floatUp 1.25s ease-out forwards;
-      opacity: 0;
+      left: 4px; right: 4px; top: 1px; height: 35%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.55);
     }
+    [data-theme="pastel-anime"] .top-likers { border-top: 1.5px dashed #f9a8d4; }
+    [data-theme="pastel-anime"] .tl-row {
+      background: #ffffff;
+      border: 1.5px solid #fce7f3;
+      border-radius: 999px;
+      padding: 4px 10px 4px 5px;
+    }
+    [data-theme="pastel-anime"] .tl-bar { background: linear-gradient(90deg, #f472b6, #c084fc); opacity: 0.14; border-radius: 999px; }
+    [data-theme="pastel-anime"] .tl-rank { background: #fce7f3; color: #ec4899; border-radius: 50%; }
+    [data-theme="pastel-anime"] .tl-rank.is-top { background: linear-gradient(135deg, #f472b6, #a855f7); color: #ffffff; }
+    [data-theme="pastel-anime"] .tl-count { color: #db2777; }
+
+    .particle-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .p-heart { position: absolute; width: 22px; height: 22px; animation: floatUp 1.25s ease-out forwards; opacity: 0; }
     @keyframes floatUp {
       0% { transform: translateY(0) scale(0.75); opacity: 0.95; }
       100% { transform: translateY(-96px) translateX(var(--dx, 0px)) scale(1.18); opacity: 0; }
@@ -237,36 +276,39 @@
 </head>
 <body>
   <div id="stage" class="stage">
-    <div id="card" class="card">
-      <div class="top-row">
-        <div class="title-wrap">
-          <div id="heartBadge" class="heart-badge">
-            <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    <div id="shell" class="card-shell">
+      <div id="card" class="card">
+        <span class="hud-rail" aria-hidden="true"></span>
+        <div class="top-row">
+          <div class="title-wrap">
+            <div id="heartBadge" class="heart-badge">
+              <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            </div>
+            <span id="titleWrapText" class="title"><span class="hud-prefix">//</span><span id="titleText">LIKE GOAL</span> <span class="sparkle-tag">✦</span></span>
           </div>
-          <span id="titleText" class="title">LIKE GOAL</span>
+          <span id="viewerText" class="viewers"></span>
         </div>
-        <span id="viewerText" class="viewers"></span>
-      </div>
-      <div class="numbers">
-        <div class="total-group">
-          <span id="totalText" class="total">0</span>
-          <span id="unitText" class="unit">tap</span>
+        <div class="numbers">
+          <div class="total-group">
+            <span id="totalText" class="total">0</span>
+            <span id="unitText" class="unit">tap</span>
+          </div>
+          <span id="goalText" class="goal">/ 10,000 tap</span>
         </div>
-        <span id="goalText" class="goal">/ 10,000 tap</span>
-      </div>
-      <div id="barTrack" class="bar-track">
-        <div id="barFill" class="bar-fill"></div>
-      </div>
-      <div id="metaRow" class="meta-row">
-        <span id="recentText" class="recent"></span>
-        <span id="remText" class="remaining"></span>
-      </div>
-      <div id="topLikersWrap" class="top-likers">
-        <div class="top-likers-head">
-          <span id="topLikersLabel">TOP 5 LIKERS</span>
-          <span id="topLikersUnit">tap</span>
+        <div id="barTrack" class="bar-track">
+          <div id="barFill" class="bar-fill"></div>
         </div>
-        <div id="topLikersList" class="top-likers-list"></div>
+        <div id="metaRow" class="meta-row">
+          <span id="recentText" class="recent"></span>
+          <span id="remText" class="remaining"></span>
+        </div>
+        <div id="topLikersWrap" class="top-likers">
+          <div class="top-likers-head">
+            <span id="topLikersLabel">TOP 5 LIKERS</span>
+            <span id="topLikersUnit">tap</span>
+          </div>
+          <div id="topLikersList" class="top-likers-list"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -274,6 +316,7 @@
   <script src="/overlay/shared.js"></script>
   <script>
     const stage = document.getElementById('stage');
+    const shell = document.getElementById('shell');
     const card = document.getElementById('card');
     const badge = document.getElementById('heartBadge');
     const titleEl = document.getElementById('titleText');
@@ -295,46 +338,26 @@
     const forceTopAnchor = new URLSearchParams(window.location.search).get('anchor') === 'top';
     let cfg = {};
     let lang = 'id';
+    let activeTheme = Forminge.THEMES['flork-mono'];
     let current = { total: 0, goal: 10000, recent_liker: '', viewer_count: 0, top_likers: [] };
     let bumpTimer = null;
-
-    function isDarkColor(hex) {
-      const clean = (hex || '#ffffff').replace('#', '').trim();
-      if (clean.length < 6) return false;
-      const r = parseInt(clean.slice(0, 2), 16) || 255;
-      const g = parseInt(clean.slice(2, 4), 16) || 255;
-      const b = parseInt(clean.slice(4, 6), 16) || 255;
-      return (r * 299 + g * 587 + b * 114) / 1000 < 128;
-    }
 
     function applyConfig(next) {
       if (!next) return;
       lang = next.language === 'en' ? 'en' : 'id';
-      const theme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'likes'));
+      activeTheme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'likes'));
       if (!next.likes) return;
       cfg = next.likes;
-      const useTheme = theme.id !== 'flork-mono';
       const rawPos = cfg.position || 'top';
-      // Inside Canvas Studio / all.html, pin legacy "center" or unset to "top" so Top Likers grows strictly downward.
       const effPos = forceTopAnchor && (rawPos === 'center' || rawPos === 'top') ? 'top' : rawPos;
       stage.className = 'stage pos-' + effPos;
-      card.style.backgroundColor = Forminge.hexToRgba(useTheme ? theme.bg : cfg.bg_color, cfg.bg_opacity);
-      card.style.color = useTheme ? theme.text : (cfg.text_color || '#111111');
-      card.style.borderColor = useTheme
-        ? theme.border
-        : isDarkColor(cfg.bg_color)
-        ? 'rgba(255, 255, 255, 0.16)'
-        : 'rgba(24, 24, 27, 0.14)';
-      card.style.borderWidth = theme.borderWidth;
-      card.style.boxShadow = document.body.classList.contains('tight') ? 'none' : theme.shadow;
-      card.style.fontFamily = theme.font;
-      card.style.fontSize = Math.max(16, cfg.font_size || 22) + 'px';
-      card.style.borderRadius = (useTheme ? theme.radius : (cfg.border_radius ?? 18)) + 'px';
-      badge.style.background = useTheme ? theme.badgeBg : (cfg.accent_color || '#111111');
-      barFill.style.background = useTheme ? theme.barGradient : (cfg.accent_color || '#111111');
-      barTrack.style.background = theme.trackBg;
-      viewerEl.style.background = theme.pillBg;
-      barTrack.style.height = Math.max(8, cfg.bar_height || 12) + 'px';
+
+      const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.15, cfg.bg_opacity) : 0.96;
+      const baseBg = activeTheme.id === 'flork-mono' ? '#ffffff' : activeTheme.bg;
+      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(baseBg, op));
+      card.style.fontSize = Math.max(15, Math.min(28, cfg.font_size || 20)) + 'px';
+
+      barTrack.style.height = Math.max(10, cfg.bar_height || 14) + 'px';
       barTrack.style.display = cfg.show_goal_bar === false ? 'none' : 'block';
       goalEl.style.display = cfg.show_goal_bar === false ? 'none' : 'inline';
       titleEl.textContent = cfg.title || 'LIKE GOAL';
@@ -357,9 +380,6 @@
       topLikersWrap.style.display = 'block';
       topLikersLabel.textContent = lang === 'en' ? `TOP ${limit} LIKERS` : `TOP ${limit} PEMBERI LIKE`;
       topLikersUnit.textContent = lang === 'en' ? 'likes' : 'tap';
-
-      const accent = cfg.accent_color || '#111111';
-      const rankFg = isDarkColor(accent) ? '#ffffff' : '#111111';
       const maxLikes = Math.max(1, Number(list[0].likes || 1));
 
       topLikersList.innerHTML = '';
@@ -369,16 +389,13 @@
 
         const bar = document.createElement('div');
         bar.className = 'tl-bar';
-        bar.style.backgroundColor = accent;
         bar.style.width = Math.max(4, Math.min(100, (Number(item.likes || 0) / maxLikes) * 100)) + '%';
 
         const rank = document.createElement('span');
         rank.className = idx === 0 ? 'tl-rank is-top' : 'tl-rank';
-        rank.textContent = '#' + (idx + 1);
-        if (idx === 0) {
-          rank.style.backgroundColor = accent;
-          rank.style.color = rankFg;
-        }
+        rank.textContent = activeTheme.id === 'neon-cyber'
+          ? String(idx + 1).padStart(2, '0')
+          : (activeTheme.id === 'pastel-anime' ? String(idx + 1) : '#' + (idx + 1));
 
         const name = document.createElement('span');
         name.className = 'tl-name';
@@ -414,9 +431,8 @@
         viewerEl.style.display = 'none';
       }
 
-      // Shows recent liker from real live likes or explicit simulation (empty on fresh launch / reset)
       const showRecent = cfg.show_recent_liker !== false && Boolean(current.recent_liker);
-      recentEl.textContent = showRecent ? '♥ ' + current.recent_liker : '';
+      recentEl.textContent = showRecent ? (activeTheme.id === 'neon-cyber' ? '> ' : '♥ ') + current.recent_liker : '';
       recentEl.style.display = showRecent ? 'inline' : 'none';
 
       if (cfg.show_goal_bar === false) {
@@ -441,7 +457,7 @@
         el.setAttribute('class', 'p-heart');
         el.style.left = (rect.left + rect.width / 2 - 11 + (Math.random() * 24 - 12)) + 'px';
         el.style.top = (rect.top + 4) + 'px';
-        el.style.fill = cfg.accent_color || '#111111';
+        el.style.fill = activeTheme.accent || '#111111';
         el.style.setProperty('--dx', (Math.random() * 48 - 24) + 'px');
         el.style.animationDelay = (i * 55) + 'ms';
         const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -463,27 +479,20 @@
         } else if (type === 'config_updated') {
           applyConfig(data);
         } else if (type === 'tiktok_status') {
-          if (data.status !== 'connected') {
-            current.recent_liker = '';
-          }
+          if (data.status !== 'connected') current.recent_liker = '';
           renderValues();
         } else if (type === 'likes') {
           current.total = data.total ?? current.total;
           current.goal = data.goal ?? current.goal;
-          if (typeof data.recent_liker === 'string' && data.recent_liker.length > 0) {
-            current.recent_liker = data.recent_liker;
-          } else if (data.recent_liker === null) {
-            current.recent_liker = '';
-          }
-          if (Array.isArray(data.top_likers)) {
-            current.top_likers = data.top_likers;
-          }
+          if (typeof data.recent_liker === 'string' && data.recent_liker.length > 0) current.recent_liker = data.recent_liker;
+          else if (data.recent_liker === null) current.recent_liker = '';
+          if (Array.isArray(data.top_likers)) current.top_likers = data.top_likers;
           if (typeof data.viewer_count === 'number') current.viewer_count = data.viewer_count;
           renderValues();
           if (data.delta > 0) {
-            card.classList.add('bump');
+            shell.classList.add('bump');
             clearTimeout(bumpTimer);
-            bumpTimer = setTimeout(() => card.classList.remove('bump'), 180);
+            bumpTimer = setTimeout(() => shell.classList.remove('bump'), 180);
             spawnHearts(data.delta);
           }
         }
@@ -496,20 +505,15 @@
       let lastReportedH = 0;
       const reportSize = () => {
         if (window.parent === window) return;
-        const h = Math.ceil(card.offsetHeight);
+        const h = Math.ceil(shell.offsetHeight);
         if (h > 0 && Math.abs(h - lastReportedH) >= 1) {
           lastReportedH = h;
           window.parent.postMessage({ source: 'forminge-overlay', widget: 'likes', h }, '*');
         }
       };
-      if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(reportSize).observe(card);
-      }
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportSize).observe(shell);
       const origRender = renderValues;
-      renderValues = function () {
-        origRender();
-        requestAnimationFrame(reportSize);
-      };
+      renderValues = function () { origRender(); requestAnimationFrame(reportSize); };
       requestAnimationFrame(reportSize);
     }
   </script>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="flork-mono">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,49 +10,61 @@
       width: 100%; height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: var(--fm-font, 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif);
     }
     .stage {
       width: 100%; height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 20px;
-      gap: 10px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-end;
+      padding: 20px; gap: 10px;
     }
     .avatar-wrap {
-      position: relative;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      max-width: 100%;
-      max-height: 100%;
-      min-height: 0;
+      position: relative; display: flex; align-items: flex-end; justify-content: center;
+      max-width: 100%; max-height: 100%; min-height: 0;
       transition: transform 95ms cubic-bezier(.22,1,.36,1), opacity 160ms ease, filter 160ms ease;
-      transform-origin: center bottom;
-      will-change: transform, opacity;
+      transform-origin: center bottom; will-change: transform, opacity;
     }
     .avatar-wrap img {
-      display: block;
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      user-select: none;
-      -webkit-user-drag: none;
+      display: block; max-width: 100%; max-height: 100%; object-fit: contain;
+      user-select: none; -webkit-user-drag: none;
     }
     .name-tag {
-      padding: 6px 18px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.96);
-      border: 1.5px solid rgba(24, 24, 27, 0.14);
-      color: #111111;
-      font-weight: 800;
-      font-size: 17px;
-      letter-spacing: -0.01em;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14);
-      transition: transform 140ms ease;
+      display: none;
+      font-weight: 900; font-size: 16px; letter-spacing: 0.02em;
+      transition: transform 140ms ease, border-color 140ms ease;
     }
+    .tag-prefix, .tag-heart { display: none; }
+
+    /* THEME 1: FLORK COMIC STICKER NAMEPLATE */
+    [data-theme="flork-mono"] .name-tag {
+      padding: 6px 18px;
+      background: #ffffff; color: #111111;
+      border: 2.5px solid #111111; border-radius: 8px;
+      box-shadow: 4px 4px 0 #111111;
+      transform: rotate(-2deg);
+      text-transform: uppercase;
+    }
+
+    /* THEME 2: CYBER HUD COMMS NAMEPLATE */
+    [data-theme="neon-cyber"] .name-tag {
+      padding: 6px 20px;
+      background: rgba(7, 11, 24, 0.94); color: #e0f2fe;
+      border: 1.5px solid #22d3ee; border-radius: 0;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      font-family: var(--fm-font); text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    [data-theme="neon-cyber"] .tag-prefix { display: inline; color: #e879f9; margin-right: 4px; }
+
+    /* THEME 3: PASTEL CLOUD RIBBON NAMEPLATE */
+    [data-theme="pastel-anime"] .name-tag {
+      padding: 7px 22px;
+      background: linear-gradient(90deg, #fff5f9, #f3e8ff); color: #9d174d;
+      border: 2.5px solid #f9a8d4; border-radius: 999px;
+      outline: 1.5px dashed rgba(236, 72, 153, 0.42); outline-offset: -4px;
+      box-shadow: 0 6px 16px rgba(236, 72, 153, 0.24);
+    }
+    [data-theme="pastel-anime"] .tag-heart { display: inline; color: #ec4899; margin: 0 4px; }
+
     body.tight .stage { padding: 0; gap: 6px; justify-content: flex-end; }
     body.tight .avatar-wrap { flex: 1; width: 100%; min-height: 0; }
     body.tight .avatar-wrap img { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -64,28 +76,28 @@
     <div id="wrap" class="avatar-wrap">
       <img id="avatarImg" src="/overlay/defaults/avatar-idle.png" alt="Reactive Avatar" />
     </div>
-    <div id="nameTag" class="name-tag" style="display:none;"></div>
+    <div id="nameTag" class="name-tag">
+      <span class="tag-prefix">COMMS //</span><span class="tag-heart">♡</span><span id="nameText"></span><span class="tag-heart">♡</span>
+    </div>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
     const wrap = document.getElementById('wrap');
     const img = document.getElementById('avatarImg');
     const nameTag = document.getElementById('nameTag');
+    const nameText = document.getElementById('nameText');
 
     let cfg = {};
     let speaking = false;
     let level = 0;
+    let activeTheme = Forminge.THEMES['flork-mono'];
 
-    function idleSrc() {
-      return cfg.idle_image ? '/api/assets/' + cfg.idle_image : '/overlay/defaults/avatar-idle.png';
-    }
+    function idleSrc() { return cfg.idle_image ? '/api/assets/' + cfg.idle_image : '/overlay/defaults/avatar-idle.png'; }
     function talkingSrc() {
       if (cfg.talking_image) return '/api/assets/' + cfg.talking_image;
       if (cfg.idle_image) return '/api/assets/' + cfg.idle_image;
       return '/overlay/defaults/avatar-talking.png';
     }
-
-    let activeTheme = Forminge.THEMES['flork-mono'];
 
     function applyConfig(next) {
       if (!next) return;
@@ -95,20 +107,15 @@
       const sz = cfg.size_px || 260;
       img.style.width = sz + 'px';
       img.style.height = sz + 'px';
-      img.style.borderRadius = (activeTheme.id !== 'flork-mono' ? activeTheme.radius : (cfg.border_radius ?? 16)) + 'px';
+      img.style.borderRadius = (activeTheme.id === 'pastel-anime' ? 32 : activeTheme.id === 'neon-cyber' ? 4 : (cfg.border_radius ?? 14)) + 'px';
 
       if (cfg.show_name_tag && cfg.name_tag) {
-        nameTag.textContent = cfg.name_tag;
+        nameText.textContent = cfg.name_tag;
         nameTag.style.display = 'block';
-        nameTag.style.background = Forminge.hexToRgba(activeTheme.bg, 0.94);
-        nameTag.style.color = activeTheme.text;
-        nameTag.style.fontFamily = activeTheme.font;
-        nameTag.style.boxShadow = document.body.classList.contains('tight') ? 'none' : activeTheme.shadow;
       } else {
         nameTag.style.display = 'none';
       }
 
-      // Preload talking frame so switching has zero flicker
       const pre = new Image();
       pre.src = talkingSrc();
       renderState();
@@ -116,9 +123,7 @@
 
     function renderState() {
       const targetSrc = speaking ? talkingSrc() : idleSrc();
-      if (!img.src.endsWith(targetSrc)) {
-        img.src = targetSrc;
-      }
+      if (!img.src.endsWith(targetSrc)) img.src = targetSrc;
 
       const flip = cfg.flip_x ? -1 : 1;
       const bouncePx = (speaking && cfg.bounce_enabled !== false)
@@ -130,14 +135,11 @@
       const idleOp = typeof cfg.idle_opacity === 'number' ? cfg.idle_opacity : 0.72;
       wrap.style.opacity = speaking ? '1' : (cfg.dim_when_idle !== false ? String(idleOp) : '1');
 
-      const glowColor = activeTheme.id !== 'flork-mono' ? activeTheme.accent : (cfg.glow_color || '#14b8a6');
+      const glowColor = activeTheme.id !== 'flork-mono' ? activeTheme.accent : (cfg.glow_color || '#111111');
       const filters = [];
       if (!speaking && cfg.grayscale_when_idle) filters.push('grayscale(0.9)');
-      if (speaking && cfg.glow_enabled !== false) {
-        filters.push(`drop-shadow(0 0 14px ${glowColor})`);
-      }
+      if (speaking && cfg.glow_enabled !== false) filters.push(`drop-shadow(0 0 14px ${glowColor})`);
       wrap.style.filter = filters.join(' ');
-      nameTag.style.borderColor = speaking ? glowColor : activeTheme.border;
     }
 
     if (new URLSearchParams(window.location.search).get('tight') === '1') {
@@ -153,9 +155,8 @@
             level = data.state.audio.level || 0;
             renderState();
           }
-        } else if (type === 'config_updated') {
-          applyConfig(data);
-        } else if (type === 'avatar') {
+        } else if (type === 'config_updated') applyConfig(data);
+        else if (type === 'avatar') {
           speaking = !!data.speaking;
           level = typeof data.level === 'number' ? data.level : 0;
           renderState();

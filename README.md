@@ -1,101 +1,209 @@
-# Forminge Overlay
+<div align="center">
 
-Aplikasi overlay stream ringan berbasis **Rust + Tauri v2** dengan gaya UI hitam-putih minimalis ala **Flork**.
-Dirancang untuk **Windows 10/11** (WebView2 bawaan, konsumsi RAM jauh lebih rendah dibanding Electron) dengan dukungan penuh dua bahasa (**Bahasa Indonesia / English**) dan kustomisasi overlay bebas.
+<img src="docs/images/hero-banner.png" alt="Forminge Overlay Banner" width="100%" />
 
----
+<br />
 
-## Fitur Utama / Features
+[![Latest Release](https://img.shields.io/github/v/release/abdanyak/forminge-overlay?style=for-the-badge&color=111111&label=Release)](https://github.com/abdanyak/forminge-overlay/releases/latest)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/abdanyak/forminge-overlay/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-Engine-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/core)
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](src-tauri)
+[![CI](https://img.shields.io/github/actions/workflow/status/abdanyak/forminge-overlay/ci.yml?style=for-the-badge&label=CI)](https://github.com/abdanyak/forminge-overlay/actions)
 
-1. **TikTok Live Like Counter + Overlay (`/overlay/likes`)**
-   - Hitung like real-time + target/goal bar + partikel hati + jumlah penonton + liker terakhir.
-   - Kustom judul, target, warna, opasitas, font, border radius, posisi, dan kontrol manual (`+10`, `+100`, `+1000`, `-100`, `Reset`).
-2. **Live Alert Interaction (`/overlay/alerts`)**
-   - Event **Join Live, Follow, Berlangganan (Subscribe), Share, dan Gift** (dengan filter minimum diamond & anti-spam streak gift).
-   - Antrean FIFO (tidak bertumpuk), animasi (`slide-up`, `slide-down`, `pop`, `fade`), template teks bebas (`{user}`, `{gift}`, `{count}`, `{diamonds}`, `{months}`).
-   - **Suara notifikasi bawaan** (synthesized WAV) + **upload suara custom** (`MP3`, `WAV`, `OGG`, `M4A`).
-3. **Reactive Avatar Tanpa Discord (`/overlay/avatar`)**
-   - Capture mikrofon langsung dari backend **Rust (`cpal`)** — tetap jalan mulus di OBS & TikTok Live Studio tanpa perlu izin mic browser atau join Discord.
-   - **Bebas custom gambar Idle & Talking** (`PNG`, `JPG`, `GIF`, `WebP`, drag-and-drop, maks 15 MB) + tombol kembali ke default.
-   - Pengaturan threshold, gain, release hold, smoothing, bounce, glow, dim/grayscale saat idle, flip horizontal, ukuran, dan name tag.
-4. **Valorant Rank + Win/Lose + RR Overlay (`/overlay/valorant`)**
-   - Integrasi **HenrikDev API v3 MMR** + ikon rank dari `valorant-api.com` (dengan fallback badge SVG offline).
-   - Auto-tracking Win/Lose & delta RR sesi + tombol **kontrol manual** (`+1 Win`, `+1 Loss`, undo, reset sesi, set Rank/RR manual).
-   - Tiga layout: `Card`, `Compact`, `Pill`.
-5. **Auto-Update Otomatis (GitHub Releases)**
-   - Versi desktop Windows menggunakan **`tauri-plugin-updater`** dengan verifikasi tanda tangan kriptografis **Ed25519** dan file `latest.json` dari GitHub Releases.
-   - Mode web/standalone memeriksa rilis terbaru melalui GitHub Releases API.
-6. **Simulator Event Terintegrasi**
-   - Uji seluruh overlay, animasi, dan suara kapan saja tanpa harus sedang live (termasuk mode **Auto-Simulasi** berkelanjutan).
+**Studio overlay stream ringan & modern berbasis Rust + Tauri v2 untuk TikTok Live, Valorant, Mobile Legends, dan Reactive Avatar.**  
+Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indonesia / English**, **3 tema CSS dengan struktur & bentuk notifikasi berbeda**, dan **auto-update bertanda tangan Ed25519**.
+
+[Download Installer Windows (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
+
+</div>
 
 ---
 
-## Catatan Penting (Safety & Reliability)
+## 3 Tema Overlay (Model, CSS & Bentuk Notifikasi Berbeda)
 
-- **Koneksi TikTok Live** menggunakan [`piratetok-live-rs`](https://github.com/PirateTok/live-rs) (tidak resmi, karena TikTok tidak menyediakan API publik LIVE). Jika suatu saat TikTok mengubah protokol atau akun sedang offline, kamu tetap bisa menguji overlay lewat tab **Simulator**.
-- **HenrikDev Valorant API** membutuhkan API key gratis dari [api.henrikdev.xyz/dashboard](https://api.henrikdev.xyz/dashboard). Tanpa API key pun overlay rank & W/L manual tetap berfungsi penuh.
-- **Keamanan Overlay**: Seluruh teks penonton dirender dengan `textContent` (bebas XSS). File upload divalidasi ekstensi + magic bytes + nama UUID acak (bebas path traversal). Server lokal hanya bind ke `127.0.0.1:3847` secara default.
+Bukan sekadar ganti warna — setiap tema memiliki **struktur kartu, tipografi, progress bar, animasi masuk, dan bentuk notifikasi yang benar-benar berbeda**. Bisa diterapkan ke **seluruh overlay sekaligus** maupun **satuan per overlay** secara real-time tanpa refresh OBS.
 
----
+<p align="center">
+  <img src="docs/images/themes-showcase.png" alt="Perbandingan 3 Tema Overlay Forminge" width="100%" />
+</p>
 
-## Cara Menggunakan di OBS / TikTok Live Studio
-
-Tambahkan **Browser Source** baru dengan URL berikut (latar otomatis transparan):
-
-| Widget | URL Default |
-|---|---|
-| Like Counter | `http://127.0.0.1:3847/overlay/likes` |
-| Live Alerts | `http://127.0.0.1:3847/overlay/alerts` |
-| Reactive Avatar | `http://127.0.0.1:3847/overlay/avatar` |
-| Valorant Rank | `http://127.0.0.1:3847/overlay/valorant` |
-| Semua Overlay | `http://127.0.0.1:3847/overlay/all` |
+| Tema | Model Kartu | Bentuk Notifikasi | Progress Bar |
+|---|---|---|---|
+| **Flork Comic Sticker** (`flork-mono`) | Stiker kertas tinta tebal `2.5px`, hard offset shadow, tag stiker miring | **Balon bicara komik** miring + tab `EVENT LIVE!` & ekor speech bubble | Belang diagonal hitam-abu |
+| **Cyber HUD Tactical** (`neon-cyber`) | Terminal sci-fi sudut **chamfer (`clip-path`)**, scanline CRT, rail laser kiri | **Banner HUD taktis** meluncur dari kiri + ikon heksagon & prefix `//` | Segmented LED cyan |
+| **Pastel Ribbon Cloud** (`pastel-anime`) | Kartu awan rounded `28px` + garis renda putus-putus & sparkle `✦`/`♡` | **Kartu vertikal tengah** dengan medali bulat melayang di atas & halo pink | Tabung permen glossy |
 
 ---
 
-## Menjalankan di Mode Development (Standalone Server + Browser)
+## Fitur Utama
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>TikTok Live Like Counter + Top N Likers</h3>
+      <ul>
+        <li>Menghitung jumlah <strong>tap/like real-time</strong> + goal bar & jumlah penonton.</li>
+        <li>Leaderboard <strong>Top 1–10 Pemberi Like</strong> (default top 5), memanjang ke bawah dari jangkar atas (<code>?anchor=top</code>).</li>
+        <li>Simulasi multi-penonton langsung untuk pengujian tanpa harus live.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Live Alerts & Dropdown Gift TikTok Live</h3>
+      <ul>
+        <li>Event <strong>Join Live, Follow, Share, dan Gift</strong> (antrean FIFO anti-tumpuk).</li>
+        <li><strong>Gift Khusus (Custom Gift Alert)</strong> lengkap dengan pencarian dropdown langsung dari katalog live TikTok (<strong>850+ gift</strong> beserta ikon & diamond) + tombol <code>Update List Gift</code>.</li>
+        <li>Suara notifikasi WAV bawaan + upload suara custom (<code>MP3/WAV/OGG/M4A</code>).</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>AI Baca Alert & Baca Komentar Privat</h3>
+      <ul>
+        <li>Diputar langsung melalui engine audio native <strong>Rust (<code>rodio</code> + <code>cpal</code>)</strong> — tetap bunyi meski aplikasi diminimize ke System Tray.</li>
+        <li><strong>9 karakter suara AI</strong> tanpa API key: <code>Normal</code>, <code>Anime Imut</code>, <code>Anime JP</code>, <code>Soft / VTuber</code>, <code>Energik</code>, <code>Suara Berat</code>, <code>Boss / Demon</code>, <code>Robot / Mecha</code>, dan <code>Brian (EN)</code>.</li>
+        <li>Mode <strong>Baca Komentar Privat</strong> dengan pilihan perangkat output audio (headphone / Virtual Cable) agar tidak bocor ke penonton.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Reactive Avatar Tanpa Discord</h3>
+      <ul>
+        <li>Deteksi suara mikrofon langsung dari backend <strong>Rust (<code>cpal</code>)</strong> tanpa join Discord dan tanpa izin mic browser.</li>
+        <li>Bebas upload gambar <strong>Idle & Talking</strong> (<code>PNG/JPG/GIF/WebP</code>).</li>
+        <li>Nameplate menyesuaikan 3 tema aktif (stiker komik / HUD comms / ribbon cloud).</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Mobile Legends (MLBB) Rank Overlay</h3>
+      <ul>
+        <li>Logo rank <strong>PNG transparan resolusi tinggi</strong> yang ditanam langsung di aplikasi (<code>Warrior</code> hingga <code>Mythical Immortal</code>).</li>
+        <li>Kontrol cepat <code>+1 Win</code>, <code>+1 Lose</code>, Undo, Reset Sesi, auto-promosi Mythic (<code>25/50/100★</code>), serta editor manual Tier/Divisi/Bintang/Peak.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Valorant Rank Overlay</h3>
+      <ul>
+        <li>Integrasi <strong>HenrikDev API v3 MMR</strong> dengan ikon rank & fallback SVG offline.</li>
+        <li>Pelacakan otomatis <strong>W/L & delta RR sesi</strong>, plus tombol manual penuh.</li>
+        <li>Tiga pilihan layout: <code>Card</code>, <code>Compact</code>, dan <code>Pill</code>.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Galeri Tampilan
+
+### Mobile Legends Rank Crests (Embedded Transparent PNG)
+
+<p align="center">
+  <img src="docs/images/mlbb-ranks.png" alt="Logo Rank Mobile Legends Embedded" width="100%" />
+</p>
+
+> *Catatan: `Master` menggunakan fallback badge SVG sementara hingga ikon resminya ditambahkan.*
+
+### Canvas Overlay Studio (`1920×1080` + Smart Magnetic Snap Guides)
+
+Atur seluruh overlay secara manual di atas canvas kosong lengkap dengan preset resolusi (`1920×1080`, `1280×720`, vertikal `1080×1920`), **Smart Magnetic Snap Guides**, zoom presisi, dan auto-fit frame (`?tight=1`), lalu tempel cukup **1 URL `Semua Overlay`** di OBS / TikTok Live Studio.
+
+<p align="center">
+  <img src="docs/images/canvas-studio.png" alt="Canvas Overlay Studio" width="100%" />
+</p>
+
+### Kontrol Rank MLBB & AI Suara / Komentar Privat
+
+<p align="center">
+  <img src="docs/images/mlbb-rank.png" alt="Halaman MLBB Rank" width="49%" />
+  <img src="docs/images/voice-chat.png" alt="Halaman Suara & Chat AI TTS" width="49%" />
+</p>
+
+---
+
+## URL Browser Source (OBS / TikTok Live Studio)
+
+Tambahkan **Browser Source** baru dengan latar transparan otomatis:
+
+| Overlay | URL Default | Keterangan |
+|---|---|---|
+| **Semua Overlay** | `http://127.0.0.1:3847/overlay/all` | Gabungan seluruh widget sesuai tata letak Canvas Studio |
+| **Like Counter** | `http://127.0.0.1:3847/overlay/likes` | Tambahkan `?anchor=top` agar Top Likers memanjang ke bawah |
+| **Live Alerts** | `http://127.0.0.1:3847/overlay/alerts` | Tambahkan `?demo=1&muted=1` untuk pratinjau cepat |
+| **Reactive Avatar** | `http://127.0.0.1:3847/overlay/avatar` | Tidak memerlukan izin mic browser |
+| **Valorant Rank** | `http://127.0.0.1:3847/overlay/valorant` | Support mode `Card` / `Compact` / `Pill` |
+| **Mobile Legends Rank** | `http://127.0.0.1:3847/overlay/mlbb` | Badge PNG transparan + tracking bintang & W/L |
+
+> **Tip:** Tambahkan `?theme=flork-mono`, `?theme=neon-cyber`, atau `?theme=pastel-anime` pada URL overlay mana pun (gunakan `&theme=` jika sudah ada parameter `?` lain) untuk memaksa tema tertentu secara langsung.
+
+---
+
+## Instalasi & Auto-Update
+
+1. Unduh **`Forminge.Overlay_x.x.x_x64-setup.exe`** terbaru dari halaman [**GitHub Releases**](https://github.com/abdanyak/forminge-overlay/releases/latest).
+2. Jalankan installer — aplikasi otomatis membuka jendela studio (dan hanya masuk **System Tray** saat Anda menekan tombol `X`).
+3. Untuk update berikutnya, cukup buka menu **Pengaturan → Cek Update** di dalam aplikasi. Update diverifikasi dengan tanda tangan kriptografis **Ed25519**.
+4. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`) dan bisa dibuka langsung lewat tombol **Buka Log** di Ringkasan.
+
+### Keamanan & Fitur Aplikasi Desktop
+- **Single Instance:** Mencegah aplikasi terbuka ganda secara tidak sengaja.
+- **Anti-XSS & Validasi Upload:** Teks penonton dirender via `textContent`; upload divalidasi ekstensi + magic bytes + UUID acak.
+- **Local-only Server:** Secara default hanya bind ke `127.0.0.1:3847`.
+
+---
+
+## Catatan Transparansi
+
+- **Koneksi TikTok Live** memakai [`piratetok-live-rs`](https://github.com/PirateTok/live-rs) (tidak resmi) dengan multi-source `ttwid` resolver & cache 30 menit agar koneksi lebih cepat dan tahan gagal `no ttwid cookie`.
+- **AI Suara TTS** memanfaatkan Google TTS (`id`/`en`/`ja`), StreamElements `Brian` (`en`), serta pemrosesan DSP **pitch-shift & ring-mod** langsung di Rust (gratis tanpa API key).
+- **Rank MLBB** memakai tombol cepat & input manual karena Mobile Legends belum menyediakan API rank publik gratis yang stabil.
+- **Valorant API** memakai HenrikDev v3 MMR (API key gratis opsional; kontrol manual selalu tersedia).
+
+---
+
+## Menjalankan Mode Development
 
 ```bash
 # 1. Build frontend React
 npm install
 npm run build
 
-# 2. Jalankan Rust server (melayani API + WS + Overlay + Dashboard dist/)
+# 2. Jalankan server Rust (melayani API + WebSocket + Overlay + Dashboard dist/)
 cargo run --bin forminge-server
 ```
 
 Buka `http://127.0.0.1:3847` di browser.
 
+### Menjalankan Unit Tests
+
+```bash
+cargo test --workspace
+```
+
 ---
 
-## Build Installer Windows 10/11 (`.exe`) & Setup Auto-Update
+## Rilis Installer Windows Otomatis (GitHub Actions)
 
-Repository ini sudah dilengkapi GitHub Actions workflow `.github/workflows/release.yml` yang otomatis membangun installer **NSIS `.exe`** untuk Windows 10/11 dan mengunggah `latest.json`.
+Workflow `.github/workflows/release.yml` otomatis membangun installer NSIS `.exe` dan file `latest.json` bertanda tangan Ed25519 setiap kali tag versi (`v*`) di-push:
 
-Langkah sekali di awal untuk mengaktifkan **signed auto-update**:
+```bash
+git tag v0.4.0
+git push origin v0.4.0
+```
 
-1. Generate pasangan kunci Ed25519:
-   ```bash
-   npx @tauri-apps/cli signer generate -w ~/.tauri/forminge.key
-   ```
-2. Salin isi **public key** (`forminge.key.pub`) ke `plugins.updater.pubkey` di `src-tauri/tauri.conf.json`.
-3. Di GitHub repo **Settings → Secrets and variables → Actions**, tambahkan:
-   - `TAURI_SIGNING_PRIVATE_KEY` = isi file `forminge.key`
-   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = password saat generate (kalau ada)
-4. Setiap ingin merilis versi baru (misal `0.2.0`), naikkan `version` di `Cargo.toml`, `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu push tag:
-   ```bash
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
-   GitHub Actions akan otomatis membuat Release dengan installer Windows `.exe` dan `latest.json`.
+Pastikan GitHub Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` sudah dikonfigurasi di **Settings → Secrets and variables → Actions**.
 
 ---
 
 ## Struktur Proyek
 
-```
-crates/core/        # Engine Rust (Axum server, WebSocket, TikTok Live, Valorant, cpal Audio, Alert Queue, Simulator)
-crates/core/overlays/ # Overlay HTML/CSS/JS statis super ringan
-src/                # Dashboard React + TypeScript + Vanilla CSS (tema hitam-putih ala Flork, ID/EN)
-src-tauri/          # Shell desktop Tauri v2 (System Tray, WebView2, Auto-Updater)
-.github/workflows/  # CI & rilis installer Windows 10/11 otomatis
+```text
+crates/core/             # Engine Rust (Axum, WebSocket, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
+crates/core/assets/mlbb/ # 9 emblem PNG transparan Mobile Legends yang ditanam ke binary
+crates/core/overlays/    # Overlay HTML/CSS/JS ringan dengan 3 tema struktural berbeda
+src/                     # Dashboard React + TypeScript + Vanilla CSS (gaya Flork B&W, ID/EN)
+src-tauri/               # Shell desktop Tauri v2 (Single Instance, System Tray, Auto-Updater)
+docs/images/             # Banner & tangkapan layar aplikasi untuk README
+.github/workflows/       # CI (test + build) & rilis installer Windows otomatis
 ```
