@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, API_BASE, overlayBaseUrl } from '../api';
+import { GiftPicker } from '../components/GiftPicker';
 import { PreviewBox } from '../components/PreviewBox';
 import { t } from '../i18n';
 import type {
@@ -9,6 +10,7 @@ import type {
   AppConfig,
   CustomGiftRule,
   Language,
+  TikTokGiftItem,
 } from '../types';
 
 interface Props {
@@ -43,8 +45,39 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
   const [active, setActive] = useState<AlertKind>('follow');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [gifts, setGifts] = useState<TikTokGiftItem[]>([]);
+  const [giftSource, setGiftSource] = useState<string>('builtin');
+  const [refreshingGifts, setRefreshingGifts] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const cgFileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    void api
+      .getTikTokGifts()
+      .then((cat) => {
+        if (Array.isArray(cat.gifts)) setGifts(cat.gifts);
+        if (cat.source) setGiftSource(cat.source);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function refreshGiftsList() {
+    setRefreshingGifts(true);
+    try {
+      const cat = await api.refreshTikTokGifts();
+      setGifts(cat.gifts);
+      setGiftSource(cat.source);
+      notify(
+        lang === 'en'
+          ? `Updated ${cat.gifts.length} TikTok gifts!`
+          : `Berhasil update ${cat.gifts.length} daftar gift TikTok!`
+      );
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRefreshingGifts(false);
+    }
+  }
 
   const rule = draft[active];
 
@@ -379,9 +412,22 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
         <div className="card-header" style={{ marginBottom: 4 }}>
           <div>
             <div className="card-title">{t(lang, 'cg_title')}</div>
-            <div className="card-desc">{t(lang, 'cg_desc')}</div>
+            <div className="card-desc">
+              {t(lang, 'cg_desc')}{' '}
+              <span className="sim-pill" style={{ marginLeft: 6 }}>
+                {gifts.length} gift ({giftSource === 'live' ? 'Live' : giftSource === 'cache' ? 'Cache' : 'Built-in'})
+              </span>
+            </div>
           </div>
           <div className="btn-row">
+            <button
+              id="refresh-gifts-btn"
+              className="btn"
+              disabled={refreshingGifts}
+              onClick={() => void refreshGiftsList()}
+            >
+              {refreshingGifts ? '...' : lang === 'en' ? '↻ Update Gift List' : '↻ Update List Gift'}
+            </button>
             <button id="add-custom-gift-btn" className="btn btn-primary" onClick={addCustomGift}>
               {t(lang, 'cg_add')}
             </button>
@@ -433,11 +479,11 @@ export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
                 <div className="field-row-3">
                   <div className="field">
                     <label className="label">{t(lang, 'cg_gift_name')}</label>
-                    <input
-                      className="input"
+                    <GiftPicker
+                      lang={lang}
                       value={cg.gift_name}
-                      placeholder="Rose / Galaxy / Lion"
-                      onChange={(e) => patchCustomGift(cg.id, { gift_name: e.target.value })}
+                      gifts={gifts}
+                      onChange={(name) => patchCustomGift(cg.id, { gift_name: name })}
                     />
                   </div>
                   <div className="field">

@@ -357,14 +357,82 @@ impl Default for ValorantOverlayConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct MlbbOverlayConfig {
+    pub nickname: String,
+    pub server_id: String,
+    pub show_rank_icon: bool,
+    pub show_nickname: bool,
+    pub show_stars: bool,
+    pub show_wl: bool,
+    pub show_net_stars: bool,
+    pub show_peak: bool,
+    pub layout: String, // "card" | "compact" | "pill"
+    pub accent_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub border_radius: u32,
+    pub font_size: u32,
+}
+
+impl Default for MlbbOverlayConfig {
+    fn default() -> Self {
+        Self {
+            nickname: String::new(),
+            server_id: String::new(),
+            show_rank_icon: true,
+            show_nickname: true,
+            show_stars: true,
+            show_wl: true,
+            show_net_stars: true,
+            show_peak: true,
+            layout: "card".to_string(),
+            accent_color: "#111111".to_string(),
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            border_radius: 18,
+            font_size: 20,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeConfig {
+    pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime"
+    pub likes: String,    // "inherit" | theme id
+    pub alerts: String,
+    pub avatar: String,
+    pub valorant: String,
+    pub mlbb: String,
+}
+
+impl Default for ThemeConfig {
+    fn default() -> Self {
+        Self {
+            global: "flork-mono".to_string(),
+            likes: "inherit".to_string(),
+            alerts: "inherit".to_string(),
+            avatar: "inherit".to_string(),
+            valorant: "inherit".to_string(),
+            mlbb: "inherit".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TtsConfig {
     pub alert_tts_enabled: bool,
     pub alert_tts_private: bool,
     pub alert_tts_lang: String,
+    pub alert_tts_voice: String,
     pub alert_tts_volume: f32,
     pub alert_tts_rate: f32,
     pub comment_tts_enabled: bool,
     pub comment_tts_lang: String,
+    pub comment_tts_voice: String,
     pub comment_tts_volume: f32,
     pub comment_tts_rate: f32,
     pub comment_tts_template: String,
@@ -380,10 +448,12 @@ impl Default for TtsConfig {
             alert_tts_enabled: false,
             alert_tts_private: false,
             alert_tts_lang: "id".to_string(),
+            alert_tts_voice: "default".to_string(),
             alert_tts_volume: 0.85,
             alert_tts_rate: 1.0,
             comment_tts_enabled: false,
             comment_tts_lang: "id".to_string(),
+            comment_tts_voice: "default".to_string(),
             comment_tts_volume: 0.9,
             comment_tts_rate: 1.05,
             comment_tts_template: "{user} bilang: {comment}".to_string(),
@@ -430,6 +500,7 @@ pub struct CanvasConfig {
     pub likes: CanvasItem,
     pub alerts: CanvasItem,
     pub valorant: CanvasItem,
+    pub mlbb: CanvasItem,
     pub avatar: CanvasItem,
 }
 
@@ -461,6 +532,15 @@ impl Default for CanvasConfig {
                 visible: true,
                 x: 32.0,
                 y: 916.0,
+                w: 440.0,
+                h: 132.0,
+                scale: 1.0,
+                z: 2,
+            },
+            mlbb: CanvasItem {
+                visible: false,
+                x: 32.0,
+                y: 764.0,
                 w: 440.0,
                 h: 132.0,
                 scale: 1.0,
@@ -506,6 +586,8 @@ pub struct AppConfig {
     pub alerts: AlertsOverlayConfig,
     pub avatar: AvatarOverlayConfig,
     pub valorant: ValorantOverlayConfig,
+    pub mlbb: MlbbOverlayConfig,
+    pub themes: ThemeConfig,
     pub tts: TtsConfig,
     pub canvas: CanvasConfig,
     pub updater: UpdaterConfig,
@@ -522,10 +604,21 @@ impl Default for AppConfig {
             alerts: AlertsOverlayConfig::default(),
             avatar: AvatarOverlayConfig::default(),
             valorant: ValorantOverlayConfig::default(),
+            mlbb: MlbbOverlayConfig::default(),
+            themes: ThemeConfig::default(),
             tts: TtsConfig::default(),
             canvas: CanvasConfig::default(),
             updater: UpdaterConfig::default(),
         }
+    }
+}
+
+fn sanitize_theme_id(id: &str, allow_inherit: bool) -> String {
+    match id.trim() {
+        "flork-mono" | "neon-cyber" | "pastel-anime" => id.trim().to_string(),
+        "inherit" if allow_inherit => "inherit".to_string(),
+        _ if allow_inherit => "inherit".to_string(),
+        _ => "flork-mono".to_string(),
     }
 }
 
@@ -534,9 +627,11 @@ impl AppConfig {
     pub fn to_public_overlay_json(&self) -> serde_json::Value {
         serde_json::json!({
             "language": self.language,
+            "themes": self.themes,
             "likes": self.likes,
             "alerts": self.alerts,
             "avatar": self.avatar,
+            "mlbb": self.mlbb,
             "canvas": self.canvas,
             "valorant": {
                 "riot_name": self.valorant.riot_name,
@@ -563,6 +658,13 @@ impl AppConfig {
         if self.server_port == 0 {
             self.server_port = 3847;
         }
+        self.themes.global = sanitize_theme_id(&self.themes.global, false);
+        self.themes.likes = sanitize_theme_id(&self.themes.likes, true);
+        self.themes.alerts = sanitize_theme_id(&self.themes.alerts, true);
+        self.themes.avatar = sanitize_theme_id(&self.themes.avatar, true);
+        self.themes.valorant = sanitize_theme_id(&self.themes.valorant, true);
+        self.themes.mlbb = sanitize_theme_id(&self.themes.mlbb, true);
+
         self.likes.bg_opacity = self.likes.bg_opacity.clamp(0.0, 1.0);
         self.likes.font_size = self.likes.font_size.clamp(12, 64);
         self.likes.border_radius = self.likes.border_radius.clamp(0, 64);
@@ -614,18 +716,20 @@ impl AppConfig {
             _ => "pc".to_string(),
         };
 
+        self.mlbb.bg_opacity = self.mlbb.bg_opacity.clamp(0.0, 1.0);
+        self.mlbb.font_size = self.mlbb.font_size.clamp(12, 48);
+        self.mlbb.border_radius = self.mlbb.border_radius.clamp(0, 64);
+
         self.tts.alert_tts_volume = self.tts.alert_tts_volume.clamp(0.0, 1.0);
         self.tts.alert_tts_rate = self.tts.alert_tts_rate.clamp(0.6, 1.6);
         self.tts.comment_tts_volume = self.tts.comment_tts_volume.clamp(0.0, 1.0);
         self.tts.comment_tts_rate = self.tts.comment_tts_rate.clamp(0.6, 1.6);
         self.tts.comment_tts_cooldown_ms = self.tts.comment_tts_cooldown_ms.clamp(200, 15_000);
         self.tts.comment_tts_min_len = self.tts.comment_tts_min_len.clamp(1, 50);
-        if self.tts.alert_tts_lang != "en" {
-            self.tts.alert_tts_lang = "id".to_string();
-        }
-        if self.tts.comment_tts_lang != "en" {
-            self.tts.comment_tts_lang = "id".to_string();
-        }
+        self.tts.alert_tts_lang = crate::tts::normalize_lang(&self.tts.alert_tts_lang).to_string();
+        self.tts.comment_tts_lang = crate::tts::normalize_lang(&self.tts.comment_tts_lang).to_string();
+        self.tts.alert_tts_voice = crate::tts::normalize_voice(&self.tts.alert_tts_voice).to_string();
+        self.tts.comment_tts_voice = crate::tts::normalize_voice(&self.tts.comment_tts_voice).to_string();
 
         if self.canvas.orientation != "portrait" {
             self.canvas.orientation = "landscape".to_string();
@@ -648,6 +752,7 @@ impl AppConfig {
             &mut self.canvas.likes,
             &mut self.canvas.alerts,
             &mut self.canvas.valorant,
+            &mut self.canvas.mlbb,
             &mut self.canvas.avatar,
         ] {
             item.w = item.w.clamp(120.0, max_dim);

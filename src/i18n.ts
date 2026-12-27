@@ -3,12 +3,16 @@ import type { Language } from './types';
 const dict = {
   id: {
     nav_dashboard: 'Ringkasan',
+    nav_themes: 'Tema Overlay',
     nav_likes: 'Like Counter',
     nav_alerts: 'Live Alerts',
     nav_avatar: 'Reactive Avatar',
     nav_valorant: 'Valorant Rank',
+    nav_mlbb: 'MLBB Rank',
     nav_simulator: 'Simulator',
     nav_settings: 'Pengaturan',
+    themes_desc: 'Pilih 3 tema visual lengkap dan terapkan ke seluruh overlay atau satuan per overlay.',
+    mlbb_desc: 'Atur overlay rank Mobile Legends, jumlah bintang, serta kontrol cepat Win/Lose.',
 
     status_disconnected: 'Terputus',
     status_connecting: 'Menyambung...',
@@ -52,6 +56,7 @@ const dict = {
     url_alerts: 'Live Alerts',
     url_avatar: 'Reactive Avatar',
     url_valorant: 'Valorant Rank',
+    url_mlbb: 'MLBB Rank',
     url_all: 'Semua Overlay',
 
     quick_test_title: 'Tes Cepat',
@@ -276,12 +281,16 @@ const dict = {
   },
   en: {
     nav_dashboard: 'Overview',
+    nav_themes: 'Overlay Themes',
     nav_likes: 'Like Counter',
     nav_alerts: 'Live Alerts',
     nav_avatar: 'Reactive Avatar',
     nav_valorant: 'Valorant Rank',
+    nav_mlbb: 'MLBB Rank',
     nav_simulator: 'Simulator',
     nav_settings: 'Settings',
+    themes_desc: 'Choose from 3 complete overlay themes and apply globally or per individual overlay.',
+    mlbb_desc: 'Configure the Mobile Legends rank overlay, star count, and quick Win/Lose controls.',
 
     status_disconnected: 'Disconnected',
     status_connecting: 'Connecting...',
@@ -325,6 +334,7 @@ const dict = {
     url_alerts: 'Live Alerts',
     url_avatar: 'Reactive Avatar',
     url_valorant: 'Valorant Rank',
+    url_mlbb: 'MLBB Rank',
     url_all: 'All Overlays',
 
     quick_test_title: 'Quick Test',

@@ -164,19 +164,46 @@
       return (r * 299 + g * 587 + b * 114) / 1000 < 128;
     }
 
+    let activeTheme = Forminge.THEMES['flork-mono'];
     function applyConfig(next) {
       if (!next) return;
       lang = next.language === 'en' ? 'en' : 'id';
+      activeTheme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'alerts'));
       if (!next.alerts) return;
       cfg = next.alerts;
+      const useTheme = activeTheme.id !== 'flork-mono';
       stage.className = 'stage pos-' + (cfg.position || 'top');
-      card.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
-      card.style.color = cfg.text_color || '#111111';
-      card.style.borderColor = isDarkColor(cfg.bg_color)
+      card.style.backgroundColor = Forminge.hexToRgba(useTheme ? activeTheme.bg : cfg.bg_color, cfg.bg_opacity);
+      card.style.color = useTheme ? activeTheme.text : (cfg.text_color || '#111111');
+      card.style.borderColor = useTheme
+        ? activeTheme.border
+        : isDarkColor(cfg.bg_color)
         ? 'rgba(255, 255, 255, 0.16)'
         : 'rgba(24, 24, 27, 0.14)';
+      card.style.borderWidth = activeTheme.borderWidth;
+      card.style.boxShadow = document.body.classList.contains('tight') ? 'none' : activeTheme.shadow;
+      card.style.fontFamily = activeTheme.font;
       card.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
-      card.style.borderRadius = (cfg.border_radius ?? 18) + 'px';
+      card.style.borderRadius = (useTheme ? activeTheme.radius : (cfg.border_radius ?? 18)) + 'px';
+      if (useTheme) {
+        iconBox.style.background = activeTheme.badgeBg;
+        accentBar.style.background = activeTheme.barGradient;
+        kindLabel.style.color = activeTheme.accent;
+      }
+      if (new URLSearchParams(window.location.search).get('demo') === '1' && !activeId) {
+        kindLabel.textContent = lang === 'en' ? 'GIFT RECEIVED' : 'GIFT MASUK';
+        kindLabel.style.color = useTheme ? activeTheme.accent : '#111111';
+        metaPill.textContent = '1,000 💎';
+        metaPill.style.background = useTheme ? activeTheme.badgeBg : '#111111';
+        metaPill.style.color = activeTheme.badgeColor;
+        metaPill.style.display = 'inline-block';
+        msgText.textContent = 'Budi mengirim Galaxy!';
+        iconBox.style.background = useTheme ? activeTheme.badgeBg : '#111111';
+        renderSvgIcon('gift');
+        accentBar.style.background = useTheme ? activeTheme.barGradient : '#111111';
+        accentBar.style.transform = 'scaleX(0.7)';
+        card.className = 'alert-card visible';
+      }
     }
 
     function renderIcon(alert) {

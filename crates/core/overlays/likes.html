@@ -310,21 +310,30 @@
     function applyConfig(next) {
       if (!next) return;
       lang = next.language === 'en' ? 'en' : 'id';
+      const theme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'likes'));
       if (!next.likes) return;
       cfg = next.likes;
+      const useTheme = theme.id !== 'flork-mono';
       const rawPos = cfg.position || 'top';
       // Inside Canvas Studio / all.html, pin legacy "center" or unset to "top" so Top Likers grows strictly downward.
       const effPos = forceTopAnchor && (rawPos === 'center' || rawPos === 'top') ? 'top' : rawPos;
       stage.className = 'stage pos-' + effPos;
-      card.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
-      card.style.color = cfg.text_color || '#111111';
-      card.style.borderColor = isDarkColor(cfg.bg_color)
+      card.style.backgroundColor = Forminge.hexToRgba(useTheme ? theme.bg : cfg.bg_color, cfg.bg_opacity);
+      card.style.color = useTheme ? theme.text : (cfg.text_color || '#111111');
+      card.style.borderColor = useTheme
+        ? theme.border
+        : isDarkColor(cfg.bg_color)
         ? 'rgba(255, 255, 255, 0.16)'
         : 'rgba(24, 24, 27, 0.14)';
+      card.style.borderWidth = theme.borderWidth;
+      card.style.boxShadow = document.body.classList.contains('tight') ? 'none' : theme.shadow;
+      card.style.fontFamily = theme.font;
       card.style.fontSize = Math.max(16, cfg.font_size || 22) + 'px';
-      card.style.borderRadius = (cfg.border_radius ?? 18) + 'px';
-      badge.style.backgroundColor = cfg.accent_color || '#111111';
-      barFill.style.backgroundColor = cfg.accent_color || '#111111';
+      card.style.borderRadius = (useTheme ? theme.radius : (cfg.border_radius ?? 18)) + 'px';
+      badge.style.background = useTheme ? theme.badgeBg : (cfg.accent_color || '#111111');
+      barFill.style.background = useTheme ? theme.barGradient : (cfg.accent_color || '#111111');
+      barTrack.style.background = theme.trackBg;
+      viewerEl.style.background = theme.pillBg;
       barTrack.style.height = Math.max(8, cfg.bar_height || 12) + 'px';
       barTrack.style.display = cfg.show_goal_bar === false ? 'none' : 'block';
       goalEl.style.display = cfg.show_goal_bar === false ? 'none' : 'inline';

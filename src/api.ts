@@ -1,4 +1,4 @@
-import type { AppConfig, RuntimeState, UpdateCheckResult, ValorantState } from './types';
+import type { AppConfig, GiftCatalog, MlbbState, RuntimeState, UpdateCheckResult, ValorantState } from './types';
 
 function detectBaseUrl(): string {
   if (typeof window === 'undefined') return 'http://127.0.0.1:3847';
@@ -53,6 +53,8 @@ export const api = {
   saveConfig: (cfg: AppConfig) => req<AppConfig>('/api/config', { method: 'PUT', body: JSON.stringify(cfg) }),
   connectTikTok: (username: string) => req('/api/tiktok/connect', { method: 'POST', body: JSON.stringify({ username }) }),
   disconnectTikTok: () => req('/api/tiktok/disconnect', { method: 'POST' }),
+  getTikTokGifts: () => req<GiftCatalog>('/api/tiktok/gifts'),
+  refreshTikTokGifts: () => req<GiftCatalog>('/api/tiktok/gifts/refresh', { method: 'POST' }),
   adjustLikes: (delta: number) => req<{ like_count: number }>('/api/likes/adjust', { method: 'POST', body: JSON.stringify({ delta }) }),
   resetLikes: () => req('/api/likes/reset', { method: 'POST' }),
   resetCounters: () => req('/api/counters/reset', { method: 'POST' }),
@@ -72,7 +74,7 @@ export const api = {
       last_error: string | null;
       backend: string;
     }>('/api/tts/status'),
-  playTts: (body: { text: string; lang?: 'id' | 'en'; volume?: number; rate?: number; output_device?: string; bypass_pause?: boolean }) =>
+  playTts: (body: { text: string; lang?: 'id' | 'en'; voice?: string; volume?: number; rate?: number; output_device?: string; bypass_pause?: boolean }) =>
     req<{ ok: boolean }>('/api/tts/play', { method: 'POST', body: JSON.stringify(body) }),
   pauseTts: (paused: boolean) => req('/api/tts/pause', { method: 'POST', body: JSON.stringify({ paused }) }),
   clearTts: () => req('/api/tts/clear', { method: 'POST' }),
@@ -81,6 +83,9 @@ export const api = {
   manualValorant: (body: { action: string; rr_delta?: number; tier_id?: number; tier_name?: string; rr?: number }) =>
     req<{ valorant: ValorantState }>('/api/valorant/manual', { method: 'POST', body: JSON.stringify(body) }),
   resetValorantSession: () => req<{ valorant: ValorantState }>('/api/valorant/reset-session', { method: 'POST' }),
+  manualMlbb: (body: { action: string; stars?: number; tier_id?: number; division?: string; peak_tier_name?: string }) =>
+    req<{ mlbb: MlbbState }>('/api/mlbb/manual', { method: 'POST', body: JSON.stringify(body) }),
+  resetMlbbSession: () => req<{ mlbb: MlbbState }>('/api/mlbb/reset-session', { method: 'POST' }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),
   simulateMultiLikes: (body?: { users_count?: number; min_likes?: number; max_likes?: number }) =>

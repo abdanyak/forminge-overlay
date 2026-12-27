@@ -156,19 +156,29 @@
     }
 
     function applyConfig(next) {
-      if (!next || !next.valorant) return;
+      if (!next) return;
+      const theme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'valorant'));
+      if (!next.valorant) return;
       cfg = next.valorant;
+      const useTheme = theme.id !== 'flork-mono';
       const layout = cfg.layout || 'card';
       widget.className = 'widget layout-' + layout;
-      widget.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
-      widget.style.color = cfg.text_color || '#111111';
-      widget.style.borderColor = isDarkColor(cfg.bg_color)
+      widget.style.backgroundColor = Forminge.hexToRgba(useTheme ? theme.bg : cfg.bg_color, cfg.bg_opacity);
+      widget.style.color = useTheme ? theme.text : (cfg.text_color || '#111111');
+      widget.style.borderColor = useTheme
+        ? theme.border
+        : isDarkColor(cfg.bg_color)
         ? 'rgba(255, 255, 255, 0.16)'
         : 'rgba(24, 24, 27, 0.14)';
+      widget.style.borderWidth = theme.borderWidth;
+      widget.style.boxShadow = document.body.classList.contains('tight') ? 'none' : theme.shadow;
+      widget.style.fontFamily = theme.font;
       widget.style.fontSize = Math.max(16, cfg.font_size || 20) + 'px';
-      widget.style.borderRadius = (cfg.border_radius ?? 18) + 'px';
-      barFill.style.backgroundColor = cfg.accent_color || '#111111';
-      rrEl.style.color = cfg.accent_color || '#111111';
+      widget.style.borderRadius = (useTheme ? theme.radius : (cfg.border_radius ?? 18)) + 'px';
+      barTrack.style.background = theme.trackBg;
+      wlWrap.style.background = theme.pillBg;
+      barFill.style.background = useTheme ? theme.barGradient : (cfg.accent_color || '#111111');
+      rrEl.style.color = useTheme ? theme.accent : (cfg.accent_color || '#111111');
       iconEl.style.display = cfg.show_rank_icon === false ? 'none' : 'block';
       riotEl.style.display = (cfg.show_riot_id !== false && layout !== 'pill' && cfg.riot_name) ? 'block' : 'none';
       riotEl.textContent = cfg.riot_name ? `${cfg.riot_name}#${cfg.riot_tag || ''}` : '';

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Mobile Legends Rank Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: var(--fm-font, 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif);
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .widget {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: var(--fm-border-w, 1.5px) solid var(--fm-border, rgba(24, 24, 27, 0.14));
+      box-shadow: var(--fm-shadow, 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16));
+      backdrop-filter: var(--fm-backdrop, none);
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      transition: background-color 220ms ease, border-color 220ms ease, border-radius 220ms ease;
+    }
+    .widget.layout-pill {
+      width: auto;
+      padding: 10px 18px;
+      border-radius: 999px !important;
+      gap: 10px;
+    }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+    body.tight .widget { box-shadow: none; }
+    .rank-icon {
+      width: 52px; height: 52px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .widget.layout-compact .rank-icon { width: 44px; height: 44px; }
+    .widget.layout-pill .rank-icon { width: 38px; height: 38px; }
+    .content { flex: 1; min-width: 0; }
+    .game-tag {
+      font-size: 0.66em;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.6;
+      margin-bottom: 2px;
+    }
+    .header-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .tier {
+      font-weight: 800;
+      font-size: 0.96em;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+      line-height: 1.15;
+    }
+    .stars-val {
+      font-weight: 800;
+      font-size: 0.96em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: var(--fm-accent, #111111);
+    }
+    .nick-line {
+      font-size: 0.84em;
+      opacity: 0.72;
+      margin-top: 3px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stats-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9em;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .wl-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--fm-pill-bg, rgba(128, 128, 128, 0.14));
+    }
+    .peak { opacity: 0.7; font-size: 0.88em; margin-left: auto; font-weight: 700; }
+    .net-pos { color: #16a34a; }
+    .net-neg { color: #dc2626; }
+    [data-theme="neon-cyber"] .tier { text-shadow: 0 0 12px rgba(34, 211, 238, 0.45); }
+    [data-theme="neon-cyber"] .stars-val { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.55); }
+    [data-theme="pastel-anime"] .stars-val { color: #ec4899; }
+    [data-theme="pastel-anime"] .widget { border-style: solid; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="widget" class="widget">
+      <img id="rankIcon" class="rank-icon" src="/api/mlbb/badge/4" alt="MLBB Rank" />
+      <div class="content">
+        <div id="gameTag" class="game-tag">MOBILE LEGENDS</div>
+        <div class="header-line">
+          <span id="tierName" class="tier">Epic III</span>
+          <span id="starsVal" class="stars-val">★ 3</span>
+        </div>
+        <div id="nickLine" class="nick-line"></div>
+        <div id="statsRow" class="stats-row">
+          <span id="wlWrap" class="wl-pill"><span id="wText">0W</span> · <span id="lText">0L</span></span>
+          <span id="netText">0 ★</span>
+          <span id="peakText" class="peak"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const widget = document.getElementById('widget');
+    const iconEl = document.getElementById('rankIcon');
+    const tierEl = document.getElementById('tierName');
+    const starsEl = document.getElementById('starsVal');
+    const nickEl = document.getElementById('nickLine');
+    const gameTag = document.getElementById('gameTag');
+    const statsRow = document.getElementById('statsRow');
+    const wlWrap = document.getElementById('wlWrap');
+    const wText = document.getElementById('wText');
+    const lText = document.getElementById('lText');
+    const netText = document.getElementById('netText');
+    const peakText = document.getElementById('peakText');
+
+    let cfg = {};
+    let fullCfg = {};
+    let mlbb = { tier_id: 4, tier_name: 'Epic', division: 'III', stars: 3, peak_tier_name: 'Mythic', session_wins: 0, session_losses: 0, session_star_delta: 0, icon_url: '/api/mlbb/badge/4' };
+
+    function applyConfig(next) {
+      if (!next) return;
+      fullCfg = next;
+      const theme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'mlbb'));
+      if (next.mlbb) cfg = next.mlbb;
+      const layout = cfg.layout || 'card';
+      widget.className = 'widget layout-' + layout;
+      widget.style.fontSize = (cfg.font_size || 20) + 'px';
+      const op = typeof cfg.bg_opacity === 'number' ? cfg.bg_opacity : 0.96;
+      const useThemeBg = theme.id !== 'flork-mono';
+      widget.style.background = Forminge.hexToRgba(useThemeBg ? theme.bg : (cfg.bg_color || theme.bg), op);
+      widget.style.color = useThemeBg ? theme.text : (cfg.text_color || theme.text);
+      widget.style.borderRadius = (useThemeBg ? theme.radius : (cfg.border_radius ?? theme.radius)) + 'px';
+      widget.style.borderColor = theme.border;
+      if (!useThemeBg && cfg.accent_color) {
+        starsEl.style.color = cfg.accent_color;
+      } else {
+        starsEl.style.color = '';
+      }
+
+      iconEl.style.display = cfg.show_rank_icon !== false ? 'block' : 'none';
+      starsEl.style.display = cfg.show_stars !== false ? 'inline' : 'none';
+      nickEl.style.display = cfg.show_nickname !== false && cfg.nickname ? 'block' : 'none';
+      gameTag.style.display = layout === 'pill' ? 'none' : 'block';
+      renderMlbb();
+      reportSize();
+    }
+
+    function renderMlbb() {
+      const rankLabel = mlbb.tier_id >= 6 || !mlbb.division
+        ? mlbb.tier_name
+        : `${mlbb.tier_name} ${mlbb.division}`;
+      tierEl.textContent = rankLabel || 'Epic III';
+      iconEl.src = mlbb.icon_url || `/api/mlbb/badge/${mlbb.tier_id ?? 4}`;
+      starsEl.textContent = `★ ${mlbb.stars ?? 0}`;
+
+      if (cfg.nickname) {
+        nickEl.textContent = cfg.server_id ? `${cfg.nickname} (${cfg.server_id})` : cfg.nickname;
+      }
+
+      const showWl = cfg.show_wl !== false;
+      const showNet = cfg.show_net_stars !== false;
+      const showPeak = cfg.show_peak !== false && !!mlbb.peak_tier_name && cfg.layout !== 'pill';
+      wlWrap.style.display = showWl ? 'inline-block' : 'none';
+      netText.style.display = showNet ? 'inline' : 'none';
+      peakText.style.display = showPeak ? 'inline' : 'none';
+      statsRow.style.display = (showWl || showNet || showPeak) ? 'flex' : 'none';
+
+      wText.textContent = `${mlbb.session_wins || 0}W`;
+      lText.textContent = `${mlbb.session_losses || 0}L`;
+      const net = Number(mlbb.session_star_delta || 0);
+      netText.textContent = `${net > 0 ? '+' : ''}${net} ★`;
+      netText.className = net > 0 ? 'net-pos' : net < 0 ? 'net-neg' : '';
+      peakText.textContent = showPeak ? `Peak: ${mlbb.peak_tier_name}` : '';
+      reportSize();
+    }
+
+    const isTight = new URLSearchParams(window.location.search).get('tight') === '1';
+    if (isTight) document.body.classList.add('tight');
+
+    function reportSize() {
+      if (!isTight || window.parent === window) return;
+      const r = widget.getBoundingClientRect();
+      if (r.height > 0) {
+        window.parent.postMessage({ source: 'forminge-overlay', widget: 'mlbb', h: Math.ceil(r.height) }, '*');
+      }
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(reportSize).observe(widget);
+    }
+
+    Forminge.connectWS({
+      onMessage(type, data) {
+        if (type === 'snapshot') {
+          if (data.state && data.state.mlbb) mlbb = data.state.mlbb;
+          applyConfig(data.config);
+        } else if (type === 'config_updated') {
+          applyConfig(data);
+        } else if (type === 'mlbb') {
+          mlbb = data;
+          renderMlbb();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

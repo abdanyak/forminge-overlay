@@ -35,6 +35,7 @@
     <iframe id="f-likes" src="/overlay/likes?anchor=top&tight=1"></iframe>
     <iframe id="f-alerts" src="/overlay/alerts?tight=1" allow="autoplay"></iframe>
     <iframe id="f-valorant" src="/overlay/valorant?tight=1"></iframe>
+    <iframe id="f-mlbb" src="/overlay/mlbb?tight=1"></iframe>
     <iframe id="f-avatar" src="/overlay/avatar?tight=1"></iframe>
   </div>
   <script src="/overlay/shared.js"></script>
@@ -44,9 +45,10 @@
       likes: document.getElementById('f-likes'),
       alerts: document.getElementById('f-alerts'),
       valorant: document.getElementById('f-valorant'),
+      mlbb: document.getElementById('f-mlbb'),
       avatar: document.getElementById('f-avatar'),
     };
-    const autoHeights = { likes: 0, valorant: 0 };
+    const autoHeights = { likes: 0, valorant: 0, mlbb: 0 };
     let cw = 1920;
     let ch = 1080;
 
@@ -65,12 +67,15 @@
       for (const key of Object.keys(frames)) {
         const el = frames[key];
         const item = c[key];
-        if (!item) continue;
+        if (!item) {
+          el.style.display = 'none';
+          continue;
+        }
         el.style.display = item.visible === false ? 'none' : 'block';
         el.style.left = (item.x ?? 0) + 'px';
         el.style.top = (item.y ?? 0) + 'px';
         el.style.width = (item.w ?? 400) + 'px';
-        const targetH = (key === 'likes' || key === 'valorant') && autoHeights[key] > 0
+        const targetH = (key === 'likes' || key === 'valorant' || key === 'mlbb') && autoHeights[key] > 0
           ? autoHeights[key]
           : (item.h ?? 220);
         el.style.height = targetH + 'px';
@@ -83,7 +88,7 @@
     window.addEventListener('message', (ev) => {
       const d = ev.data;
       if (!d || d.source !== 'forminge-overlay') return;
-      if ((d.widget === 'likes' || d.widget === 'valorant') && Number(d.h) > 0) {
+      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb') && Number(d.h) > 0) {
         const h = Math.ceil(Number(d.h));
         autoHeights[d.widget] = h;
         const el = frames[d.widget];

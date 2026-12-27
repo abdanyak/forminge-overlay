@@ -85,17 +85,25 @@
       return '/overlay/defaults/avatar-talking.png';
     }
 
+    let activeTheme = Forminge.THEMES['flork-mono'];
+
     function applyConfig(next) {
-      if (!next || !next.avatar) return;
+      if (!next) return;
+      activeTheme = Forminge.applyThemeVars(Forminge.resolveTheme(next, 'avatar'));
+      if (!next.avatar) return;
       cfg = next.avatar;
       const sz = cfg.size_px || 260;
       img.style.width = sz + 'px';
       img.style.height = sz + 'px';
-      img.style.borderRadius = (cfg.border_radius ?? 16) + 'px';
+      img.style.borderRadius = (activeTheme.id !== 'flork-mono' ? activeTheme.radius : (cfg.border_radius ?? 16)) + 'px';
 
       if (cfg.show_name_tag && cfg.name_tag) {
         nameTag.textContent = cfg.name_tag;
         nameTag.style.display = 'block';
+        nameTag.style.background = Forminge.hexToRgba(activeTheme.bg, 0.94);
+        nameTag.style.color = activeTheme.text;
+        nameTag.style.fontFamily = activeTheme.font;
+        nameTag.style.boxShadow = document.body.classList.contains('tight') ? 'none' : activeTheme.shadow;
       } else {
         nameTag.style.display = 'none';
       }
@@ -122,13 +130,14 @@
       const idleOp = typeof cfg.idle_opacity === 'number' ? cfg.idle_opacity : 0.72;
       wrap.style.opacity = speaking ? '1' : (cfg.dim_when_idle !== false ? String(idleOp) : '1');
 
+      const glowColor = activeTheme.id !== 'flork-mono' ? activeTheme.accent : (cfg.glow_color || '#14b8a6');
       const filters = [];
       if (!speaking && cfg.grayscale_when_idle) filters.push('grayscale(0.9)');
       if (speaking && cfg.glow_enabled !== false) {
-        filters.push(`drop-shadow(0 0 14px ${cfg.glow_color || '#14b8a6'})`);
+        filters.push(`drop-shadow(0 0 14px ${glowColor})`);
       }
       wrap.style.filter = filters.join(' ');
-      nameTag.style.borderColor = speaking ? (cfg.glow_color || '#14b8a6') : 'rgba(255,255,255,0.14)';
+      nameTag.style.borderColor = speaking ? glowColor : activeTheme.border;
     }
 
     if (new URLSearchParams(window.location.search).get('tight') === '1') {

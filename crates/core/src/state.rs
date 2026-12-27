@@ -153,6 +153,8 @@ pub struct PersistedSession {
     pub counters: SessionCounters,
     pub valorant: ValorantState,
     #[serde(default)]
+    pub mlbb: crate::mlbb::MlbbState,
+    #[serde(default)]
     pub real_likers: Vec<LikerStat>,
 }
 
@@ -172,6 +174,8 @@ pub struct RuntimeState {
     pub tiktok_error: Option<String>,
     pub counters: SessionCounters,
     pub valorant: ValorantState,
+    #[serde(default)]
+    pub mlbb: crate::mlbb::MlbbState,
     pub audio: AudioState,
     pub auto_sim_running: bool,
     pub recent_events: VecDeque<EventLogEntry>,
@@ -192,6 +196,7 @@ impl Default for RuntimeState {
             tiktok_error: None,
             counters: SessionCounters::default(),
             valorant: ValorantState::default(),
+            mlbb: crate::mlbb::MlbbState::default(),
             audio: AudioState::default(),
             auto_sim_running: false,
             recent_events: VecDeque::new(),
@@ -279,6 +284,7 @@ impl RuntimeState {
                 state.like_count = saved.like_count;
                 state.counters = saved.counters;
                 state.valorant = saved.valorant;
+                state.mlbb = saved.mlbb;
                 for liker in saved.real_likers {
                     if !liker.user.trim().is_empty() && liker.likes > 0 {
                         state.liker_totals.insert(
@@ -313,6 +319,7 @@ impl RuntimeState {
             like_count: self.like_count,
             counters: self.counters.clone(),
             valorant: self.valorant.clone(),
+            mlbb: self.mlbb.clone(),
             real_likers,
         };
         if fs::create_dir_all(data_dir).is_ok() {
@@ -362,6 +369,7 @@ pub enum WsMessage {
         speaking: bool,
     },
     Valorant(ValorantState),
+    Mlbb(crate::mlbb::MlbbState),
     EventLog(EventLogEntry),
     EventsCleared,
     Chat {
@@ -746,6 +754,7 @@ impl AppContext {
                     crate::tts_player::TtsSpeakJob {
                         text: speech,
                         lang: tts_cfg.alert_tts_lang,
+                        voice: tts_cfg.alert_tts_voice,
                         volume: tts_cfg.alert_tts_volume,
                         rate: tts_cfg.alert_tts_rate,
                         output_device: Some(tts_cfg.comment_tts_output_device),
@@ -798,6 +807,7 @@ impl AppContext {
                     crate::tts_player::TtsSpeakJob {
                         text: rendered,
                         lang: tts_cfg.comment_tts_lang,
+                        voice: tts_cfg.comment_tts_voice,
                         volume: tts_cfg.comment_tts_volume,
                         rate: tts_cfg.comment_tts_rate,
                         output_device: Some(tts_cfg.comment_tts_output_device),

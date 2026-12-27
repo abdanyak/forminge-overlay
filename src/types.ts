@@ -2,14 +2,41 @@ export type Language = 'id' | 'en';
 export type AlertKind = 'join' | 'follow' | 'share' | 'gift';
 export type PageId =
   | 'dashboard'
+  | 'themes'
   | 'likes'
   | 'alerts'
   | 'avatar'
   | 'valorant'
+  | 'mlbb'
   | 'canvas'
   | 'voice'
   | 'simulator'
   | 'settings';
+
+export type ThemeId = 'flork-mono' | 'neon-cyber' | 'pastel-anime';
+export type ThemeOverride = 'inherit' | ThemeId;
+
+export interface ThemeConfig {
+  global: ThemeId;
+  likes: ThemeOverride;
+  alerts: ThemeOverride;
+  avatar: ThemeOverride;
+  valorant: ThemeOverride;
+  mlbb: ThemeOverride;
+}
+
+export interface TikTokGiftItem {
+  id: number;
+  name: string;
+  diamond_count: number;
+  icon_url: string | null;
+}
+
+export interface GiftCatalog {
+  gifts: TikTokGiftItem[];
+  source: string;
+  updated_at: string;
+}
 
 export interface TikTokConfig {
   username: string;
@@ -130,14 +157,34 @@ export interface ValorantOverlayConfig {
   font_size: number;
 }
 
+export interface MlbbOverlayConfig {
+  nickname: string;
+  server_id: string;
+  show_rank_icon: boolean;
+  show_nickname: boolean;
+  show_stars: boolean;
+  show_wl: boolean;
+  show_net_stars: boolean;
+  show_peak: boolean;
+  layout: string;
+  accent_color: string;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  border_radius: number;
+  font_size: number;
+}
+
 export interface TtsConfig {
   alert_tts_enabled: boolean;
   alert_tts_private: boolean;
   alert_tts_lang: 'id' | 'en';
+  alert_tts_voice: string;
   alert_tts_volume: number;
   alert_tts_rate: number;
   comment_tts_enabled: boolean;
   comment_tts_lang: 'id' | 'en';
+  comment_tts_voice: string;
   comment_tts_volume: number;
   comment_tts_rate: number;
   comment_tts_template: string;
@@ -164,6 +211,7 @@ export interface CanvasConfig {
   likes: CanvasItem;
   alerts: CanvasItem;
   valorant: CanvasItem;
+  mlbb: CanvasItem;
   avatar: CanvasItem;
 }
 
@@ -181,6 +229,8 @@ export interface AppConfig {
   alerts: AlertsOverlayConfig;
   avatar: AvatarOverlayConfig;
   valorant: ValorantOverlayConfig;
+  mlbb: MlbbOverlayConfig;
+  themes: ThemeConfig;
   tts: TtsConfig;
   canvas: CanvasConfig;
   updater: UpdaterConfig;
@@ -212,6 +262,18 @@ export interface ValorantState {
   icon_url: string;
   last_updated: string | null;
   last_error: string | null;
+}
+
+export interface MlbbState {
+  tier_id: number;
+  tier_name: string;
+  division: string;
+  stars: number;
+  peak_tier_name: string;
+  session_wins: number;
+  session_losses: number;
+  session_star_delta: number;
+  icon_url: string;
 }
 
 export interface AudioState {
@@ -259,6 +321,7 @@ export interface RuntimeState {
   tiktok_error: string | null;
   counters: SessionCounters;
   valorant: ValorantState;
+  mlbb: MlbbState;
   audio: AudioState;
   auto_sim_running: boolean;
   recent_events: EventLogEntry[];

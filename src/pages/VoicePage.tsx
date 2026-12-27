@@ -21,6 +21,18 @@ interface TtsStatusInfo {
   backend: string;
 }
 
+const VOICE_OPTIONS: Array<{ value: string; labelId: string; labelEn: string }> = [
+  { value: 'default', labelId: 'Normal / Standar (Jernih)', labelEn: 'Normal / Standard (Clear)' },
+  { value: 'anime-cute', labelId: 'Anime / Cute (Chibi +5.5st)', labelEn: 'Anime / Cute (Chibi +5.5st)' },
+  { value: 'anime-jp', labelId: 'Anime Jepang (Kawaii JP)', labelEn: 'Anime Japanese (Kawaii JP)' },
+  { value: 'kawaii-soft', labelId: 'Soft Girl / VTuber (+3st)', labelEn: 'Soft Girl / VTuber (+3st)' },
+  { value: 'energetic', labelId: 'Host / Energetic (+1.8st)', labelEn: 'Host / Energetic (+1.8st)' },
+  { value: 'deep-narrator', labelId: 'Narrator / Suara Berat (-4.5st)', labelEn: 'Deep Narrator (-4.5st)' },
+  { value: 'demon-boss', labelId: 'Boss / Epic Deep (-7st)', labelEn: 'Boss / Epic Deep (-7st)' },
+  { value: 'robot-mecha', labelId: 'Robot / Mecha AI', labelEn: 'Robot / Mecha AI' },
+  { value: 'en-brian', labelId: 'Brian AI (StreamElements EN)', labelEn: 'Brian AI (StreamElements EN)' },
+];
+
 export function VoicePage({ lang, config, chats, onSaveConfig, notify }: Props) {
   const [draft, setDraft] = useState<TtsConfig>(config.tts);
   const [outputs, setOutputs] = useState<string[]>([]);
@@ -77,12 +89,15 @@ export function VoicePage({ lang, config, chats, onSaveConfig, notify }: Props) 
     setTesting('alert');
     try {
       const sample =
-        draft.alert_tts_lang === 'en'
+        draft.alert_tts_voice === 'anime-jp'
+          ? 'Arigatou gozaimasu! Galaxy wo arigatou!'
+          : draft.alert_tts_lang === 'en' || draft.alert_tts_voice === 'en-brian'
           ? 'Thank you Viewer for sending a Galaxy!'
           : 'Terima kasih sudah mengirim Galaxy di live ini!';
       await api.playTts({
         text: sample,
         lang: draft.alert_tts_lang,
+        voice: draft.alert_tts_voice || 'default',
         volume: draft.alert_tts_volume,
         rate: draft.alert_tts_rate,
         output_device: draft.comment_tts_output_device,
@@ -101,12 +116,15 @@ export function VoicePage({ lang, config, chats, onSaveConfig, notify }: Props) 
     setTesting('comment');
     try {
       const sample =
-        draft.comment_tts_lang === 'en'
+        draft.comment_tts_voice === 'anime-jp'
+          ? 'Budi-san, konnichiwa! Haishin ganbatte ne!'
+          : draft.comment_tts_lang === 'en' || draft.comment_tts_voice === 'en-brian'
           ? draft.comment_tts_template.replace('{user}', 'Budi').replace('{comment}', 'Keep up the awesome stream!')
           : draft.comment_tts_template.replace('{user}', 'Budi').replace('{comment}', 'Halo bang, semangat live nya!');
       await api.playTts({
         text: sample,
         lang: draft.comment_tts_lang,
+        voice: draft.comment_tts_voice || 'default',
         volume: draft.comment_tts_volume,
         rate: draft.comment_tts_rate,
         output_device: draft.comment_tts_output_device,
@@ -189,6 +207,27 @@ export function VoicePage({ lang, config, chats, onSaveConfig, notify }: Props) 
               />
               <span className="switch-track" />
             </label>
+          </div>
+
+          <div className="field">
+            <label className="label">{lang === 'en' ? 'Voice Character / Style (AI)' : 'Gaya Suara / Karakter AI'}</label>
+            <select
+              id="voice-alert-style-select"
+              className="select"
+              value={draft.alert_tts_voice || 'default'}
+              onChange={(e) => patch({ alert_tts_voice: e.target.value })}
+            >
+              {VOICE_OPTIONS.map((v) => (
+                <option key={v.value} value={v.value}>
+                  {lang === 'en' ? v.labelEn : v.labelId}
+                </option>
+              ))}
+            </select>
+            <span className="hint">
+              {lang === 'en'
+                ? 'Anime/Deep/Robot styles use real-time Rust pitch-shifting (preserves speaking speed, zero API key needed).'
+                : 'Efek Anime/Suara Berat/Robot diproses real-time oleh engine DSP Rust (tempo tetap normal, tanpa API key).'}
+            </span>
           </div>
 
           <div className="field-row">
@@ -299,6 +338,22 @@ export function VoicePage({ lang, config, chats, onSaveConfig, notify }: Props) 
               onChange={(e) => patch({ comment_tts_template: e.target.value })}
             />
             <span className="hint">{t(lang, 'voice_comment_tpl_hint')}</span>
+          </div>
+
+          <div className="field">
+            <label className="label">{lang === 'en' ? 'Voice Character / Style (AI)' : 'Gaya Suara / Karakter AI'}</label>
+            <select
+              id="voice-comment-style-select"
+              className="select"
+              value={draft.comment_tts_voice || 'default'}
+              onChange={(e) => patch({ comment_tts_voice: e.target.value })}
+            >
+              {VOICE_OPTIONS.map((v) => (
+                <option key={v.value} value={v.value}>
+                  {lang === 'en' ? v.labelEn : v.labelId}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="field-row">

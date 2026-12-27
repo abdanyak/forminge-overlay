@@ -7,7 +7,9 @@ import {
   IconHome,
   IconLayout,
   IconMic,
+  IconPalette,
   IconSettings,
+  IconShield,
   IconTrophy,
   IconZap,
 } from './components/Icons';
@@ -17,18 +19,22 @@ import { AvatarPage } from './pages/AvatarPage';
 import { CanvasPage } from './pages/CanvasPage';
 import { Dashboard } from './pages/Dashboard';
 import { LikesPage } from './pages/LikesPage';
+import { MlbbPage } from './pages/MlbbPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
+import { ThemesPage } from './pages/ThemesPage';
 import { ValorantPage } from './pages/ValorantPage';
 import { VoicePage } from './pages/VoicePage';
 import type { AppConfig, ChatEntry, Language, PageId, RuntimeState, UpdateCheckResult } from './types';
 
 const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: TranslationKey; icon: () => React.JSX.Element }> = [
   { id: 'dashboard', label: 'nav_dashboard', descKey: 'dash_desc', icon: IconHome },
+  { id: 'themes', label: 'nav_themes', descKey: 'themes_desc', icon: IconPalette },
   { id: 'likes', label: 'nav_likes', descKey: 'likes_desc', icon: IconHeart },
   { id: 'alerts', label: 'nav_alerts', descKey: 'alerts_desc', icon: IconBell },
   { id: 'avatar', label: 'nav_avatar', descKey: 'avatar_desc', icon: IconMic },
   { id: 'valorant', label: 'nav_valorant', descKey: 'val_desc', icon: IconTrophy },
+  { id: 'mlbb', label: 'nav_mlbb', descKey: 'mlbb_desc', icon: IconShield },
   { id: 'canvas', label: 'nav_canvas', descKey: 'canvas_desc', icon: IconLayout },
   { id: 'voice', label: 'nav_voice', descKey: 'voice_desc', icon: IconHeadphones },
   { id: 'simulator', label: 'nav_simulator', descKey: 'sim_desc', icon: IconZap },
@@ -40,7 +46,7 @@ export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.2.6');
+  const [version, setVersion] = useState('0.3.0');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
@@ -149,6 +155,8 @@ export function App() {
           setChats((prev) => [entry, ...prev].slice(0, 80));
         } else if (msg.type === 'valorant') {
           setState((prev) => (prev ? { ...prev, valorant: msg.data } : prev));
+        } else if (msg.type === 'mlbb') {
+          setState((prev) => (prev ? { ...prev, mlbb: msg.data } : prev));
         } else if (msg.type === 'avatar') {
           setState((prev) =>
             prev
@@ -316,6 +324,9 @@ export function App() {
           {page === 'dashboard' && (
             <Dashboard lang={lang} config={config} state={state} onSaveConfig={saveConfig} notify={notify} />
           )}
+          {page === 'themes' && (
+            <ThemesPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
+          )}
           {page === 'likes' && (
             <LikesPage lang={lang} config={config} likeCount={state.like_count} onSaveConfig={saveConfig} notify={notify} />
           )}
@@ -327,6 +338,9 @@ export function App() {
           )}
           {page === 'valorant' && (
             <ValorantPage lang={lang} config={config} valorant={state.valorant} onSaveConfig={saveConfig} notify={notify} />
+          )}
+          {page === 'mlbb' && (
+            <MlbbPage lang={lang} config={config} mlbb={state.mlbb} onSaveConfig={saveConfig} notify={notify} />
           )}
           {page === 'canvas' && (
             <CanvasPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />

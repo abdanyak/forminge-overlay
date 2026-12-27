@@ -46,6 +46,7 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
     { key: 'url_alerts' as const, path: '/overlay/alerts' },
     { key: 'url_avatar' as const, path: '/overlay/avatar' },
     { key: 'url_valorant' as const, path: '/overlay/valorant' },
+    { key: 'url_mlbb' as const, path: '/overlay/mlbb' },
     { key: 'url_all' as const, path: '/overlay/all' },
   ];
 

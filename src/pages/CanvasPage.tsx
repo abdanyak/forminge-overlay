@@ -10,13 +10,14 @@ interface Props {
   notify: (msg: string) => void;
 }
 
-type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'avatar';
+type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'mlbb' | 'avatar';
 type HandleMode = 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'resize-e' | 'resize-s';
 
 const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; path: string }> = [
   { key: 'likes', labelId: 'Like Counter', labelEn: 'Like Counter', path: '/overlay/likes?anchor=top&tight=1' },
   { key: 'alerts', labelId: 'Live Alerts', labelEn: 'Live Alerts', path: '/overlay/alerts?muted=1&tight=1' },
   { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank', path: '/overlay/valorant?tight=1' },
+  { key: 'mlbb', labelId: 'MLBB Rank', labelEn: 'MLBB Rank', path: '/overlay/mlbb?tight=1' },
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar?tight=1' },
 ];
 
@@ -47,6 +48,7 @@ function defaultLandscape(width = 1920, height = 1080): CanvasConfig {
     likes: { visible: true, x: Math.round(32 * sx), y: Math.round(32 * sy), w: 440, h: 175, scale: Number(sc.toFixed(2)), z: 2 },
     alerts: { visible: true, x: Math.round(width - 520 * sc - 32 * sx), y: Math.round(32 * sy), w: 520, h: 112, scale: Number(sc.toFixed(2)), z: 4 },
     valorant: { visible: true, x: Math.round(32 * sx), y: Math.round(height - 132 * sc - 32 * sy), w: 440, h: 132, scale: Number(sc.toFixed(2)), z: 2 },
+    mlbb: { visible: false, x: Math.round(32 * sx), y: Math.round(height - 284 * sc - 32 * sy), w: 440, h: 132, scale: Number(sc.toFixed(2)), z: 2 },
     avatar: { visible: true, x: Math.round(width - 280 * sc - 32 * sx), y: Math.round(height - 280 * sc - 32 * sy), w: 280, h: 280, scale: Number(sc.toFixed(2)), z: 3 },
   };
 }
@@ -62,6 +64,7 @@ function defaultPortrait(width = 1080, height = 1920): CanvasConfig {
     alerts: { visible: true, x: Math.round((width - 780 * sc) / 2), y: Math.round(60 * sy), w: 780, h: 120, scale: Number(sc.toFixed(2)), z: 4 },
     likes: { visible: true, x: Math.round((width - 560 * sc) / 2), y: Math.round(240 * sy), w: 560, h: 185, scale: Number(sc.toFixed(2)), z: 2 },
     valorant: { visible: true, x: Math.round((width - 560 * sc) / 2), y: Math.round(1180 * sy), w: 560, h: 138, scale: Number(sc.toFixed(2)), z: 2 },
+    mlbb: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(1330 * sy), w: 560, h: 138, scale: Number(sc.toFixed(2)), z: 2 },
     avatar: { visible: true, x: Math.round((width - 360 * sc) / 2), y: Math.round(1500 * sy), w: 360, h: 360, scale: Number(sc.toFixed(2)), z: 3 },
   };
 }
@@ -84,7 +87,8 @@ function normalizeCanvas(c: CanvasConfig): CanvasConfig {
   const portrait = c.orientation === 'portrait';
   const width = c.width && c.width > 0 ? c.width : portrait ? 720 : 1280;
   const height = c.height && c.height > 0 ? c.height : portrait ? 1280 : 720;
-  return { ...c, width, height };
+  const mlbb = c.mlbb || { visible: false, x: 32, y: 764, w: 440, h: 132, scale: 1, z: 2 };
+  return { ...c, width, height, mlbb };
 }
 
 function roundSnap(val: number, step: number): number {
@@ -152,7 +156,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as { source?: string; widget?: string; h?: number } | null;
       if (!d || d.source !== 'forminge-overlay') return;
-      if ((d.widget === 'likes' || d.widget === 'valorant') && typeof d.h === 'number' && d.h > 0) {
+      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb') && typeof d.h === 'number' && d.h > 0) {
         const nextH = Math.max(60, Math.min(2000, Math.ceil(d.h)));
         const wKey = d.widget;
         setDraft((prev) => {
@@ -420,6 +424,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
       likes: scaleItem(draft.likes),
       alerts: scaleItem(draft.alerts),
       valorant: scaleItem(draft.valorant),
+      mlbb: scaleItem(draft.mlbb),
       avatar: scaleItem(draft.avatar),
     });
   }

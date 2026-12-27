@@ -26,6 +26,7 @@ const OVERLAY_LIKES_HTML: &str = include_str!("../overlays/likes.html");
 const OVERLAY_ALERTS_HTML: &str = include_str!("../overlays/alerts.html");
 const OVERLAY_AVATAR_HTML: &str = include_str!("../overlays/avatar.html");
 const OVERLAY_VALORANT_HTML: &str = include_str!("../overlays/valorant.html");
+const OVERLAY_MLBB_HTML: &str = include_str!("../overlays/mlbb.html");
 const OVERLAY_ALL_HTML: &str = include_str!("../overlays/all.html");
 const DEFAULT_AVATAR_IDLE: &[u8] = include_bytes!("../overlays/defaults/avatar-idle.png");
 const DEFAULT_AVATAR_TALKING: &[u8] = include_bytes!("../overlays/defaults/avatar-talking.png");
@@ -73,6 +74,8 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/config", get(get_config).put(update_config))
         .route("/tiktok/connect", post(tiktok_connect))
         .route("/tiktok/disconnect", post(tiktok_disconnect))
+        .route("/tiktok/gifts", get(tiktok_gifts_get))
+        .route("/tiktok/gifts/refresh", post(tiktok_gifts_refresh))
         .route("/likes/adjust", post(likes_adjust))
         .route("/likes/reset", post(likes_reset))
         .route("/alerts/skip", post(alerts_skip))
@@ -85,6 +88,9 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/valorant/manual", post(valorant_manual))
         .route("/valorant/reset-session", post(valorant_reset_session))
         .route("/valorant/badge/{tier_id}", get(valorant_badge_svg))
+        .route("/mlbb/manual", post(mlbb_manual))
+        .route("/mlbb/reset-session", post(mlbb_reset_session))
+        .route("/mlbb/badge/{tier_id}", get(mlbb_badge_svg))
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
         .route("/simulator/likes-multi", post(simulator_likes_multi))
@@ -110,6 +116,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/overlay/alerts", get(|| async { Html(OVERLAY_ALERTS_HTML) }))
         .route("/overlay/avatar", get(|| async { Html(OVERLAY_AVATAR_HTML) }))
         .route("/overlay/valorant", get(|| async { Html(OVERLAY_VALORANT_HTML) }))
+        .route("/overlay/mlbb", get(|| async { Html(OVERLAY_MLBB_HTML) }))
         .route("/overlay/all", get(|| async { Html(OVERLAY_ALL_HTML) }))
         .route("/overlay/defaults/avatar-idle.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_IDLE) }))
         .route("/overlay/defaults/avatar-talking.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_TALKING) }))
@@ -412,6 +419,84 @@ async fn valorant_badge_svg(Path(tier_id): Path<u32>) -> Response {
         .into_response()
 }
 
+async fn tiktok_gifts_get(State(ctx): State<AppContext>) -> Json<crate::gifts::GiftCatalog> {
+    Json(crate::gifts::load_catalog(&ctx.data_dir))
+}
+
+async fn tiktok_gifts_refresh(
+    State(ctx): State<AppContext>,
+) -> Result<Json<crate::gifts::GiftCatalog>, (StatusCode, String)> {
+    let room_id = ctx.state.read().await.tiktok_room_id.clone();
+    let catalog = crate::gifts::refresh_catalog(&ctx.http_client, &ctx.data_dir, room_id.as_deref())
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(catalog))
+}
+
+#[derive(Deserialize)]
+struct MlbbManualBody {
+    action: String, // "win" | "loss" | "undo_win" | "undo_loss" | "set"
+    stars: Option<i32>,
+    tier_id: Option<u32>,
+    division: Option<String>,
+    peak_tier_name: Option<String>,
+}
+
+async fn mlbb_manual(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MlbbManualBody>,
+) -> Json<serde_json::Value> {
+    let out = {
+        let mut s = ctx.state.write().await;
+        match body.action.as_str() {
+            "win" => crate::mlbb::apply_match_result(&mut s.mlbb, true, body.stars.unwrap_or(1)),
+            "loss" => crate::mlbb::apply_match_result(&mut s.mlbb, false, body.stars.unwrap_or(1)),
+            "undo_win" => s.mlbb.session_wins = s.mlbb.session_wins.saturating_sub(1),
+            "undo_loss" => s.mlbb.session_losses = s.mlbb.session_losses.saturating_sub(1),
+            "set" => {
+                let tier = body.tier_id.unwrap_or(s.mlbb.tier_id);
+                let stars = body.stars.unwrap_or(s.mlbb.stars);
+                crate::mlbb::set_manual_rank(
+                    &mut s.mlbb,
+                    tier,
+                    body.division,
+                    stars,
+                    body.peak_tier_name,
+                );
+            }
+            _ => {}
+        }
+        s.mlbb.clone()
+    };
+    ctx.broadcast(WsMessage::Mlbb(out.clone()));
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "mlbb": out }))
+}
+
+async fn mlbb_reset_session(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let out = {
+        let mut s = ctx.state.write().await;
+        s.mlbb.session_wins = 0;
+        s.mlbb.session_losses = 0;
+        s.mlbb.session_star_delta = 0;
+        s.mlbb.clone()
+    };
+    ctx.broadcast(WsMessage::Mlbb(out.clone()));
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "mlbb": out }))
+}
+
+async fn mlbb_badge_svg(Path(tier_id): Path<u32>) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        crate::mlbb::render_mlbb_badge_svg(tier_id),
+    )
+        .into_response()
+}
+
 #[derive(Deserialize)]
 struct SimulatorFireBody {
     event: String,
@@ -581,6 +666,7 @@ async fn events_clear(State(ctx): State<AppContext>) -> Json<serde_json::Value> 
 struct TtsQuery {
     text: String,
     lang: Option<String>,
+    voice: Option<String>,
 }
 
 async fn tts_speak(
@@ -588,7 +674,8 @@ async fn tts_speak(
     axum::extract::Query(q): axum::extract::Query<TtsQuery>,
 ) -> Response {
     let lang = q.lang.as_deref().unwrap_or("id");
-    match crate::tts::synthesize_tts_mp3(&ctx.http_client, &q.text, lang).await {
+    let voice = q.voice.as_deref().unwrap_or("default");
+    match crate::tts::synthesize_tts_mp3_with_voice(&ctx.http_client, &q.text, lang, voice).await {
         Ok(bytes) => (
             [
                 (header::CONTENT_TYPE, "audio/mpeg"),
@@ -620,6 +707,7 @@ async fn tts_status(State(ctx): State<AppContext>) -> Json<crate::tts_player::Tt
 struct TtsPlayBody {
     text: String,
     lang: Option<String>,
+    voice: Option<String>,
     volume: Option<f32>,
     rate: Option<f32>,
     output_device: Option<String>,
@@ -634,6 +722,7 @@ async fn tts_play(
     let job = crate::tts_player::TtsSpeakJob {
         text: body.text,
         lang: body.lang.unwrap_or(cfg.comment_tts_lang),
+        voice: body.voice.unwrap_or(cfg.comment_tts_voice),
         volume: body.volume.unwrap_or(cfg.comment_tts_volume),
         rate: body.rate.unwrap_or(cfg.comment_tts_rate),
         output_device: body.output_device.or(Some(cfg.comment_tts_output_device)),
