@@ -14,10 +14,10 @@ type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'avatar';
 type HandleMode = 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'resize-e' | 'resize-s';
 
 const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; path: string }> = [
-  { key: 'likes', labelId: 'Like Counter', labelEn: 'Like Counter', path: '/overlay/likes' },
-  { key: 'alerts', labelId: 'Live Alerts', labelEn: 'Live Alerts', path: '/overlay/alerts?muted=1' },
-  { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank', path: '/overlay/valorant' },
-  { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar' },
+  { key: 'likes', labelId: 'Like Counter', labelEn: 'Like Counter', path: '/overlay/likes?anchor=top&tight=1' },
+  { key: 'alerts', labelId: 'Live Alerts', labelEn: 'Live Alerts', path: '/overlay/alerts?muted=1&tight=1' },
+  { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank', path: '/overlay/valorant?tight=1' },
+  { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar?tight=1' },
 ];
 
 interface ResPreset {
@@ -44,10 +44,10 @@ function defaultLandscape(width = 1920, height = 1080): CanvasConfig {
     orientation: 'landscape',
     width,
     height,
-    likes: { visible: true, x: Math.round(32 * sx), y: Math.round(32 * sy), w: 500, h: 470, scale: Number(sc.toFixed(2)), z: 2 },
-    alerts: { visible: true, x: Math.round(width - 620 * sc - 32 * sx), y: Math.round(28 * sy), w: 620, h: 240, scale: Number(sc.toFixed(2)), z: 4 },
-    valorant: { visible: true, x: Math.round(32 * sx), y: Math.round(height - 250 * sc - 32 * sy), w: 500, h: 250, scale: Number(sc.toFixed(2)), z: 2 },
-    avatar: { visible: true, x: Math.round(width - 420 * sc - 30 * sx), y: Math.round(height - 480 * sc - 20 * sy), w: 420, h: 480, scale: Number(sc.toFixed(2)), z: 3 },
+    likes: { visible: true, x: Math.round(32 * sx), y: Math.round(32 * sy), w: 440, h: 175, scale: Number(sc.toFixed(2)), z: 2 },
+    alerts: { visible: true, x: Math.round(width - 520 * sc - 32 * sx), y: Math.round(32 * sy), w: 520, h: 112, scale: Number(sc.toFixed(2)), z: 4 },
+    valorant: { visible: true, x: Math.round(32 * sx), y: Math.round(height - 132 * sc - 32 * sy), w: 440, h: 132, scale: Number(sc.toFixed(2)), z: 2 },
+    avatar: { visible: true, x: Math.round(width - 280 * sc - 32 * sx), y: Math.round(height - 280 * sc - 32 * sy), w: 280, h: 280, scale: Number(sc.toFixed(2)), z: 3 },
   };
 }
 
@@ -59,10 +59,10 @@ function defaultPortrait(width = 1080, height = 1920): CanvasConfig {
     orientation: 'portrait',
     width,
     height,
-    alerts: { visible: true, x: Math.round(90 * sx), y: Math.round(60 * sy), w: 900, h: 260, scale: Number(sc.toFixed(2)), z: 4 },
-    likes: { visible: true, x: Math.round(140 * sx), y: Math.round(360 * sy), w: 800, h: 440, scale: Number(sc.toFixed(2)), z: 2 },
-    valorant: { visible: true, x: Math.round(140 * sx), y: Math.round(920 * sy), w: 800, h: 300, scale: Number(sc.toFixed(2)), z: 2 },
-    avatar: { visible: true, x: Math.round(300 * sx), y: Math.round(1320 * sy), w: 480, h: 560, scale: Number(sc.toFixed(2)), z: 3 },
+    alerts: { visible: true, x: Math.round((width - 780 * sc) / 2), y: Math.round(60 * sy), w: 780, h: 120, scale: Number(sc.toFixed(2)), z: 4 },
+    likes: { visible: true, x: Math.round((width - 560 * sc) / 2), y: Math.round(240 * sy), w: 560, h: 185, scale: Number(sc.toFixed(2)), z: 2 },
+    valorant: { visible: true, x: Math.round((width - 560 * sc) / 2), y: Math.round(1180 * sy), w: 560, h: 138, scale: Number(sc.toFixed(2)), z: 2 },
+    avatar: { visible: true, x: Math.round((width - 360 * sc) / 2), y: Math.round(1500 * sy), w: 360, h: 360, scale: Number(sc.toFixed(2)), z: 3 },
   };
 }
 
@@ -91,16 +91,25 @@ function roundSnap(val: number, step: number): number {
   return step <= 1 ? Math.round(val) : Math.round(val / step) * step;
 }
 
+interface SmartGuide {
+  axis: 'x' | 'y';
+  pos: number;
+  kind: 'center' | 'canvas' | 'widget';
+  label?: string;
+}
+
 export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
   const [draft, setDraft] = useState<CanvasConfig>(() => normalizeCanvas(config.canvas));
   const [selected, setSelected] = useState<WidgetKey>('likes');
   const [bg, setBg] = useState<'checker' | 'dark' | 'light'>('checker');
   const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
   const [snap, setSnap] = useState<number>(4);
+  const [magnet, setMagnet] = useState(true);
   const [showGuides, setShowGuides] = useState(true);
   const [keepInside, setKeepInside] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [activeGuides, setActiveGuides] = useState<SmartGuide[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.5);
 
@@ -135,6 +144,25 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
 
   const patchItem = useCallback((key: WidgetKey, p: Partial<CanvasItem>) => {
     setDraft((prev) => ({ ...prev, [key]: { ...prev[key], ...p } }));
+  }, []);
+
+  // Auto-hug box height for content-driven overlays (likes, valorant) so borders stay flush
+  // and Top Likers stretches strictly downward from the pinned top edge.
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      const d = ev.data as { source?: string; widget?: string; h?: number } | null;
+      if (!d || d.source !== 'forminge-overlay') return;
+      if ((d.widget === 'likes' || d.widget === 'valorant') && typeof d.h === 'number' && d.h > 0) {
+        const nextH = Math.max(60, Math.min(2000, Math.ceil(d.h)));
+        const wKey = d.widget;
+        setDraft((prev) => {
+          if (Math.abs(prev[wKey].h - nextH) < 1) return prev;
+          return { ...prev, [wKey]: { ...prev[wKey], h: nextH } };
+        });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
   }, []);
 
   // Precision keyboard nudge (1px arrows, 10px Shift+arrows)
@@ -181,6 +209,40 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     const initial = draft[key];
     const initRW = initial.w * initial.scale;
     const initRH = initial.h * initial.scale;
+    const threshold = Math.max(10, Math.round(12 / Math.max(0.15, viewScale)));
+
+    // Build magnetic snap candidates from canvas bounds, center, thirds, safe margins, and other visible widgets.
+    const xTargets: Array<{ pos: number; kind: SmartGuide['kind']; label?: string }> = [
+      { pos: 0, kind: 'canvas', label: '0' },
+      { pos: cw / 2, kind: 'center', label: lang === 'en' ? 'CENTER' : 'TENGAH' },
+      { pos: cw, kind: 'canvas', label: String(cw) },
+      { pos: Math.round(cw / 3), kind: 'canvas' },
+      { pos: Math.round((cw * 2) / 3), kind: 'canvas' },
+      { pos: 32, kind: 'canvas', label: '32' },
+      { pos: cw - 32, kind: 'canvas', label: String(cw - 32) },
+    ];
+    const yTargets: Array<{ pos: number; kind: SmartGuide['kind']; label?: string }> = [
+      { pos: 0, kind: 'canvas', label: '0' },
+      { pos: ch / 2, kind: 'center', label: lang === 'en' ? 'CENTER' : 'TENGAH' },
+      { pos: ch, kind: 'canvas', label: String(ch) },
+      { pos: Math.round(ch / 3), kind: 'canvas' },
+      { pos: Math.round((ch * 2) / 3), kind: 'canvas' },
+      { pos: 32, kind: 'canvas', label: '32' },
+      { pos: ch - 32, kind: 'canvas', label: String(ch - 32) },
+    ];
+    for (const m of WIDGET_META) {
+      if (m.key === key) continue;
+      const other = draft[m.key];
+      if (!other.visible) continue;
+      const ow = other.w * other.scale;
+      const oh = other.h * other.scale;
+      xTargets.push({ pos: other.x, kind: 'widget' });
+      xTargets.push({ pos: other.x + ow / 2, kind: 'widget' });
+      xTargets.push({ pos: other.x + ow, kind: 'widget' });
+      yTargets.push({ pos: other.y, kind: 'widget' });
+      yTargets.push({ pos: other.y + oh / 2, kind: 'widget' });
+      yTargets.push({ pos: other.y + oh, kind: 'widget' });
+    }
 
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) / viewScale;
@@ -189,6 +251,40 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
       if (mode === 'move') {
         let nx = roundSnap(initial.x + dx, snap);
         let ny = roundSnap(initial.y + dy, snap);
+        const guides: SmartGuide[] = [];
+
+        if (magnet) {
+          // Vertical alignment: test left, centerX, and right edges of moving widget.
+          let bestDX = threshold + 1;
+          let snapXVal: number | null = null;
+          for (const edgeOffset of [0, initRW / 2, initRW]) {
+            const curEdge = initial.x + dx + edgeOffset;
+            for (const tgt of xTargets) {
+              const dist = Math.abs(curEdge - tgt.pos);
+              if (dist <= threshold && dist < bestDX) {
+                bestDX = dist;
+                snapXVal = Math.round(tgt.pos - edgeOffset);
+              }
+            }
+          }
+          if (snapXVal !== null) nx = snapXVal;
+
+          // Horizontal alignment: test top, centerY, and bottom edges of moving widget.
+          let bestDY = threshold + 1;
+          let snapYVal: number | null = null;
+          for (const edgeOffset of [0, initRH / 2, initRH]) {
+            const curEdge = initial.y + dy + edgeOffset;
+            for (const tgt of yTargets) {
+              const dist = Math.abs(curEdge - tgt.pos);
+              if (dist <= threshold && dist < bestDY) {
+                bestDY = dist;
+                snapYVal = Math.round(tgt.pos - edgeOffset);
+              }
+            }
+          }
+          if (snapYVal !== null) ny = snapYVal;
+        }
+
         if (keepInside) {
           nx = Math.max(0, Math.min(Math.max(0, cw - initRW), nx));
           ny = Math.max(0, Math.min(Math.max(0, ch - initRH), ny));
@@ -196,15 +292,71 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
           nx = Math.max(-cw * 0.5, Math.min(cw, nx));
           ny = Math.max(-ch * 0.5, Math.min(ch, ny));
         }
+
+        if (magnet) {
+          const seenX = new Set<number>();
+          for (const edgeOffset of [0, initRW / 2, initRW]) {
+            const pos = nx + edgeOffset;
+            for (const tgt of xTargets) {
+              if (Math.abs(pos - tgt.pos) <= 1.25 && !seenX.has(Math.round(tgt.pos))) {
+                seenX.add(Math.round(tgt.pos));
+                guides.push({ axis: 'x', pos: tgt.pos, kind: tgt.kind, label: tgt.label });
+              }
+            }
+          }
+          const seenY = new Set<number>();
+          for (const edgeOffset of [0, initRH / 2, initRH]) {
+            const pos = ny + edgeOffset;
+            for (const tgt of yTargets) {
+              if (Math.abs(pos - tgt.pos) <= 1.25 && !seenY.has(Math.round(tgt.pos))) {
+                seenY.add(Math.round(tgt.pos));
+                guides.push({ axis: 'y', pos: tgt.pos, kind: tgt.kind, label: tgt.label });
+              }
+            }
+          }
+        }
+        setActiveGuides(guides);
         patchItem(key, { x: nx, y: ny });
       } else if (mode === 'resize-e') {
-        // Divide by initial.scale so edge handle tracks cursor 1:1 even when scaled
-        const nw = Math.max(120, Math.min(Math.max(cw, ch), roundSnap(initial.w + dx / initial.scale, snap)));
+        let rawW = roundSnap(initial.w + dx / initial.scale, snap);
+        const guides: SmartGuide[] = [];
+        if (magnet) {
+          const curRight = initial.x + (initial.w + dx / initial.scale) * initial.scale;
+          let best = threshold + 1;
+          for (const tgt of xTargets) {
+            const dist = Math.abs(curRight - tgt.pos);
+            if (dist <= threshold && dist < best) {
+              best = dist;
+              rawW = Math.round((tgt.pos - initial.x) / initial.scale);
+              guides.length = 0;
+              guides.push({ axis: 'x', pos: tgt.pos, kind: tgt.kind, label: tgt.label });
+            }
+          }
+        }
+        const nw = Math.max(120, Math.min(Math.max(cw, ch), rawW));
+        setActiveGuides(guides);
         patchItem(key, { w: nw });
       } else if (mode === 'resize-s') {
-        const nh = Math.max(80, Math.min(Math.max(cw, ch), roundSnap(initial.h + dy / initial.scale, snap)));
+        let rawH = roundSnap(initial.h + dy / initial.scale, snap);
+        const guides: SmartGuide[] = [];
+        if (magnet) {
+          const curBottom = initial.y + (initial.h + dy / initial.scale) * initial.scale;
+          let best = threshold + 1;
+          for (const tgt of yTargets) {
+            const dist = Math.abs(curBottom - tgt.pos);
+            if (dist <= threshold && dist < best) {
+              best = dist;
+              rawH = Math.round((tgt.pos - initial.y) / initial.scale);
+              guides.length = 0;
+              guides.push({ axis: 'y', pos: tgt.pos, kind: tgt.kind, label: tgt.label });
+            }
+          }
+        }
+        const nh = Math.max(80, Math.min(Math.max(cw, ch), rawH));
+        setActiveGuides(guides);
         patchItem(key, { h: nh });
       } else {
+        setActiveGuides([]);
         // Corner handles perform crisp proportional scaling anchored at the opposite corner
         const factorX =
           mode === 'scale-se' || mode === 'scale-ne'
@@ -233,6 +385,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
 
     const onUp = () => {
       setDragging(false);
+      setActiveGuides([]);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
@@ -432,6 +585,14 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               <option value={16}>Snap: 16px</option>
             </select>
             <button
+              id="canvas-magnet-btn"
+              className={`btn btn-sm ${magnet ? 'btn-primary' : ''}`}
+              title={lang === 'en' ? 'Magnetic alignment guides while dragging' : 'Garis bantu magnet otomatis saat menggeser'}
+              onClick={() => setMagnet((v) => !v)}
+            >
+              Magnet
+            </button>
+            <button
               className={`btn btn-sm ${showGuides ? 'btn-primary' : ''}`}
               onClick={() => setShowGuides((v) => !v)}
             >
@@ -520,7 +681,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               <span
                 style={{
                   position: 'absolute',
-                  top: -24,
+                  bottom: -26,
                   left: '50%',
                   transform: 'translateX(-50%)',
                   fontSize: 11,
@@ -586,22 +747,22 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                       <div
                         style={{
                           position: 'absolute',
-                          inset: 16,
-                          border: '1.5px dashed rgba(9,9,11,0.32)',
+                          inset: 0,
+                          border: '1.5px dashed rgba(9,9,11,0.34)',
                           borderRadius: 16,
-                          background: 'rgba(255,255,255,0.22)',
+                          background: 'rgba(255,255,255,0.26)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: 22,
                           fontWeight: 700,
-                          color: bg === 'dark' ? 'rgba(255,255,255,0.7)' : 'rgba(9,9,11,0.58)',
+                          color: bg === 'dark' ? 'rgba(255,255,255,0.75)' : 'rgba(9,9,11,0.6)',
                           textAlign: 'center',
-                          padding: 12,
+                          padding: 8,
                           pointerEvents: 'none',
                         }}
                       >
-                        {lang === 'en' ? 'Live Alerts Slot\n(pops up on live events)' : 'Area Live Alerts\n(muncul saat event masuk)'}
+                        {lang === 'en' ? 'Live Alerts Area' : 'Area Live Alerts'}
                       </div>
                     )}
                     <iframe
@@ -741,6 +902,82 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                   />
                 </div>
               )}
+
+              {/* Active smart magnetic snap guide lines (Figma/Canva style) */}
+              {activeGuides.map((g, idx) => {
+                const color = g.kind === 'widget' ? '#0284c7' : '#e11d48';
+                const screenX = (padX + g.pos) * viewScale;
+                const screenY = (padY + g.pos) * viewScale;
+                const badgeText = g.label ? `${g.label}${g.kind === 'center' ? ` (${Math.round(g.pos)})` : ''}` : `${Math.round(g.pos)}`;
+                if (g.axis === 'x') {
+                  return (
+                    <div
+                      key={`gx-${idx}-${g.pos}`}
+                      style={{
+                        position: 'absolute',
+                        left: screenX,
+                        top: 0,
+                        bottom: 0,
+                        width: 0,
+                        borderLeft: `${g.kind === 'center' ? 2 : 1.5}px ${g.kind === 'widget' ? 'dashed' : 'solid'} ${color}`,
+                        pointerEvents: 'none',
+                        zIndex: 120,
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 6,
+                          left: 5,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          fontFamily: 'var(--font-mono)',
+                          color: '#ffffff',
+                          background: color,
+                          padding: '1px 5px',
+                          borderRadius: 4,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {badgeText}
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={`gy-${idx}-${g.pos}`}
+                    style={{
+                      position: 'absolute',
+                      top: screenY,
+                      left: 0,
+                      right: 0,
+                      height: 0,
+                      borderTop: `${g.kind === 'center' ? 2 : 1.5}px ${g.kind === 'widget' ? 'dashed' : 'solid'} ${color}`,
+                      pointerEvents: 'none',
+                      zIndex: 120,
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: 6,
+                        top: 4,
+                        fontSize: 10,
+                        fontWeight: 800,
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                        background: color,
+                        padding: '1px 5px',
+                        borderRadius: 4,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {badgeText}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -819,7 +1056,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
             </div>
             <div className="field">
               <label className="label">{lang === 'en' ? 'Box H (px)' : 'Tinggi Kotak H (px)'}</label>
-              <input className="input input-mono" type="number" min={80} max={Math.max(cw, ch)} value={Math.round(item.h)} onChange={(e) => patchItem(selected, { h: Math.max(80, Number(e.target.value) || 160) })} />
+              <input className="input input-mono" type="number" min={60} max={Math.max(cw, ch)} value={Math.round(item.h)} onChange={(e) => patchItem(selected, { h: Math.max(60, Number(e.target.value) || 120) })} />
             </div>
           </div>
 

@@ -32,10 +32,10 @@
 </head>
 <body>
   <div id="canvas" class="canvas">
-    <iframe id="f-likes" src="/overlay/likes"></iframe>
-    <iframe id="f-alerts" src="/overlay/alerts" allow="autoplay"></iframe>
-    <iframe id="f-valorant" src="/overlay/valorant"></iframe>
-    <iframe id="f-avatar" src="/overlay/avatar"></iframe>
+    <iframe id="f-likes" src="/overlay/likes?anchor=top&tight=1"></iframe>
+    <iframe id="f-alerts" src="/overlay/alerts?tight=1" allow="autoplay"></iframe>
+    <iframe id="f-valorant" src="/overlay/valorant?tight=1"></iframe>
+    <iframe id="f-avatar" src="/overlay/avatar?tight=1"></iframe>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
@@ -46,6 +46,7 @@
       valorant: document.getElementById('f-valorant'),
       avatar: document.getElementById('f-avatar'),
     };
+    const autoHeights = { likes: 0, valorant: 0 };
     let cw = 1920;
     let ch = 1080;
 
@@ -69,12 +70,26 @@
         el.style.left = (item.x ?? 0) + 'px';
         el.style.top = (item.y ?? 0) + 'px';
         el.style.width = (item.w ?? 400) + 'px';
-        el.style.height = (item.h ?? 220) + 'px';
+        const targetH = (key === 'likes' || key === 'valorant') && autoHeights[key] > 0
+          ? autoHeights[key]
+          : (item.h ?? 220);
+        el.style.height = targetH + 'px';
         el.style.zIndex = String(item.z ?? 1);
         el.style.transform = `scale(${item.scale ?? 1})`;
       }
       fit();
     }
+
+    window.addEventListener('message', (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== 'forminge-overlay') return;
+      if ((d.widget === 'likes' || d.widget === 'valorant') && Number(d.h) > 0) {
+        const h = Math.ceil(Number(d.h));
+        autoHeights[d.widget] = h;
+        const el = frames[d.widget];
+        if (el) el.style.height = h + 'px';
+      }
+    });
 
     window.addEventListener('resize', fit);
     Forminge.connectWS({

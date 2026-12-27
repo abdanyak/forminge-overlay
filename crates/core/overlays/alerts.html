@@ -38,6 +38,8 @@
       transform: translateY(-20px) scale(0.95);
     }
     .alert-card.visible { opacity: 1; }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+    body.tight .alert-card { width: 100%; max-width: 100%; min-width: 0; box-shadow: none; }
     .anim-slide-up.visible { animation: slideUpIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
     .anim-slide-down.visible { animation: slideDownIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
     .anim-pop.visible { animation: popIn 420ms cubic-bezier(.34,1.56,.64,1) forwards; }
@@ -301,6 +303,10 @@
       setTimeout(() => {
         if (!activeId) card.className = 'alert-card';
       }, 280);
+    }
+
+    if (new URLSearchParams(window.location.search).get('tight') === '1') {
+      document.body.classList.add('tight');
     }
 
     Forminge.connectWS({

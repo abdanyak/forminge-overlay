@@ -15,7 +15,6 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
   const [port, setPort] = useState(config.server_port);
   const [repo, setRepo] = useState(config.updater.github_repo);
   const [autoCheck, setAutoCheck] = useState(config.updater.auto_check);
-  const [startMin, setStartMin] = useState(config.start_minimized);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -45,7 +44,7 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
       await onSaveConfig({
         ...config,
         server_port: Math.max(1024, Math.min(65535, Number(port) || 3847)),
-        start_minimized: startMin,
+        start_minimized: false,
         updater: { auto_check: autoCheck, github_repo: repo.trim() },
       });
       notify(t(lang, 'saved'));
@@ -143,12 +142,10 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
             <span className="hint">{t(lang, 'set_port_hint')}</span>
           </div>
 
-          <div className="switch-row">
-            <span className="label">{t(lang, 'set_tray')}</span>
-            <label className="switch">
-              <input type="checkbox" checked={startMin} onChange={(e) => setStartMin(e.target.checked)} />
-              <span className="switch-track" />
-            </label>
+          <div className="notice">
+            {lang === 'en'
+              ? 'Forminge Overlay always opens its window first on launch. Clicking Close (X) minimizes it to the System Tray so overlays keep running.'
+              : 'Saat dibuka, jendela Forminge Overlay selalu tampil terlebih dahulu. Menekan tombol tutup (X) akan meminimalkan aplikasi ke System Tray agar overlay tetap berjalan.'}
           </div>
         </div>
 

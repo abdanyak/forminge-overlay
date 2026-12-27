@@ -112,11 +112,12 @@ pub fn run() {
                 }
             });
 
-            if start_minimized {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.hide();
-                    tracing::info!("Started minimized to system tray");
-                }
+            // Always open the dashboard visibly on launch; closing (X) hides to System Tray.
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+                tracing::info!("Main window shown on startup (start_minimized config={start_minimized} ignored per UX rule)");
             }
 
             // Build system tray safely so a tray failure never aborts app launch

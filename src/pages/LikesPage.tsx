@@ -141,9 +141,10 @@ export function LikesPage({ lang, config, likeCount, onSaveConfig, notify }: Pro
             <div className="field">
               <label className="label">{t(lang, 'likes_position')}</label>
               <select className="select" value={draft.position} onChange={(e) => patch({ position: e.target.value })}>
-                <option value="center">Center</option>
+                <option value="top">{lang === 'en' ? 'Top (Grow Down)' : 'Atas (Melar ke Bawah)'}</option>
                 <option value="top-left">Top Left</option>
                 <option value="top-right">Top Right</option>
+                <option value="center">Center</option>
                 <option value="bottom-left">Bottom Left</option>
                 <option value="bottom-right">Bottom Right</option>
               </select>

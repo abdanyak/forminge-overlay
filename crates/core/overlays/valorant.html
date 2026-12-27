@@ -36,6 +36,8 @@
       border-radius: 999px !important;
       gap: 12px;
     }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+    body.tight .widget { box-shadow: none; }
     .rank-icon {
       width: 68px; height: 68px;
       flex-shrink: 0;
@@ -214,6 +216,24 @@
         }
       }
     });
+
+    if (new URLSearchParams(window.location.search).get('tight') === '1') {
+      document.body.classList.add('tight');
+      const wEl = document.getElementById('widget');
+      let lastH = 0;
+      const reportSize = () => {
+        if (window.parent === window || !wEl) return;
+        const h = Math.ceil(wEl.offsetHeight);
+        if (h > 0 && Math.abs(h - lastH) >= 1) {
+          lastH = h;
+          window.parent.postMessage({ source: 'forminge-overlay', widget: 'valorant', h }, '*');
+        }
+      };
+      if (typeof ResizeObserver !== 'undefined' && wEl) {
+        new ResizeObserver(reportSize).observe(wEl);
+      }
+      requestAnimationFrame(reportSize);
+    }
   </script>
 </body>
 </html>

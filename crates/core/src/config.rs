@@ -51,7 +51,7 @@ pub struct LikesOverlayConfig {
     pub font_size: u32,
     pub border_radius: u32,
     pub bar_height: u32,
-    pub position: String, // "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+    pub position: String, // "top" | "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
 }
 
 impl Default for LikesOverlayConfig {
@@ -72,7 +72,7 @@ impl Default for LikesOverlayConfig {
             font_size: 22,
             border_radius: 18,
             bar_height: 12,
-            position: "center".to_string(),
+            position: "top".to_string(),
         }
     }
 }
@@ -443,35 +443,35 @@ impl Default for CanvasConfig {
                 visible: true,
                 x: 32.0,
                 y: 32.0,
-                w: 500.0,
-                h: 470.0,
+                w: 440.0,
+                h: 175.0,
                 scale: 1.0,
                 z: 2,
             },
             alerts: CanvasItem {
                 visible: true,
-                x: 1260.0,
-                y: 28.0,
-                w: 620.0,
-                h: 240.0,
+                x: 1368.0,
+                y: 32.0,
+                w: 520.0,
+                h: 112.0,
                 scale: 1.0,
                 z: 4,
             },
             valorant: CanvasItem {
                 visible: true,
                 x: 32.0,
-                y: 790.0,
-                w: 500.0,
-                h: 250.0,
+                y: 916.0,
+                w: 440.0,
+                h: 132.0,
                 scale: 1.0,
                 z: 2,
             },
             avatar: CanvasItem {
                 visible: true,
-                x: 1470.0,
-                y: 580.0,
-                w: 420.0,
-                h: 480.0,
+                x: 1608.0,
+                y: 768.0,
+                w: 280.0,
+                h: 280.0,
                 scale: 1.0,
                 z: 3,
             },
@@ -651,7 +651,7 @@ impl AppConfig {
             &mut self.canvas.avatar,
         ] {
             item.w = item.w.clamp(120.0, max_dim);
-            item.h = item.h.clamp(80.0, max_dim);
+            item.h = item.h.clamp(60.0, max_dim);
             item.x = item.x.clamp(-max_w * 0.5, max_w);
             item.y = item.y.clamp(-max_h * 0.5, max_h);
             item.scale = item.scale.clamp(0.3, 2.5);

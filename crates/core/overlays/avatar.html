@@ -53,6 +53,10 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14);
       transition: transform 140ms ease;
     }
+    body.tight .stage { padding: 0; gap: 6px; justify-content: flex-end; }
+    body.tight .avatar-wrap { flex: 1; width: 100%; min-height: 0; }
+    body.tight .avatar-wrap img { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
+    body.tight .name-tag { box-shadow: none; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -125,6 +129,10 @@
       }
       wrap.style.filter = filters.join(' ');
       nameTag.style.borderColor = speaking ? (cfg.glow_color || '#14b8a6') : 'rgba(255,255,255,0.14)';
+    }
+
+    if (new URLSearchParams(window.location.search).get('tight') === '1') {
+      document.body.classList.add('tight');
     }
 
     Forminge.connectWS({
