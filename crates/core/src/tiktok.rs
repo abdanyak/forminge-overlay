@@ -1,7 +1,6 @@
 use crate::state::{AlertKind, AppContext, TikTokStatus, WsMessage};
 use piratetok_live_rs::errors::TikTokLiveError;
 use piratetok_live_rs::http::parse::parse_room_id;
-use piratetok_live_rs::http::ttwid::{fetch_ttwid, TtwidRequest};
 use piratetok_live_rs::structs::config::CdnEndpoint;
 use piratetok_live_rs::structs::proto::UserIdentity;
 use piratetok_live_rs::structs::TikTokLiveEvent;
@@ -9,6 +8,7 @@ use piratetok_live_rs::websocket::connection::{run_websocket, WsSession};
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch};
 
@@ -17,9 +17,37 @@ const DESKTOP_CHROME_UA: &str =
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(7);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const TTWID_TIMEOUT: Duration = Duration::from_secs(6);
+const TTWID_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(10);
 const STALE_TIMEOUT: Duration = Duration::from_secs(45);
 const MAX_RETRIES: u32 = 8;
+
+static TTWID_CACHE: LazyLock<Mutex<Option<(String, Instant)>>> = LazyLock::new(|| Mutex::new(None));
+
+fn get_cached_ttwid() -> Option<String> {
+    let guard = TTWID_CACHE.lock().ok()?;
+    let (tok, saved_at) = guard.as_ref()?;
+    if saved_at.elapsed() < TTWID_CACHE_TTL && !tok.is_empty() {
+        Some(tok.clone())
+    } else {
+        None
+    }
+}
+
+fn cache_ttwid(token: &str) {
+    if token.trim().is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = TTWID_CACHE.lock() {
+        *guard = Some((token.trim().to_string(), Instant::now()));
+    }
+}
+
+fn clear_cached_ttwid() {
+    if let Ok(mut guard) = TTWID_CACHE.lock() {
+        *guard = None;
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ResolvedRoom {
@@ -68,17 +96,35 @@ fn extract_ttwid_from_headers(headers: &HeaderMap) -> Option<String> {
         let Ok(value) = header.to_str() else {
             continue;
         };
-        let Some(rest) = value.strip_prefix("ttwid=") else {
+        let first_pair = value.split(';').next().unwrap_or("").trim();
+        let Some((name, val)) = first_pair.split_once('=') else {
             continue;
         };
-        let Some(token) = rest.split(';').next() else {
-            continue;
-        };
-        if !token.trim().is_empty() {
-            return Some(token.trim().to_string());
+        if name.trim().eq_ignore_ascii_case("ttwid") {
+            let token = val.trim();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
         }
     }
     None
+}
+
+fn cookie_names_for_log(headers: &HeaderMap) -> String {
+    let names: Vec<String> = headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|h| h.to_str().ok())
+        .filter_map(|s| s.split(';').next())
+        .filter_map(|p| p.split('=').next())
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .collect();
+    if names.is_empty() {
+        "none".to_string()
+    } else {
+        names.join(",")
+    }
 }
 
 fn build_http_client(
@@ -286,28 +332,131 @@ async fn resolve_room_fast(
     }
 }
 
-async fn resolve_ttwid_fast(clean: &str, proxy: Option<&str>) -> Result<String, TikTokLiveError> {
-    let t0 = Instant::now();
-    let req = TtwidRequest {
-        url: "https://www.tiktok.com/",
-        timeout: TTWID_TIMEOUT,
-        user_agent: DESKTOP_CHROME_UA,
-        proxy,
-        attempts: 3,
-        retry_delay: Duration::from_millis(400),
+fn build_browser_nav_headers() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "Accept",
+        HeaderValue::from_static("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
+    );
+    headers.insert("Sec-Fetch-Dest", HeaderValue::from_static("document"));
+    headers.insert("Sec-Fetch-Mode", HeaderValue::from_static("navigate"));
+    headers.insert("Sec-Fetch-Site", HeaderValue::from_static("none"));
+    headers.insert("Upgrade-Insecure-Requests", HeaderValue::from_static("1"));
+    headers
+}
+
+async fn fetch_ttwid_get(
+    client: &reqwest::Client,
+    label: &str,
+    url: &str,
+    clean: &str,
+) -> Option<String> {
+    let resp = match client
+        .get(url)
+        .headers(build_browser_nav_headers())
+        .timeout(TTWID_TIMEOUT)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!("[tiktok @{clean}] ttwid source {label} failed: {e}");
+            return None;
+        }
     };
-    let res = fetch_ttwid(&req).await;
-    match &res {
-        Ok(_) => tracing::info!(
-            "[tiktok @{clean}] ttwid fetched in {}ms",
-            t0.elapsed().as_millis()
-        ),
-        Err(e) => tracing::warn!(
-            "[tiktok @{clean}] ttwid fetch failed in {}ms: {e}",
-            t0.elapsed().as_millis()
-        ),
+    let status = resp.status();
+    if let Some(tok) = extract_ttwid_from_headers(resp.headers()) {
+        return Some(tok);
     }
-    res
+    tracing::warn!(
+        "[tiktok @{clean}] ttwid source {label} returned HTTP {status} without ttwid (cookies={})",
+        cookie_names_for_log(resp.headers())
+    );
+    None
+}
+
+async fn fetch_ttwid_bytedance_register(
+    client: &reqwest::Client,
+    clean: &str,
+) -> Option<String> {
+    let payload = serde_json::json!({
+        "region": "union",
+        "aid": 1768,
+        "needFid": false,
+        "service": "www.ixigua.com",
+        "migrate_info": { "ticket": "", "source": "node" },
+        "cbUrlProtocol": "https",
+        "union": true
+    });
+    let resp = match client
+        .post("https://ttwid.bytedance.com/ttwid/union/register/")
+        .header("Content-Type", "application/json")
+        .json(&payload)
+        .timeout(TTWID_TIMEOUT)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!("[tiktok @{clean}] ttwid source bytedance-register failed: {e}");
+            return None;
+        }
+    };
+    let status = resp.status();
+    if let Some(tok) = extract_ttwid_from_headers(resp.headers()) {
+        return Some(tok);
+    }
+    tracing::warn!(
+        "[tiktok @{clean}] ttwid source bytedance-register returned HTTP {status} without ttwid (cookies={})",
+        cookie_names_for_log(resp.headers())
+    );
+    None
+}
+
+async fn resolve_ttwid_fast(clean: &str, proxy: Option<&str>) -> Result<String, TikTokLiveError> {
+    if let Some(cached) = get_cached_ttwid() {
+        tracing::info!("[tiktok @{clean}] ttwid reused from session cache");
+        return Ok(cached);
+    }
+
+    let t0 = Instant::now();
+    let client = build_http_client(proxy, false, false).map_err(TikTokLiveError::invalid)?;
+    let encoded = pct_encode(clean);
+    let user_live_url = format!("https://www.tiktok.com/@{encoded}/live");
+
+    // 1. Dedicated JSON API first or /live page (both verified HTTP 101 on webcast-ws.tiktok.com).
+    let checks: [(&str, &str); 4] = [
+        ("tiktok-live", "https://www.tiktok.com/live"),
+        ("user-live", user_live_url.as_str()),
+        ("tiktok-explore", "https://www.tiktok.com/explore"),
+        ("tiktok-home", "https://www.tiktok.com/"),
+    ];
+
+    for (idx, (label, url)) in checks.iter().enumerate() {
+        if let Some(tok) = fetch_ttwid_get(&client, label, url, clean).await {
+            cache_ttwid(&tok);
+            tracing::info!(
+                "[tiktok @{clean}] ttwid fetched via {label} in {}ms",
+                t0.elapsed().as_millis()
+            );
+            return Ok(tok);
+        }
+        // Try ByteDance union register JSON API right after /live in case HTML pages strip cookies.
+        if idx == 0 {
+            if let Some(tok) = fetch_ttwid_bytedance_register(&client, clean).await {
+                cache_ttwid(&tok);
+                tracing::info!(
+                    "[tiktok @{clean}] ttwid fetched via bytedance-register in {}ms",
+                    t0.elapsed().as_millis()
+                );
+                return Ok(tok);
+            }
+        }
+    }
+
+    Err(TikTokLiveError::ttwid(
+        "tidak ada cookie ttwid dari semua sumber (tiktok/live, bytedance-register, user-live, explore, home)",
+    ))
 }
 
 fn build_ws_url(room_id: &str, cdn: &CdnEndpoint) -> String {
@@ -564,6 +713,7 @@ pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String
         let room_id = room.room_id.clone();
         let mut current_ttwid = if let Some(tok) = room.ttwid.clone() {
             ttwid_handle.abort();
+            cache_ttwid(&tok);
             Some(tok)
         } else {
             tokio::select! {
@@ -791,10 +941,14 @@ pub async fn connect(ctx: AppContext, raw_username: String) -> Result<(), String
             let err_msg = match ws_exit {
                 Some(Ok(())) => "Koneksi WebSocket ditutup oleh server TikTok".to_string(),
                 Some(Err(TikTokLiveError::DeviceBlocked)) => {
+                    clear_cached_ttwid();
                     tracing::warn!("[tiktok @{task_clean}] DEVICE_BLOCKED — rotating ttwid & CDN");
                     "Sesi ditandai TikTok (DEVICE_BLOCKED), mengambil token baru".to_string()
                 }
                 Some(Err(e)) => {
+                    if lived < Duration::from_secs(30) {
+                        clear_cached_ttwid();
+                    }
                     tracing::warn!(
                         "[tiktok @{task_clean}] WebSocket error after {}s on {ws_host}: {e}",
                         lived.as_secs()
@@ -1020,12 +1174,13 @@ mod tests {
         );
         headers.append(
             "set-cookie",
-            HeaderValue::from_static("ttwid=abc123%7Cxyz; Domain=.tiktok.com; Path=/; HttpOnly"),
+            HeaderValue::from_static(" TTWID=abc123%7Cxyz; Domain=.tiktok.com; Path=/; HttpOnly"),
         );
         assert_eq!(
             extract_ttwid_from_headers(&headers).as_deref(),
             Some("abc123%7Cxyz")
         );
+        assert_eq!(cookie_names_for_log(&headers), "other,TTWID");
     }
 
     #[test]
