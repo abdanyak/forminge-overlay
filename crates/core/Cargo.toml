@@ -1,0 +1,40 @@
+[package]
+name = "forminge-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Core Rust engine, TikTok Live connector, Valorant tracker, audio reactive avatar engine, and local overlay server for Forminge Overlay."
+
+[[bin]]
+name = "forminge-server"
+path = "src/main.rs"
+
+[features]
+default = ["audio-capture"]
+audio-capture = ["dep:cpal"]
+
+[dependencies]
+axum = { version = "0.8", features = ["ws", "multipart"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "gzip"] }
+piratetok-live-rs = "0.5"
+cpal = { version = "0.15", optional = true }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "fs"] }
+futures-util = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+rand = "0.9"
+semver = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util", "macros", "rt-multi-thread"] }
+tempfile = "3"

@@ -1,0 +1,190 @@
+export type Language = 'id' | 'en';
+export type AlertKind = 'join' | 'follow' | 'subscribe' | 'share' | 'gift';
+export type PageId = 'dashboard' | 'likes' | 'alerts' | 'avatar' | 'valorant' | 'simulator' | 'settings';
+
+export interface TikTokConfig {
+  username: string;
+  auto_connect: boolean;
+  proxy: string | null;
+}
+
+export interface LikesOverlayConfig {
+  goal: number;
+  title: string;
+  show_goal_bar: boolean;
+  show_viewer_count: boolean;
+  show_recent_liker: boolean;
+  heart_particles: boolean;
+  accent_color: string;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  font_size: number;
+  border_radius: number;
+  bar_height: number;
+  position: string;
+}
+
+export interface AlertEventRule {
+  enabled: boolean;
+  template: string;
+  accent_color: string;
+  duration_ms: number;
+  animation: string;
+  sound_enabled: boolean;
+  sound_volume: number;
+  sound_file: string | null;
+  min_diamonds: number;
+}
+
+export interface AlertsOverlayConfig {
+  enabled: boolean;
+  delay_between_ms: number;
+  font_size: number;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  border_radius: number;
+  position: string;
+  show_avatar: boolean;
+  join: AlertEventRule;
+  follow: AlertEventRule;
+  subscribe: AlertEventRule;
+  share: AlertEventRule;
+  gift: AlertEventRule;
+}
+
+export interface AvatarOverlayConfig {
+  mic_device: string | null;
+  threshold: number;
+  release_ms: number;
+  smoothing: number;
+  gain: number;
+  idle_image: string | null;
+  talking_image: string | null;
+  bounce_enabled: boolean;
+  bounce_px: number;
+  glow_enabled: boolean;
+  glow_color: string;
+  dim_when_idle: boolean;
+  idle_opacity: number;
+  grayscale_when_idle: boolean;
+  size_px: number;
+  flip_x: boolean;
+  name_tag: string;
+  show_name_tag: boolean;
+  border_radius: number;
+}
+
+export interface ValorantOverlayConfig {
+  riot_name: string;
+  riot_tag: string;
+  region: string;
+  platform: string;
+  api_key: string;
+  poll_interval_secs: number;
+  auto_poll: boolean;
+  auto_track_session: boolean;
+  show_rank_icon: boolean;
+  show_riot_id: boolean;
+  show_rr_bar: boolean;
+  show_wl: boolean;
+  show_net_rr: boolean;
+  show_peak: boolean;
+  layout: string;
+  accent_color: string;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  border_radius: number;
+  font_size: number;
+}
+
+export interface UpdaterConfig {
+  auto_check: boolean;
+  github_repo: string;
+}
+
+export interface AppConfig {
+  language: Language;
+  server_port: number;
+  start_minimized: boolean;
+  tiktok: TikTokConfig;
+  likes: LikesOverlayConfig;
+  alerts: AlertsOverlayConfig;
+  avatar: AvatarOverlayConfig;
+  valorant: ValorantOverlayConfig;
+  updater: UpdaterConfig;
+}
+
+export interface SessionCounters {
+  joins: number;
+  follows: number;
+  subscribes: number;
+  shares: number;
+  gifts: number;
+  diamonds: number;
+}
+
+export interface ValorantState {
+  status: string;
+  tier_id: number;
+  tier_name: string;
+  rr: number;
+  last_change: number;
+  elo: number;
+  peak_tier_id: number;
+  peak_tier_name: string;
+  act_wins: number;
+  act_games: number;
+  session_wins: number;
+  session_losses: number;
+  session_rr_delta: number;
+  icon_url: string;
+  last_updated: string | null;
+  last_error: string | null;
+}
+
+export interface AudioState {
+  level: number;
+  speaking: boolean;
+  device_active: boolean;
+  active_device: string | null;
+  devices: string[];
+  error: string | null;
+  test_talking: boolean;
+}
+
+export interface EventLogEntry {
+  id: string;
+  kind: string;
+  user: string;
+  detail: string;
+  simulated: boolean;
+  timestamp: string;
+}
+
+export interface RuntimeState {
+  like_count: number;
+  last_tiktok_total_likes: number;
+  viewer_count: number;
+  recent_liker: string | null;
+  tiktok_status: 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+  tiktok_username: string | null;
+  tiktok_room_id: string | null;
+  tiktok_error: string | null;
+  counters: SessionCounters;
+  valorant: ValorantState;
+  audio: AudioState;
+  auto_sim_running: boolean;
+  recent_events: EventLogEntry[];
+}
+
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string | null;
+  update_available: boolean;
+  release_url: string | null;
+  release_notes: string | null;
+  error: string | null;
+}

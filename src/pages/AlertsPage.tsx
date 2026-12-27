@@ -1,0 +1,268 @@
+import { useRef, useState } from 'react';
+import { api, API_BASE, overlayBaseUrl } from '../api';
+import { PreviewBox } from '../components/PreviewBox';
+import { t } from '../i18n';
+import type { AlertEventRule, AlertKind, AlertsOverlayConfig, AppConfig, Language } from '../types';
+
+interface Props {
+  lang: Language;
+  config: AppConfig;
+  onSaveConfig: (next: AppConfig) => Promise<void>;
+  notify: (msg: string) => void;
+}
+
+const KINDS: AlertKind[] = ['join', 'follow', 'subscribe', 'share', 'gift'];
+
+export function AlertsPage({ lang, config, onSaveConfig, notify }: Props) {
+  const [draft, setDraft] = useState<AlertsOverlayConfig>(config.alerts);
+  const [active, setActive] = useState<AlertKind>('follow');
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const rule = draft[active];
+
+  function patchGlobal(p: Partial<AlertsOverlayConfig>) {
+    setDraft((prev) => ({ ...prev, ...p }));
+  }
+
+  function patchRule(p: Partial<AlertEventRule>) {
+    setDraft((prev) => ({ ...prev, [active]: { ...prev[active], ...p } }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await onSaveConfig({ ...config, alerts: draft });
+      notify(t(lang, 'saved'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSoundUpload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await api.uploadAsset('sound', file);
+      const next: AlertsOverlayConfig = {
+        ...draft,
+        [active]: { ...draft[active], sound_file: res.filename, sound_enabled: true },
+      };
+      setDraft(next);
+      await onSaveConfig({ ...config, alerts: next });
+      notify(t(lang, 'saved'));
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  function playPreviewSound() {
+    const url = rule.sound_file
+      ? `${API_BASE}/api/assets/${rule.sound_file}`
+      : `${API_BASE}/api/sounds/default/${active}`;
+    const audio = new Audio(url);
+    audio.volume = Math.max(0, Math.min(1, rule.sound_volume));
+    void audio.play().catch(() => {});
+  }
+
+  async function fireTest() {
+    playPreviewSound();
+    await api.fireSim({ event: active });
+  }
+
+  const labelKey = (k: AlertKind) => `ev_${k}` as const;
+
+  return (
+    <div className="page-inner">
+      <div className="grid-split">
+        <div className="card stack">
+          <div className="card-header" style={{ marginBottom: 4 }}>
+            <div className="card-title">{t(lang, 'alerts_title')}</div>
+            <button className="btn btn-primary" onClick={save} disabled={saving}>
+              {saving ? t(lang, 'saving') : t(lang, 'save')}
+            </button>
+          </div>
+
+          <div className="switch-row">
+            <span className="label">{t(lang, 'alerts_master')}</span>
+            <label className="switch">
+              <input type="checkbox" checked={draft.enabled} onChange={(e) => patchGlobal({ enabled: e.target.checked })} />
+              <span className="switch-track" />
+            </label>
+          </div>
+
+          <div className="field-row-3">
+            <div className="field">
+              <label className="label">{t(lang, 'alerts_delay')}</label>
+              <input className="input" type="number" min={0} max={10000} value={draft.delay_between_ms} onChange={(e) => patchGlobal({ delay_between_ms: Number(e.target.value) || 0 })} />
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'likes_position')}</label>
+              <select className="select" value={draft.position} onChange={(e) => patchGlobal({ position: e.target.value })}>
+                <option value="top">Top</option>
+                <option value="center">Center</option>
+                <option value="bottom">Bottom</option>
+              </select>
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
+              <input className="range" type="range" min={12} max={28} value={draft.font_size} onChange={(e) => patchGlobal({ font_size: Number(e.target.value) })} />
+            </div>
+          </div>
+
+          <div className="field-row-3">
+            <div className="field">
+              <label className="label">{t(lang, 'bg_color')}</label>
+              <div className="color-input-wrap">
+                <input className="color-swatch" type="color" value={draft.bg_color} onChange={(e) => patchGlobal({ bg_color: e.target.value })} />
+                <input className="input input-mono" value={draft.bg_color} onChange={(e) => patchGlobal({ bg_color: e.target.value })} />
+              </div>
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'text_color')}</label>
+              <div className="color-input-wrap">
+                <input className="color-swatch" type="color" value={draft.text_color} onChange={(e) => patchGlobal({ text_color: e.target.value })} />
+                <input className="input input-mono" value={draft.text_color} onChange={(e) => patchGlobal({ text_color: e.target.value })} />
+              </div>
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'bg_opacity')} ({Math.round(draft.bg_opacity * 100)}%)</label>
+              <input className="range" type="range" min={0} max={1} step={0.02} value={draft.bg_opacity} onChange={(e) => patchGlobal({ bg_opacity: Number(e.target.value) })} />
+            </div>
+          </div>
+
+          <div className="switch-row">
+            <span className="label">{t(lang, 'alerts_show_avatar')}</span>
+            <label className="switch">
+              <input type="checkbox" checked={draft.show_avatar} onChange={(e) => patchGlobal({ show_avatar: e.target.checked })} />
+              <span className="switch-track" />
+            </label>
+          </div>
+
+          <hr style={{ border: 0, borderTop: '1px solid var(--border-subtle)' }} />
+
+          <div className="tabs">
+            {KINDS.map((k) => (
+              <button key={k} className={`tab-btn ${active === k ? 'active' : ''}`} onClick={() => setActive(k)}>
+                {t(lang, labelKey(k))}
+              </button>
+            ))}
+          </div>
+
+          <div className="switch-row">
+            <span className="label">{t(lang, 'alerts_event_enabled')}</span>
+            <label className="switch">
+              <input type="checkbox" checked={rule.enabled} onChange={(e) => patchRule({ enabled: e.target.checked })} />
+              <span className="switch-track" />
+            </label>
+          </div>
+
+          <div className="field">
+            <label className="label">{t(lang, 'alerts_template')}</label>
+            <input className="input" value={rule.template} onChange={(e) => patchRule({ template: e.target.value })} />
+            <span className="hint">{t(lang, 'alerts_template_hint')}</span>
+          </div>
+
+          <div className="field-row-3">
+            <div className="field">
+              <label className="label">{t(lang, 'accent_color')}</label>
+              <div className="color-input-wrap">
+                <input className="color-swatch" type="color" value={rule.accent_color} onChange={(e) => patchRule({ accent_color: e.target.value })} />
+                <input className="input input-mono" value={rule.accent_color} onChange={(e) => patchRule({ accent_color: e.target.value })} />
+              </div>
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'alerts_duration')}</label>
+              <input className="input" type="number" min={800} max={30000} step={200} value={rule.duration_ms} onChange={(e) => patchRule({ duration_ms: Number(e.target.value) || 4000 })} />
+            </div>
+            <div className="field">
+              <label className="label">{t(lang, 'alerts_animation')}</label>
+              <select className="select" value={rule.animation} onChange={(e) => patchRule({ animation: e.target.value })}>
+                <option value="slide-up">Slide Up</option>
+                <option value="slide-down">Slide Down</option>
+                <option value="pop">Pop</option>
+                <option value="fade">Fade</option>
+              </select>
+            </div>
+          </div>
+
+          {active === 'gift' && (
+            <div className="field">
+              <label className="label">{t(lang, 'alerts_min_diamonds')}</label>
+              <input className="input" type="number" min={0} value={rule.min_diamonds} onChange={(e) => patchRule({ min_diamonds: Math.max(0, Number(e.target.value) || 0) })} />
+            </div>
+          )}
+
+          <div className="switch-row">
+            <span className="label">{t(lang, 'alerts_sound_enabled')}</span>
+            <label className="switch">
+              <input type="checkbox" checked={rule.sound_enabled} onChange={(e) => patchRule({ sound_enabled: e.target.checked })} />
+              <span className="switch-track" />
+            </label>
+          </div>
+
+          <div className="field">
+            <label className="label">{t(lang, 'alerts_sound_volume')} ({Math.round(rule.sound_volume * 100)}%)</label>
+            <input className="range" type="range" min={0} max={1} step={0.05} value={rule.sound_volume} onChange={(e) => patchRule({ sound_volume: Number(e.target.value) })} />
+          </div>
+
+          <div className="field">
+            <label className="label">{t(lang, 'alerts_sound_custom')}</label>
+            <div className="btn-row">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleSoundUpload(e.target.files?.[0])}
+              />
+              <button className="btn" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                {uploading ? '...' : t(lang, 'upload')}
+              </button>
+              <button className="btn" onClick={playPreviewSound}>▶ {t(lang, 'test')}</button>
+              {rule.sound_file && (
+                <button
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    const next = { ...draft, [active]: { ...draft[active], sound_file: null } };
+                    setDraft(next);
+                    await onSaveConfig({ ...config, alerts: next });
+                  }}
+                >
+                  {t(lang, 'restore_default')}
+                </button>
+              )}
+            </div>
+            <span className="hint">
+              {rule.sound_file ? `${t(lang, 'alerts_sound_using_custom')}: ${rule.sound_file}` : t(lang, 'alerts_sound_using_default')}
+            </span>
+          </div>
+        </div>
+
+        <div className="stack">
+          <PreviewBox
+            lang={lang}
+            title="Live Alerts Preview"
+            src={`${API_BASE}/overlay/alerts?muted=1`}
+            openUrl={`${overlayBaseUrl(config.server_port)}/overlay/alerts`}
+            height={220}
+          />
+          <div className="card stack">
+            <div className="btn-row">
+              <button className="btn btn-primary" onClick={() => void fireTest()}>
+                {t(lang, 'test')} {t(lang, labelKey(active))}
+              </button>
+              <button className="btn" onClick={() => void api.skipAlert()}>{t(lang, 'alerts_skip')}</button>
+              <button className="btn btn-danger" onClick={() => void api.clearAlerts()}>{t(lang, 'alerts_clear')}</button>
+            </div>
+            <div className="notice">{t(lang, 'alerts_preview_note')}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

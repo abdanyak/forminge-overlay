@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Live Alert Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+      align-items: flex-start;
+    }
+    .stage.pos-center { align-items: center; }
+    .stage.pos-bottom { align-items: flex-end; }
+    .alert-card {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      max-width: 520px;
+      min-width: 300px;
+      padding: 14px 20px;
+      border: 2.5px solid #111111;
+      box-shadow: 5px 5px 0 #111111;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-20px) scale(0.95);
+    }
+    .alert-card.visible { opacity: 1; }
+    .anim-slide-up.visible { animation: slideUpIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
+    .anim-slide-down.visible { animation: slideDownIn 360ms cubic-bezier(.22,1,.36,1) forwards; }
+    .anim-pop.visible { animation: popIn 420ms cubic-bezier(.34,1.56,.64,1) forwards; }
+    .anim-fade.visible { animation: fadeIn 280ms ease forwards; }
+    .leaving { animation: fadeOut 260ms ease forwards !important; }
+
+    @keyframes slideUpIn {
+      from { opacity: 0; transform: translateY(28px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes slideDownIn {
+      from { opacity: 0; transform: translateY(-28px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.65); }
+      70% { opacity: 1; transform: scale(1.04); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes fadeOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(-10px) scale(0.97); }
+    }
+
+    .icon-box {
+      width: 48px; height: 48px;
+      border-radius: 14px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #1e293b;
+      position: relative;
+    }
+    .icon-box img { width: 100%; height: 100%; object-fit: cover; }
+    .icon-box svg { width: 24px; height: 24px; fill: #fff; }
+    .body { min-width: 0; flex: 1; }
+    .kind-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 3px;
+    }
+    .kind-label {
+      font-size: 0.7em;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .pill {
+      font-size: 0.68em;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .message {
+      font-size: 1.05em;
+      font-weight: 700;
+      line-height: 1.28;
+      word-break: break-word;
+    }
+    .bar {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 3px;
+      transform-origin: left center;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" class="stage">
+    <div id="card" class="alert-card">
+      <div id="iconBox" class="icon-box"></div>
+      <div class="body">
+        <div class="kind-row">
+          <span id="kindLabel" class="kind-label">FOLLOW</span>
+          <span id="metaPill" class="pill" style="display:none;"></span>
+        </div>
+        <div id="msgText" class="message"></div>
+      </div>
+      <div id="accentBar" class="bar"></div>
+    </div>
+  </div>
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const card = document.getElementById('card');
+    const iconBox = document.getElementById('iconBox');
+    const kindLabel = document.getElementById('kindLabel');
+    const metaPill = document.getElementById('metaPill');
+    const msgText = document.getElementById('msgText');
+    const accentBar = document.getElementById('accentBar');
+
+    let cfg = {};
+    let currentAudio = null;
+    let activeId = null;
+
+    const ICONS = {
+      join: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+      follow: 'M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+      subscribe: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
+      share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z',
+      gift: 'M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z'
+    };
+
+    const LABELS = {
+      id: { join: 'BERGABUNG', follow: 'FOLLOW BARU', subscribe: 'BERLANGGANAN', share: 'SHARE LIVE', gift: 'GIFT MASUK' },
+      en: { join: 'JOINED LIVE', follow: 'NEW FOLLOWER', subscribe: 'NEW SUBSCRIBER', share: 'SHARED LIVE', gift: 'GIFT RECEIVED' }
+    };
+
+    let lang = 'id';
+
+    function applyConfig(next) {
+      if (!next) return;
+      lang = next.language === 'en' ? 'en' : 'id';
+      if (!next.alerts) return;
+      cfg = next.alerts;
+      stage.className = 'stage pos-' + (cfg.position || 'top');
+      card.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
+      card.style.color = cfg.text_color || '#f1f5f9';
+      card.style.fontSize = (cfg.font_size || 16) + 'px';
+      card.style.borderRadius = (cfg.border_radius ?? 16) + 'px';
+    }
+
+    function renderIcon(alert) {
+      iconBox.innerHTML = '';
+      iconBox.style.backgroundColor = alert.accent_color || '#14b8a6';
+      if (cfg.show_avatar !== false && alert.avatar_url) {
+        const img = document.createElement('img');
+        img.src = alert.avatar_url;
+        img.alt = '';
+        img.onerror = () => renderSvgIcon(alert.kind);
+        iconBox.appendChild(img);
+      } else {
+        renderSvgIcon(alert.kind);
+      }
+    }
+
+    function renderSvgIcon(kind) {
+      iconBox.innerHTML = '';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', ICONS[kind] || ICONS.follow);
+      svg.appendChild(path);
+      iconBox.appendChild(svg);
+    }
+
+    function playSound(url, volume) {
+      if (currentAudio) {
+        try { currentAudio.pause(); } catch {}
+        currentAudio = null;
+      }
+      if (!url) return;
+      try {
+        const a = new Audio(url);
+        a.volume = Math.max(0, Math.min(1, typeof volume === 'number' ? volume : 0.7));
+        currentAudio = a;
+        a.play().catch(() => {});
+      } catch {}
+    }
+
+    function showAlert(alert) {
+      activeId = alert.id;
+      const accent = alert.accent_color || '#14b8a6';
+      const labelMap = LABELS[lang] || LABELS.id;
+      kindLabel.textContent = labelMap[alert.kind] || alert.kind.toUpperCase();
+      kindLabel.style.color = accent;
+      accentBar.style.backgroundColor = accent;
+      msgText.textContent = alert.message || alert.user;
+      renderIcon(alert);
+
+      if (alert.kind === 'gift' && alert.diamonds > 0) {
+        metaPill.textContent = Forminge.formatNumber(alert.diamonds) + ' 💎';
+        metaPill.style.backgroundColor = accent;
+        metaPill.style.display = 'inline-block';
+      } else if (alert.kind === 'subscribe' && alert.months > 0) {
+        metaPill.textContent = alert.months + (lang === 'en' ? ' mo' : ' bln');
+        metaPill.style.backgroundColor = accent;
+        metaPill.style.display = 'inline-block';
+      } else {
+        metaPill.style.display = 'none';
+      }
+
+      card.className = 'alert-card';
+      void card.offsetWidth;
+      card.style.position = 'relative';
+      card.style.overflow = 'hidden';
+      const anim = ['slide-up', 'slide-down', 'pop', 'fade'].includes(alert.animation) ? alert.animation : 'slide-up';
+      card.classList.add('visible', 'anim-' + anim);
+
+      accentBar.style.transition = 'none';
+      accentBar.style.transform = 'scaleX(1)';
+      requestAnimationFrame(() => {
+        accentBar.style.transition = `transform ${Math.max(500, alert.duration_ms || 4000)}ms linear`;
+        accentBar.style.transform = 'scaleX(0)';
+      });
+
+      const isPreviewMuted = location.search.includes('muted=1');
+      if (!isPreviewMuted && alert.sound_url) {
+        playSound(alert.sound_url, alert.sound_volume);
+      }
+    }
+
+    function clearAlert() {
+      if (!activeId) return;
+      activeId = null;
+      card.classList.add('leaving');
+      setTimeout(() => {
+        if (!activeId) card.className = 'alert-card';
+      }, 280);
+    }
+
+    Forminge.connectWS({
+      onMessage(type, data) {
+        if (type === 'snapshot') applyConfig(data.config);
+        else if (type === 'config_updated') applyConfig(data);
+        else if (type === 'alert') showAlert(data);
+        else if (type === 'alert_clear') clearAlert();
+      }
+    });
+  </script>
+</body>
+</html>

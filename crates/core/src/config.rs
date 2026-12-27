@@ -1,0 +1,461 @@
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Id,
+    En,
+}
+
+impl Default for Language {
+    fn default() -> Self {
+        Self::Id
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TikTokConfig {
+    pub username: String,
+    pub auto_connect: bool,
+    pub proxy: Option<String>,
+}
+
+impl Default for TikTokConfig {
+    fn default() -> Self {
+        Self {
+            username: String::new(),
+            auto_connect: false,
+            proxy: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LikesOverlayConfig {
+    pub goal: u64,
+    pub title: String,
+    pub show_goal_bar: bool,
+    pub show_viewer_count: bool,
+    pub show_recent_liker: bool,
+    pub heart_particles: bool,
+    pub accent_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub font_size: u32,
+    pub border_radius: u32,
+    pub bar_height: u32,
+    pub position: String, // "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+}
+
+impl Default for LikesOverlayConfig {
+    fn default() -> Self {
+        Self {
+            goal: 10_000,
+            title: "LIKE GOAL".to_string(),
+            show_goal_bar: true,
+            show_viewer_count: true,
+            show_recent_liker: true,
+            heart_particles: true,
+            accent_color: "#111111".to_string(),
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            font_size: 16,
+            border_radius: 16,
+            bar_height: 10,
+            position: "center".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AlertEventRule {
+    pub enabled: bool,
+    pub template: String,
+    pub accent_color: String,
+    pub duration_ms: u64,
+    pub animation: String, // "slide-up" | "slide-down" | "pop" | "fade"
+    pub sound_enabled: bool,
+    pub sound_volume: f32,
+    pub sound_file: Option<String>,
+    pub min_diamonds: u64,
+}
+
+impl Default for AlertEventRule {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            template: "{user} interacted!".to_string(),
+            accent_color: "#14b8a6".to_string(),
+            duration_ms: 4200,
+            animation: "slide-up".to_string(),
+            sound_enabled: true,
+            sound_volume: 0.65,
+            sound_file: None,
+            min_diamonds: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AlertsOverlayConfig {
+    pub enabled: bool,
+    pub delay_between_ms: u64,
+    pub font_size: u32,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub border_radius: u32,
+    pub position: String, // "top" | "center" | "bottom"
+    pub show_avatar: bool,
+    pub join: AlertEventRule,
+    pub follow: AlertEventRule,
+    pub subscribe: AlertEventRule,
+    pub share: AlertEventRule,
+    pub gift: AlertEventRule,
+}
+
+impl Default for AlertsOverlayConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            delay_between_ms: 450,
+            font_size: 16,
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            border_radius: 16,
+            position: "top".to_string(),
+            show_avatar: true,
+            join: AlertEventRule {
+                enabled: true,
+                template: "{user} bergabung ke live".to_string(),
+                accent_color: "#333333".to_string(),
+                duration_ms: 2800,
+                animation: "fade".to_string(),
+                sound_enabled: false,
+                sound_volume: 0.35,
+                sound_file: None,
+                min_diamonds: 0,
+            },
+            follow: AlertEventRule {
+                enabled: true,
+                template: "{user} baru saja follow!".to_string(),
+                accent_color: "#111111".to_string(),
+                duration_ms: 4200,
+                animation: "slide-up".to_string(),
+                sound_enabled: true,
+                sound_volume: 0.65,
+                sound_file: None,
+                min_diamonds: 0,
+            },
+            subscribe: AlertEventRule {
+                enabled: true,
+                template: "{user} berlangganan! ({months} bulan)".to_string(),
+                accent_color: "#111111".to_string(),
+                duration_ms: 5200,
+                animation: "pop".to_string(),
+                sound_enabled: true,
+                sound_volume: 0.75,
+                sound_file: None,
+                min_diamonds: 0,
+            },
+            share: AlertEventRule {
+                enabled: true,
+                template: "{user} membagikan live ini!".to_string(),
+                accent_color: "#222222".to_string(),
+                duration_ms: 3800,
+                animation: "slide-up".to_string(),
+                sound_enabled: true,
+                sound_volume: 0.55,
+                sound_file: None,
+                min_diamonds: 0,
+            },
+            gift: AlertEventRule {
+                enabled: true,
+                template: "{user} mengirim {count}× {gift}".to_string(),
+                accent_color: "#111111".to_string(),
+                duration_ms: 5000,
+                animation: "pop".to_string(),
+                sound_enabled: true,
+                sound_volume: 0.8,
+                sound_file: None,
+                min_diamonds: 0,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AvatarOverlayConfig {
+    pub mic_device: Option<String>,
+    pub threshold: f32,
+    pub release_ms: u64,
+    pub smoothing: f32,
+    pub gain: f32,
+    pub idle_image: Option<String>,
+    pub talking_image: Option<String>,
+    pub bounce_enabled: bool,
+    pub bounce_px: u32,
+    pub glow_enabled: bool,
+    pub glow_color: String,
+    pub dim_when_idle: bool,
+    pub idle_opacity: f32,
+    pub grayscale_when_idle: bool,
+    pub size_px: u32,
+    pub flip_x: bool,
+    pub name_tag: String,
+    pub show_name_tag: bool,
+    pub border_radius: u32,
+}
+
+impl Default for AvatarOverlayConfig {
+    fn default() -> Self {
+        Self {
+            mic_device: None,
+            threshold: 0.04,
+            release_ms: 220,
+            smoothing: 0.35,
+            gain: 1.5,
+            idle_image: None,
+            talking_image: None,
+            bounce_enabled: true,
+            bounce_px: 14,
+            glow_enabled: true,
+            glow_color: "#111111".to_string(),
+            dim_when_idle: true,
+            idle_opacity: 0.72,
+            grayscale_when_idle: false,
+            size_px: 260,
+            flip_x: false,
+            name_tag: String::new(),
+            show_name_tag: false,
+            border_radius: 16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ValorantOverlayConfig {
+    pub riot_name: String,
+    pub riot_tag: String,
+    pub region: String,   // "ap" | "na" | "eu" | "kr" | "latam" | "br"
+    pub platform: String, // "pc" | "console"
+    pub api_key: String,
+    pub poll_interval_secs: u64,
+    pub auto_poll: bool,
+    pub auto_track_session: bool,
+    pub show_rank_icon: bool,
+    pub show_riot_id: bool,
+    pub show_rr_bar: bool,
+    pub show_wl: bool,
+    pub show_net_rr: bool,
+    pub show_peak: bool,
+    pub layout: String, // "card" | "compact" | "pill"
+    pub accent_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub border_radius: u32,
+    pub font_size: u32,
+}
+
+impl Default for ValorantOverlayConfig {
+    fn default() -> Self {
+        Self {
+            riot_name: String::new(),
+            riot_tag: String::new(),
+            region: "ap".to_string(),
+            platform: "pc".to_string(),
+            api_key: String::new(),
+            poll_interval_secs: 90,
+            auto_poll: true,
+            auto_track_session: true,
+            show_rank_icon: true,
+            show_riot_id: true,
+            show_rr_bar: true,
+            show_wl: true,
+            show_net_rr: true,
+            show_peak: true,
+            layout: "card".to_string(),
+            accent_color: "#111111".to_string(),
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            border_radius: 16,
+            font_size: 15,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdaterConfig {
+    pub auto_check: bool,
+    pub github_repo: String,
+}
+
+impl Default for UpdaterConfig {
+    fn default() -> Self {
+        Self {
+            auto_check: true,
+            github_repo: "abdanyak/forminge-overlay".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppConfig {
+    pub language: Language,
+    pub server_port: u16,
+    pub start_minimized: bool,
+    pub tiktok: TikTokConfig,
+    pub likes: LikesOverlayConfig,
+    pub alerts: AlertsOverlayConfig,
+    pub avatar: AvatarOverlayConfig,
+    pub valorant: ValorantOverlayConfig,
+    pub updater: UpdaterConfig,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            language: Language::Id,
+            server_port: 3847,
+            start_minimized: false,
+            tiktok: TikTokConfig::default(),
+            likes: LikesOverlayConfig::default(),
+            alerts: AlertsOverlayConfig::default(),
+            avatar: AvatarOverlayConfig::default(),
+            valorant: ValorantOverlayConfig::default(),
+            updater: UpdaterConfig::default(),
+        }
+    }
+}
+
+impl AppConfig {
+    /// Returns a sanitized view of config safe for public overlays (strips secrets like API keys).
+    pub fn to_public_overlay_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "language": self.language,
+            "likes": self.likes,
+            "alerts": self.alerts,
+            "avatar": self.avatar,
+            "valorant": {
+                "riot_name": self.valorant.riot_name,
+                "riot_tag": self.valorant.riot_tag,
+                "region": self.valorant.region,
+                "show_rank_icon": self.valorant.show_rank_icon,
+                "show_riot_id": self.valorant.show_riot_id,
+                "show_rr_bar": self.valorant.show_rr_bar,
+                "show_wl": self.valorant.show_wl,
+                "show_net_rr": self.valorant.show_net_rr,
+                "show_peak": self.valorant.show_peak,
+                "layout": self.valorant.layout,
+                "accent_color": self.valorant.accent_color,
+                "bg_color": self.valorant.bg_color,
+                "bg_opacity": self.valorant.bg_opacity,
+                "text_color": self.valorant.text_color,
+                "border_radius": self.valorant.border_radius,
+                "font_size": self.valorant.font_size,
+            }
+        })
+    }
+
+    pub fn sanitized(&mut self) {
+        if self.server_port == 0 {
+            self.server_port = 3847;
+        }
+        self.likes.bg_opacity = self.likes.bg_opacity.clamp(0.0, 1.0);
+        self.likes.font_size = self.likes.font_size.clamp(10, 64);
+        self.likes.border_radius = self.likes.border_radius.clamp(0, 64);
+        self.likes.bar_height = self.likes.bar_height.clamp(4, 40);
+
+        self.alerts.bg_opacity = self.alerts.bg_opacity.clamp(0.0, 1.0);
+        self.alerts.font_size = self.alerts.font_size.clamp(10, 48);
+        self.alerts.delay_between_ms = self.alerts.delay_between_ms.clamp(0, 10_000);
+        for rule in [
+            &mut self.alerts.join,
+            &mut self.alerts.follow,
+            &mut self.alerts.subscribe,
+            &mut self.alerts.share,
+            &mut self.alerts.gift,
+        ] {
+            rule.duration_ms = rule.duration_ms.clamp(800, 30_000);
+            rule.sound_volume = rule.sound_volume.clamp(0.0, 1.0);
+        }
+
+        self.avatar.threshold = self.avatar.threshold.clamp(0.002, 0.9);
+        self.avatar.smoothing = self.avatar.smoothing.clamp(0.0, 0.95);
+        self.avatar.gain = self.avatar.gain.clamp(0.2, 8.0);
+        self.avatar.release_ms = self.avatar.release_ms.clamp(50, 2000);
+        self.avatar.idle_opacity = self.avatar.idle_opacity.clamp(0.1, 1.0);
+        self.avatar.size_px = self.avatar.size_px.clamp(80, 720);
+        self.avatar.bounce_px = self.avatar.bounce_px.clamp(0, 80);
+
+        self.valorant.poll_interval_secs = self.valorant.poll_interval_secs.clamp(30, 3600);
+        self.valorant.bg_opacity = self.valorant.bg_opacity.clamp(0.0, 1.0);
+        self.valorant.font_size = self.valorant.font_size.clamp(10, 40);
+        self.valorant.region = match self.valorant.region.as_str() {
+            "ap" | "na" | "eu" | "kr" | "latam" | "br" => self.valorant.region.clone(),
+            _ => "ap".to_string(),
+        };
+        self.valorant.platform = match self.valorant.platform.as_str() {
+            "pc" | "console" => self.valorant.platform.clone(),
+            _ => "pc".to_string(),
+        };
+    }
+
+    pub fn load_from_dir(data_dir: &Path) -> Self {
+        let path = config_file_path(data_dir);
+        if let Ok(raw) = fs::read_to_string(&path) {
+            match serde_json::from_str::<AppConfig>(&raw) {
+                Ok(mut cfg) => {
+                    cfg.sanitized();
+                    return cfg;
+                }
+                Err(e) => {
+                    tracing::warn!("Failed to parse config.json ({e}); using defaults");
+                }
+            }
+        }
+        Self::default()
+    }
+
+    pub fn save_to_dir(&self, data_dir: &Path) -> std::io::Result<()> {
+        fs::create_dir_all(data_dir)?;
+        let path = config_file_path(data_dir);
+        let tmp = path.with_extension("json.tmp");
+        let serialized = serde_json::to_string_pretty(self)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        fs::write(&tmp, serialized)?;
+        fs::rename(tmp, path)?;
+        Ok(())
+    }
+}
+
+pub fn default_data_dir() -> PathBuf {
+    if let Ok(custom) = std::env::var("FORMINGE_DATA_DIR") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    dirs::config_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("FormingeOverlay")
+}
+
+pub fn config_file_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("config.json")
+}

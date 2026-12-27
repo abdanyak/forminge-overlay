@@ -1,0 +1,561 @@
+use crate::assets::{
+    assets_dir, is_safe_filename, mime_for_filename, synthesize_default_sound,
+    validate_and_save_asset, AssetKind, MAX_UPLOAD_BYTES,
+};
+use crate::config::AppConfig;
+use crate::simulator::{start_auto_sim, stop_auto_sim, trigger_simulated_event};
+use crate::state::{AlertQueueCommand, AppContext, WsMessage, APP_VERSION};
+use crate::tiktok;
+use crate::updater::check_github_release;
+use crate::valorant::{fetch_and_update_valorant, render_rank_svg};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
+use axum::http::{header, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use futures_util::{SinkExt, StreamExt};
+use serde::Deserialize;
+use std::path::PathBuf;
+use tokio::sync::{mpsc, watch};
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::services::{ServeDir, ServeFile};
+
+const OVERLAY_SHARED_JS: &str = include_str!("../overlays/shared.js");
+const OVERLAY_LIKES_HTML: &str = include_str!("../overlays/likes.html");
+const OVERLAY_ALERTS_HTML: &str = include_str!("../overlays/alerts.html");
+const OVERLAY_AVATAR_HTML: &str = include_str!("../overlays/avatar.html");
+const OVERLAY_VALORANT_HTML: &str = include_str!("../overlays/valorant.html");
+const OVERLAY_ALL_HTML: &str = include_str!("../overlays/all.html");
+const DEFAULT_AVATAR_IDLE: &[u8] = include_bytes!("../overlays/defaults/avatar-idle.png");
+const DEFAULT_AVATAR_TALKING: &[u8] = include_bytes!("../overlays/defaults/avatar-talking.png");
+
+pub fn init_context(data_dir: PathBuf) -> AppContext {
+    let config = AppConfig::load_from_dir(&data_dir);
+    let (alert_tx, alert_rx) = mpsc::channel(128);
+    let (audio_reload_tx, audio_reload_rx) = watch::channel(0u64);
+    let (valorant_refresh_tx, valorant_refresh_rx) = mpsc::channel(8);
+
+    let ctx = AppContext::new(data_dir, config, alert_tx, audio_reload_tx, valorant_refresh_tx);
+
+    crate::alerts::spawn_alert_worker(ctx.clone(), alert_rx);
+    crate::audio::spawn_audio_monitor(ctx.clone(), audio_reload_rx);
+    crate::valorant::spawn_valorant_poller(ctx.clone(), valorant_refresh_rx);
+
+    let auto_connect_user = ctx.config.try_read().ok().and_then(|cfg| {
+        if cfg.tiktok.auto_connect && !cfg.tiktok.username.trim().is_empty() {
+            Some(cfg.tiktok.username.clone())
+        } else {
+            None
+        }
+    });
+    if let Some(username) = auto_connect_user {
+        let c = ctx.clone();
+        tokio::spawn(async move {
+            let _ = tiktok::connect(c, username).await;
+        });
+    }
+
+    ctx
+}
+
+pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
+
+    let api = Router::new()
+        .route("/health", get(health))
+        .route("/state", get(get_state))
+        .route("/config", get(get_config).put(update_config))
+        .route("/tiktok/connect", post(tiktok_connect))
+        .route("/tiktok/disconnect", post(tiktok_disconnect))
+        .route("/likes/adjust", post(likes_adjust))
+        .route("/likes/reset", post(likes_reset))
+        .route("/alerts/skip", post(alerts_skip))
+        .route("/alerts/clear", post(alerts_clear))
+        .route("/audio/devices", get(audio_devices))
+        .route("/audio/reload", post(audio_reload))
+        .route("/avatar/test-talk", post(avatar_test_talk))
+        .route("/valorant/refresh", post(valorant_refresh))
+        .route("/valorant/manual", post(valorant_manual))
+        .route("/valorant/reset-session", post(valorant_reset_session))
+        .route("/valorant/badge/{tier_id}", get(valorant_badge_svg))
+        .route("/simulator/fire", post(simulator_fire))
+        .route("/simulator/auto", post(simulator_auto))
+        .route("/counters/reset", post(counters_reset))
+        .route("/assets/upload/{kind}", post(upload_asset))
+        .route("/assets/{filename}", get(serve_asset))
+        .route("/sounds/default/{event}", get(serve_default_sound))
+        .route("/update/check", get(update_check));
+
+    let mut router = Router::new()
+        .nest("/api", api)
+        .route("/ws", get(ws_handler))
+        .route("/overlay/shared.js", get(|| async { ([(header::CONTENT_TYPE, "application/javascript; charset=utf-8")], OVERLAY_SHARED_JS) }))
+        .route("/overlay/likes", get(|| async { Html(OVERLAY_LIKES_HTML) }))
+        .route("/overlay/alerts", get(|| async { Html(OVERLAY_ALERTS_HTML) }))
+        .route("/overlay/avatar", get(|| async { Html(OVERLAY_AVATAR_HTML) }))
+        .route("/overlay/valorant", get(|| async { Html(OVERLAY_VALORANT_HTML) }))
+        .route("/overlay/all", get(|| async { Html(OVERLAY_ALL_HTML) }))
+        .route("/overlay/defaults/avatar-idle.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_IDLE) }))
+        .route("/overlay/defaults/avatar-talking.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_TALKING) }))
+        .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES + 256 * 1024))
+        .layer(cors)
+        .with_state(ctx);
+
+    if let Some(dist) = dashboard_dist {
+        let index = dist.join("index.html");
+        if index.is_file() {
+            let service = ServeDir::new(dist).not_found_service(ServeFile::new(index));
+            router = router.fallback_service(service);
+        }
+    }
+
+    router
+}
+
+pub async fn run_server(ctx: AppContext, port: u16, dashboard_dist: Option<PathBuf>) -> std::io::Result<()> {
+    let app = build_router(ctx, dashboard_dist);
+    let addr = format!("127.0.0.1:{port}");
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    tracing::info!("Forminge Overlay server listening on http://{addr}");
+    axum::serve(listener, app).await
+}
+
+async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "ok": true,
+        "version": APP_VERSION,
+        "name": "Forminge Overlay"
+    }))
+}
+
+async fn get_state(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let state = ctx.state.read().await;
+    Json(serde_json::json!({
+        "version": APP_VERSION,
+        "state": *state
+    }))
+}
+
+async fn get_config(State(ctx): State<AppContext>) -> Json<AppConfig> {
+    let cfg = ctx.config.read().await;
+    Json(cfg.clone())
+}
+
+async fn update_config(
+    State(ctx): State<AppContext>,
+    Json(mut incoming): Json<AppConfig>,
+) -> Result<Json<AppConfig>, (StatusCode, String)> {
+    incoming.sanitized();
+    let prev_mic = {
+        let cfg = ctx.config.read().await;
+        cfg.avatar.mic_device.clone()
+    };
+    let mic_changed = prev_mic != incoming.avatar.mic_device;
+
+    incoming
+        .save_to_dir(&ctx.data_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Save failed: {e}")))?;
+
+    let public_json = incoming.to_public_overlay_json();
+    let new_goal = incoming.likes.goal;
+    {
+        let mut cfg = ctx.config.write().await;
+        *cfg = incoming.clone();
+    }
+
+    ctx.broadcast(WsMessage::ConfigUpdated(public_json));
+
+    let (total, recent_liker, viewers) = {
+        let s = ctx.state.read().await;
+        (s.like_count, s.recent_liker.clone(), s.viewer_count)
+    };
+    ctx.broadcast(WsMessage::Likes {
+        total,
+        delta: 0,
+        goal: new_goal,
+        recent_liker,
+        viewer_count: viewers,
+    });
+
+    if mic_changed {
+        let v = *ctx.audio_reload_tx.borrow();
+        let _ = ctx.audio_reload_tx.send(v.wrapping_add(1));
+    }
+
+    Ok(Json(incoming))
+}
+
+#[derive(Deserialize)]
+struct ConnectBody {
+    username: String,
+}
+
+async fn tiktok_connect(
+    State(ctx): State<AppContext>,
+    Json(body): Json<ConnectBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    tiktok::connect(ctx, body.username)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+async fn tiktok_disconnect(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    tiktok::disconnect(&ctx).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct AdjustLikesBody {
+    delta: i64,
+}
+
+async fn likes_adjust(
+    State(ctx): State<AppContext>,
+    Json(body): Json<AdjustLikesBody>,
+) -> Json<serde_json::Value> {
+    let (total, goal, recent_liker, viewers) = {
+        let cfg = ctx.config.read().await;
+        let mut s = ctx.state.write().await;
+        let next = (s.like_count as i64).saturating_add(body.delta).max(0) as u64;
+        s.like_count = next;
+        (s.like_count, cfg.likes.goal, s.recent_liker.clone(), s.viewer_count)
+    };
+    ctx.broadcast(WsMessage::Likes {
+        total,
+        delta: if body.delta > 0 { body.delta as u64 } else { 0 },
+        goal,
+        recent_liker,
+        viewer_count: viewers,
+    });
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "like_count": total }))
+}
+
+async fn likes_reset(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let (goal, viewers) = {
+        let cfg = ctx.config.read().await;
+        let mut s = ctx.state.write().await;
+        s.like_count = 0;
+        s.last_tiktok_total_likes = 0;
+        s.recent_liker = None;
+        (cfg.likes.goal, s.viewer_count)
+    };
+    ctx.broadcast(WsMessage::Likes {
+        total: 0,
+        delta: 0,
+        goal,
+        recent_liker: None,
+        viewer_count: viewers,
+    });
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "like_count": 0 }))
+}
+
+async fn counters_reset(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let counters = {
+        let mut s = ctx.state.write().await;
+        s.counters = Default::default();
+        s.counters.clone()
+    };
+    ctx.broadcast(WsMessage::Counters(counters.clone()));
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "counters": counters }))
+}
+
+async fn alerts_skip(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let _ = ctx.alert_tx.send(AlertQueueCommand::SkipCurrent).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn alerts_clear(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let _ = ctx.alert_tx.send(AlertQueueCommand::ClearAll).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn audio_devices(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let devices = crate::audio::list_input_devices();
+    let audio = {
+        let mut s = ctx.state.write().await;
+        s.audio.devices = devices.clone();
+        s.audio.clone()
+    };
+    Json(serde_json::json!({ "devices": devices, "audio": audio }))
+}
+
+async fn audio_reload(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let v = *ctx.audio_reload_tx.borrow();
+    let _ = ctx.audio_reload_tx.send(v.wrapping_add(1));
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct TestTalkBody {
+    duration_ms: Option<u64>,
+}
+
+async fn avatar_test_talk(
+    State(ctx): State<AppContext>,
+    body: Option<Json<TestTalkBody>>,
+) -> Json<serde_json::Value> {
+    let dur = body.and_then(|b| b.duration_ms).unwrap_or(1800);
+    crate::audio::trigger_test_talk(ctx, dur).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn valorant_refresh(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let val = fetch_and_update_valorant(&ctx).await;
+    Json(serde_json::json!({ "valorant": val }))
+}
+
+#[derive(Deserialize)]
+struct ValorantManualBody {
+    action: String, // "win" | "loss" | "undo_win" | "undo_loss" | "set"
+    rr_delta: Option<i32>,
+    tier_id: Option<u32>,
+    tier_name: Option<String>,
+    rr: Option<i32>,
+}
+
+async fn valorant_manual(
+    State(ctx): State<AppContext>,
+    Json(body): Json<ValorantManualBody>,
+) -> Json<serde_json::Value> {
+    let out = {
+        let mut s = ctx.state.write().await;
+        match body.action.as_str() {
+            "win" => {
+                let d = body.rr_delta.unwrap_or(18);
+                s.valorant.session_wins = s.valorant.session_wins.saturating_add(1);
+                s.valorant.session_rr_delta = s.valorant.session_rr_delta.saturating_add(d);
+                s.valorant.last_change = d;
+                s.valorant.rr = (s.valorant.rr + d).clamp(0, 999);
+                s.valorant.status = "ok".to_string();
+            }
+            "loss" => {
+                let d = body.rr_delta.unwrap_or(-16);
+                s.valorant.session_losses = s.valorant.session_losses.saturating_add(1);
+                s.valorant.session_rr_delta = s.valorant.session_rr_delta.saturating_add(d);
+                s.valorant.last_change = d;
+                s.valorant.rr = (s.valorant.rr + d).max(0);
+                s.valorant.status = "ok".to_string();
+            }
+            "undo_win" => {
+                s.valorant.session_wins = s.valorant.session_wins.saturating_sub(1);
+            }
+            "undo_loss" => {
+                s.valorant.session_losses = s.valorant.session_losses.saturating_sub(1);
+            }
+            "set" => {
+                if let Some(id) = body.tier_id {
+                    s.valorant.tier_id = id;
+                    s.valorant.icon_url = format!("/api/valorant/badge/{id}");
+                }
+                if let Some(name) = body.tier_name {
+                    s.valorant.tier_name = name;
+                }
+                if let Some(rr) = body.rr {
+                    s.valorant.rr = rr.clamp(0, 1500);
+                }
+                s.valorant.status = "ok".to_string();
+                s.valorant.last_error = None;
+            }
+            _ => {}
+        }
+        s.valorant.clone()
+    };
+    ctx.broadcast(WsMessage::Valorant(out.clone()));
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "valorant": out }))
+}
+
+async fn valorant_reset_session(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let out = {
+        let mut s = ctx.state.write().await;
+        s.valorant.session_wins = 0;
+        s.valorant.session_losses = 0;
+        s.valorant.session_rr_delta = 0;
+        s.valorant.clone()
+    };
+    ctx.broadcast(WsMessage::Valorant(out.clone()));
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "valorant": out }))
+}
+
+async fn valorant_badge_svg(Path(tier_id): Path<u32>) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        render_rank_svg(tier_id),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct SimulatorFireBody {
+    event: String,
+    user: Option<String>,
+    gift_name: Option<String>,
+    count: Option<u64>,
+    diamonds: Option<u64>,
+    months: Option<u64>,
+}
+
+async fn simulator_fire(
+    State(ctx): State<AppContext>,
+    Json(body): Json<SimulatorFireBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    trigger_simulated_event(
+        &ctx,
+        &body.event,
+        body.user,
+        body.gift_name,
+        body.count,
+        body.diamonds,
+        body.months,
+    )
+    .await
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct SimulatorAutoBody {
+    enabled: bool,
+    interval_ms: Option<u64>,
+}
+
+async fn simulator_auto(
+    State(ctx): State<AppContext>,
+    Json(body): Json<SimulatorAutoBody>,
+) -> Json<serde_json::Value> {
+    if body.enabled {
+        start_auto_sim(ctx, body.interval_ms.unwrap_or(2600)).await;
+    } else {
+        stop_auto_sim(&ctx).await;
+    }
+    Json(serde_json::json!({ "running": body.enabled }))
+}
+
+async fn upload_asset(
+    State(ctx): State<AppContext>,
+    Path(kind_str): Path<String>,
+    mut multipart: Multipart,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let kind = match kind_str.as_str() {
+        "image" => AssetKind::Image,
+        "sound" => AssetKind::Sound,
+        _ => return Err((StatusCode::BAD_REQUEST, "Invalid asset kind".to_string())),
+    };
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Upload error: {e}")))?
+    {
+        if let Some(orig_name) = field.file_name().map(|s| s.to_string()) {
+            let bytes = field
+                .bytes()
+                .await
+                .map_err(|e| (StatusCode::BAD_REQUEST, format!("Read error: {e}")))?;
+            let filename = validate_and_save_asset(&ctx.data_dir, kind, &orig_name, &bytes)
+                .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+            return Ok(Json(serde_json::json!({
+                "filename": filename,
+                "url": format!("/api/assets/{filename}")
+            })));
+        }
+    }
+
+    Err((StatusCode::BAD_REQUEST, "No file field found in upload".to_string()))
+}
+
+async fn serve_asset(
+    State(ctx): State<AppContext>,
+    Path(filename): Path<String>,
+) -> Response {
+    if !is_safe_filename(&filename) {
+        return (StatusCode::BAD_REQUEST, "Invalid filename").into_response();
+    }
+    let path = assets_dir(&ctx.data_dir).join(&filename);
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => {
+            let mime = mime_for_filename(&filename);
+            (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, "public, max-age=3600"),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(_) => (StatusCode::NOT_FOUND, "Not found").into_response(),
+    }
+}
+
+async fn serve_default_sound(Path(event): Path<String>) -> Response {
+    let wav = synthesize_default_sound(&event);
+    (
+        [
+            (header::CONTENT_TYPE, "audio/wav"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        wav,
+    )
+        .into_response()
+}
+
+async fn update_check(State(ctx): State<AppContext>) -> Json<crate::updater::UpdateCheckResult> {
+    Json(check_github_release(&ctx).await)
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(ctx): State<AppContext>,
+) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_ws(socket, ctx))
+}
+
+async fn handle_ws(socket: WebSocket, ctx: AppContext) {
+    let (mut sender, mut receiver) = socket.split();
+    let mut rx = ctx.ws_tx.subscribe();
+
+    // Send initial snapshot immediately
+    let snap = ctx.snapshot_message().await;
+    if let Ok(json) = serde_json::to_string(&snap) {
+        if sender.send(Message::Text(json.into())).await.is_err() {
+            return;
+        }
+    }
+
+    let send_task = tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(msg) => {
+                    if let Ok(json) = serde_json::to_string(&msg) {
+                        if sender.send(Message::Text(json.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
+    });
+
+    while let Some(Ok(msg)) = receiver.next().await {
+        if matches!(msg, Message::Close(_)) {
+            break;
+        }
+    }
+
+    send_task.abort();
+}

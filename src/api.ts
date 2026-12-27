@@ -1,0 +1,98 @@
+import type { AppConfig, RuntimeState, UpdateCheckResult, ValorantState } from './types';
+
+function detectBaseUrl(): string {
+  if (typeof window === 'undefined') return 'http://127.0.0.1:3847';
+  const w = window as unknown as { __FORMINGE_SERVER_URL__?: string; __TAURI_INTERNALS__?: unknown };
+  if (w.__FORMINGE_SERVER_URL__) return w.__FORMINGE_SERVER_URL__;
+  if (w.__TAURI_INTERNALS__ || window.location.protocol === 'tauri:' || window.location.hostname === 'tauri.localhost') {
+    return 'http://127.0.0.1:3847';
+  }
+  return '';
+}
+
+export const API_BASE = detectBaseUrl();
+
+export function overlayBaseUrl(port: number): string {
+  if (API_BASE) return API_BASE;
+  if (typeof window !== 'undefined' && window.location.port === '5173') {
+    return `http://127.0.0.1:${port}`;
+  }
+  return typeof window !== 'undefined' ? window.location.origin : `http://127.0.0.1:${port}`;
+}
+
+export function wsUrl(): string {
+  if (API_BASE) {
+    return API_BASE.replace(/^http/, 'ws') + '/ws';
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
+export function isTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  getState: () => req<{ version: string; state: RuntimeState }>('/api/state'),
+  getConfig: () => req<AppConfig>('/api/config'),
+  saveConfig: (cfg: AppConfig) => req<AppConfig>('/api/config', { method: 'PUT', body: JSON.stringify(cfg) }),
+  connectTikTok: (username: string) => req('/api/tiktok/connect', { method: 'POST', body: JSON.stringify({ username }) }),
+  disconnectTikTok: () => req('/api/tiktok/disconnect', { method: 'POST' }),
+  adjustLikes: (delta: number) => req<{ like_count: number }>('/api/likes/adjust', { method: 'POST', body: JSON.stringify({ delta }) }),
+  resetLikes: () => req('/api/likes/reset', { method: 'POST' }),
+  resetCounters: () => req('/api/counters/reset', { method: 'POST' }),
+  skipAlert: () => req('/api/alerts/skip', { method: 'POST' }),
+  clearAlerts: () => req('/api/alerts/clear', { method: 'POST' }),
+  getAudioDevices: () => req<{ devices: string[] }>('/api/audio/devices'),
+  reloadAudio: () => req('/api/audio/reload', { method: 'POST' }),
+  testTalk: (duration_ms = 1800) => req('/api/avatar/test-talk', { method: 'POST', body: JSON.stringify({ duration_ms }) }),
+  refreshValorant: () => req<{ valorant: ValorantState }>('/api/valorant/refresh', { method: 'POST' }),
+  manualValorant: (body: { action: string; rr_delta?: number; tier_id?: number; tier_name?: string; rr?: number }) =>
+    req<{ valorant: ValorantState }>('/api/valorant/manual', { method: 'POST', body: JSON.stringify(body) }),
+  resetValorantSession: () => req<{ valorant: ValorantState }>('/api/valorant/reset-session', { method: 'POST' }),
+  fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
+    req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),
+  setAutoSim: (enabled: boolean, interval_ms = 2600) =>
+    req('/api/simulator/auto', { method: 'POST', body: JSON.stringify({ enabled, interval_ms }) }),
+  uploadAsset: async (kind: 'image' | 'sound', file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req<{ filename: string; url: string }>(`/api/assets/upload/${kind}`, { method: 'POST', body: fd });
+  },
+  checkUpdate: () => req<UpdateCheckResult>('/api/update/check'),
+};
+
+export async function runTauriUpdater(): Promise<{ status: 'unavailable' | 'up_to_date' | 'updated'; version?: string; error?: string }> {
+  if (!isTauri()) return { status: 'unavailable' };
+  try {
+    const w = window as unknown as {
+      __TAURI_INTERNALS__?: {
+        invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+      };
+    };
+    const invoke = w.__TAURI_INTERNALS__?.invoke;
+    if (!invoke) return { status: 'unavailable' };
+    const result = await invoke<{ available: boolean; version?: string }>('install_app_update');
+    if (result.available) {
+      return { status: 'updated', version: result.version };
+    }
+    return { status: 'up_to_date' };
+  } catch (e) {
+    return { status: 'unavailable', error: e instanceof Error ? e.message : String(e) };
+  }
+}

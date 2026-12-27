@@ -1,0 +1,22 @@
+# Rust
+/target
+/src-tauri/target
+Cargo.lock.bak
+
+# Node / Vite
+/node_modules
+/dist
+
+# Runtime user data / uploads
+*.log
+.env
+.env.*
+config.json
+session.json
+/assets
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

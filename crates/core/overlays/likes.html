@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Like Counter Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      padding: 18px;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage.pos-top-left { align-items: flex-start; justify-content: flex-start; }
+    .stage.pos-top-right { align-items: flex-start; justify-content: flex-end; }
+    .stage.pos-bottom-left { align-items: flex-end; justify-content: flex-start; }
+    .stage.pos-bottom-right { align-items: flex-end; justify-content: flex-end; }
+    .card {
+      position: relative;
+      min-width: 280px;
+      max-width: 460px;
+      width: 100%;
+      padding: 16px 20px;
+      border: 2.5px solid #111111;
+      box-shadow: 5px 5px 0 #111111;
+      transition: transform 180ms cubic-bezier(.22,1,.36,1), background-color 200ms ease;
+    }
+    .card.bump { transform: scale(1.035); }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 9px; }
+    .heart-badge {
+      width: 30px; height: 30px;
+      border-radius: 10px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .heart-badge svg { width: 17px; height: 17px; fill: #fff; }
+    .title {
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.78em;
+      opacity: 0.82;
+    }
+    .viewers {
+      font-size: 0.76em;
+      font-weight: 600;
+      opacity: 0.75;
+      font-variant-numeric: tabular-nums;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .numbers {
+      margin-top: 8px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .total {
+      font-size: 2em;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+    .goal {
+      font-size: 0.9em;
+      font-weight: 600;
+      opacity: 0.68;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-track {
+      margin-top: 12px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(128,128,128,0.22);
+      border: 1.5px solid currentColor;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 380ms cubic-bezier(.22,1,.36,1);
+    }
+    .meta-row {
+      margin-top: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76em;
+      opacity: 0.78;
+    }
+    .recent {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 72%;
+    }
+    .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .particle-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .p-heart {
+      position: absolute;
+      width: 18px; height: 18px;
+      animation: floatUp 1.25s ease-out forwards;
+      opacity: 0;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7); opacity: 0.95; }
+      100% { transform: translateY(-90px) translateX(var(--dx, 0px)) scale(1.15); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" class="stage">
+    <div id="card" class="card">
+      <div class="top-row">
+        <div class="title-wrap">
+          <div id="heartBadge" class="heart-badge">
+            <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+          <span id="titleText" class="title">LIKE GOAL</span>
+        </div>
+        <span id="viewerText" class="viewers"></span>
+      </div>
+      <div class="numbers">
+        <span id="totalText" class="total">0</span>
+        <span id="goalText" class="goal">/ 10,000</span>
+      </div>
+      <div id="barTrack" class="bar-track">
+        <div id="barFill" class="bar-fill"></div>
+      </div>
+      <div id="metaRow" class="meta-row">
+        <span id="recentText" class="recent"></span>
+        <span id="pctText" class="pct">0%</span>
+      </div>
+    </div>
+  </div>
+  <div id="particles" class="particle-layer"></div>
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const stage = document.getElementById('stage');
+    const card = document.getElementById('card');
+    const badge = document.getElementById('heartBadge');
+    const titleEl = document.getElementById('titleText');
+    const viewerEl = document.getElementById('viewerText');
+    const totalEl = document.getElementById('totalText');
+    const goalEl = document.getElementById('goalText');
+    const barTrack = document.getElementById('barTrack');
+    const barFill = document.getElementById('barFill');
+    const metaRow = document.getElementById('metaRow');
+    const recentEl = document.getElementById('recentText');
+    const pctEl = document.getElementById('pctText');
+    const particles = document.getElementById('particles');
+
+    let cfg = {};
+    let current = { total: 0, goal: 10000, recent_liker: '', viewer_count: 0 };
+    let bumpTimer = null;
+
+    function applyConfig(next) {
+      if (!next || !next.likes) return;
+      cfg = next.likes;
+      stage.className = 'stage pos-' + (cfg.position || 'center');
+      card.style.backgroundColor = Forminge.hexToRgba(cfg.bg_color, cfg.bg_opacity);
+      card.style.color = cfg.text_color || '#f1f5f9';
+      card.style.fontSize = (cfg.font_size || 16) + 'px';
+      card.style.borderRadius = (cfg.border_radius ?? 16) + 'px';
+      badge.style.backgroundColor = cfg.accent_color || '#f43f5e';
+      barFill.style.backgroundColor = cfg.accent_color || '#f43f5e';
+      barTrack.style.height = (cfg.bar_height || 10) + 'px';
+      barTrack.style.display = cfg.show_goal_bar === false ? 'none' : 'block';
+      goalEl.style.display = cfg.show_goal_bar === false ? 'none' : 'inline';
+      viewerEl.style.display = cfg.show_viewer_count === false ? 'none' : 'flex';
+      titleEl.textContent = cfg.title || 'LIKE GOAL';
+      current.goal = cfg.goal || 10000;
+      renderValues();
+    }
+
+    function renderValues() {
+      const total = Number(current.total || 0);
+      const goal = Math.max(1, Number(current.goal || 10000));
+      const pct = Math.min(100, Math.round((total / goal) * 100));
+      totalEl.textContent = Forminge.formatNumber(total);
+      goalEl.textContent = '/ ' + Forminge.formatNumber(goal);
+      barFill.style.width = pct + '%';
+      pctEl.textContent = cfg.show_goal_bar === false ? '' : pct + '%';
+      viewerEl.textContent = current.viewer_count > 0 ? '👁 ' + Forminge.formatNumber(current.viewer_count) : '';
+      const showRecent = cfg.show_recent_liker !== false && current.recent_liker;
+      recentEl.textContent = showRecent ? '♥ ' + current.recent_liker : '';
+      metaRow.style.display = (cfg.show_goal_bar === false && !showRecent) ? 'none' : 'flex';
+    }
+
+    function spawnHearts(delta) {
+      if (cfg.heart_particles === false || delta <= 0) return;
+      const rect = badge.getBoundingClientRect();
+      const count = Math.min(6, Math.max(1, Math.ceil(delta / 12)));
+      for (let i = 0; i < count; i++) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        el.setAttribute('viewBox', '0 0 24 24');
+        el.setAttribute('class', 'p-heart');
+        el.style.left = (rect.left + rect.width / 2 - 9 + (Math.random() * 24 - 12)) + 'px';
+        el.style.top = (rect.top + 4) + 'px';
+        el.style.fill = cfg.accent_color || '#f43f5e';
+        el.style.setProperty('--dx', (Math.random() * 44 - 22) + 'px');
+        el.style.animationDelay = (i * 60) + 'ms';
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z');
+        el.appendChild(p);
+        particles.appendChild(el);
+        setTimeout(() => el.remove(), 1450);
+      }
+    }
+
+    Forminge.connectWS({
+      onMessage(type, data) {
+        if (type === 'snapshot') {
+          applyConfig(data.config);
+          current.total = data.state.like_count || 0;
+          current.recent_liker = data.state.recent_liker || '';
+          current.viewer_count = data.state.viewer_count || 0;
+          renderValues();
+        } else if (type === 'config_updated') {
+          applyConfig(data);
+        } else if (type === 'likes') {
+          current.total = data.total ?? current.total;
+          current.goal = data.goal ?? current.goal;
+          if (data.recent_liker) current.recent_liker = data.recent_liker;
+          if (typeof data.viewer_count === 'number') current.viewer_count = data.viewer_count;
+          renderValues();
+          if (data.delta > 0) {
+            card.classList.add('bump');
+            clearTimeout(bumpTimer);
+            bumpTimer = setTimeout(() => card.classList.remove('bump'), 180);
+            spawnHearts(data.delta);
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

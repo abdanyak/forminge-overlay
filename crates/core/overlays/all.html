@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • All-in-One Overlay Stage</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .canvas {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      flex-shrink: 0;
+      transform-origin: center center;
+    }
+    iframe {
+      position: absolute;
+      border: 0;
+      background: transparent;
+      pointer-events: none;
+    }
+    #f-likes  { top: 24px;    left: 24px;  width: 400px; height: 210px; }
+    #f-alerts { top: 18px;    right: 24px; width: 560px; height: 220px; }
+    #f-val    { bottom: 24px; left: 24px;  width: 430px; height: 210px; }
+    #f-avatar { bottom: 0;    right: 28px; width: 360px; height: 390px; }
+  </style>
+</head>
+<body>
+  <div id="canvas" class="canvas">
+    <iframe id="f-likes" src="/overlay/likes"></iframe>
+    <iframe id="f-alerts" src="/overlay/alerts" allow="autoplay"></iframe>
+    <iframe id="f-val" src="/overlay/valorant"></iframe>
+    <iframe id="f-avatar" src="/overlay/avatar"></iframe>
+  </div>
+  <script>
+    const canvas = document.getElementById('canvas');
+    function fit() {
+      const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+      canvas.style.transform = `scale(${Math.max(0.1, s)})`;
+    }
+    window.addEventListener('resize', fit);
+    fit();
+  </script>
+</body>
+</html>
