@@ -75,7 +75,48 @@ export const api = {
     return req<{ filename: string; url: string }>(`/api/assets/upload/${kind}`, { method: 'POST', body: fd });
   },
   checkUpdate: () => req<UpdateCheckResult>('/api/update/check'),
+  getLogs: () => req<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('/api/logs/recent'),
+  openLogsFolder: () => req<{ logs_dir: string }>('/api/logs/open', { method: 'POST' }),
 };
+
+export async function openLogsNative(): Promise<string | null> {
+  if (isTauri()) {
+    try {
+      const w = window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+        };
+      };
+      const invoke = w.__TAURI_INTERNALS__?.invoke;
+      if (invoke) {
+        return await invoke<string>('open_logs_folder');
+      }
+    } catch {
+      // fallback to HTTP API below
+    }
+  }
+  const res = await api.openLogsFolder();
+  return res.logs_dir;
+}
+
+export async function fetchLogsSafe(): Promise<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }> {
+  if (isTauri()) {
+    try {
+      const w = window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+        };
+      };
+      const invoke = w.__TAURI_INTERNALS__?.invoke;
+      if (invoke) {
+        return await invoke<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('get_logs_info');
+      }
+    } catch {
+      // fallback to HTTP API below
+    }
+  }
+  return api.getLogs();
+}
 
 export async function runTauriUpdater(): Promise<{ status: 'unavailable' | 'up_to_date' | 'updated'; version?: string; error?: string }> {
   if (!isTauri()) return { status: 'unavailable' };

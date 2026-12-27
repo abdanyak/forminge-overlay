@@ -68,111 +68,119 @@ fn spawn_capture_thread(
 ) -> (bool, Option<String>, Option<String>) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<(bool, Option<String>, Option<String>)>();
+    let ready_tx_panic = ready_tx.clone();
 
     std::thread::Builder::new()
         .name("forminge-mic-capture".to_string())
         .spawn(move || {
-            let host = cpal::default_host();
-            let chosen_device = if let Some(ref wanted) = selected_name {
-                host.input_devices().ok().and_then(|mut ds| {
-                    ds.find(|d| d.name().ok().as_deref() == Some(wanted.as_str()))
-                })
-            } else {
-                host.default_input_device()
-            };
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let host = cpal::default_host();
+                let chosen_device = if let Some(ref wanted) = selected_name {
+                    host.input_devices().ok().and_then(|mut ds| {
+                        ds.find(|d| d.name().ok().as_deref() == Some(wanted.as_str()))
+                    })
+                } else {
+                    host.default_input_device()
+                };
 
-            let Some(device) = chosen_device else {
-                let _ = ready_tx.send((false, None, Some("No microphone input device detected".to_string())));
-                return;
-            };
+                let Some(device) = chosen_device else {
+                    let _ = ready_tx.send((false, None, Some("No microphone input device detected".to_string())));
+                    return;
+                };
 
-            let active_name = device.name().ok();
-            let supported_cfg = match device.default_input_config() {
-                Ok(c) => c,
-                Err(e) => {
-                    let _ = ready_tx.send((false, active_name, Some(format!("No default input config: {e}"))));
+                let active_name = device.name().ok();
+                let supported_cfg = match device.default_input_config() {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let _ = ready_tx.send((false, active_name, Some(format!("No default input config: {e}"))));
+                        return;
+                    }
+                };
+
+                let channels = supported_cfg.channels() as usize;
+                let sample_fmt = supported_cfg.sample_format();
+                let config: cpal::StreamConfig = supported_cfg.into();
+                let rms_ref = latest_rms.clone();
+
+                let stream_res = match sample_fmt {
+                    cpal::SampleFormat::F32 => device.build_input_stream(
+                        &config,
+                        move |data: &[f32], _| {
+                            let sum: f32 = data.iter().map(|s| s * s).sum();
+                            let rms = (sum / data.len().max(1) as f32).sqrt();
+                            if let Ok(mut g) = rms_ref.lock() {
+                                *g = if rms > *g { rms } else { *g * 0.7 + rms * 0.3 };
+                            }
+                        },
+                        |err| tracing::debug!("Audio input error: {err}"),
+                        None,
+                    ),
+                    cpal::SampleFormat::I16 => device.build_input_stream(
+                        &config,
+                        move |data: &[i16], _| {
+                            let sum: f32 = data
+                                .iter()
+                                .map(|s| {
+                                    let f = *s as f32 / i16::MAX as f32;
+                                    f * f
+                                })
+                                .sum();
+                            let count = (data.len().max(1) / channels.max(1)).max(1) as f32;
+                            let rms = (sum / (count * channels.max(1) as f32)).sqrt();
+                            if let Ok(mut g) = rms_ref.lock() {
+                                *g = rms.max(*g * 0.7);
+                            }
+                        },
+                        |err| tracing::debug!("Audio input error: {err}"),
+                        None,
+                    ),
+                    cpal::SampleFormat::U16 => device.build_input_stream(
+                        &config,
+                        move |data: &[u16], _| {
+                            let mid = u16::MAX as f32 / 2.0;
+                            let sum: f32 = data
+                                .iter()
+                                .map(|s| {
+                                    let f = (*s as f32 - mid) / mid;
+                                    f * f
+                                })
+                                .sum();
+                            let rms = (sum / data.len().max(1) as f32).sqrt();
+                            if let Ok(mut g) = rms_ref.lock() {
+                                *g = rms.max(*g * 0.7);
+                            }
+                        },
+                        |err| tracing::debug!("Audio input error: {err}"),
+                        None,
+                    ),
+                    _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+                };
+
+                let stream = match stream_res {
+                    Ok(s) => s,
+                    Err(e) => {
+                        let _ = ready_tx.send((false, active_name, Some(format!("Cannot open mic stream: {e}"))));
+                        return;
+                    }
+                };
+
+                if let Err(e) = stream.play() {
+                    let _ = ready_tx.send((false, active_name, Some(format!("Failed starting mic stream: {e}"))));
                     return;
                 }
-            };
 
-            let channels = supported_cfg.channels() as usize;
-            let sample_fmt = supported_cfg.sample_format();
-            let config: cpal::StreamConfig = supported_cfg.into();
-            let rms_ref = latest_rms.clone();
+                let _ = ready_tx.send((true, active_name, None));
 
-            let stream_res = match sample_fmt {
-                cpal::SampleFormat::F32 => device.build_input_stream(
-                    &config,
-                    move |data: &[f32], _| {
-                        let sum: f32 = data.iter().map(|s| s * s).sum();
-                        let rms = (sum / data.len().max(1) as f32).sqrt();
-                        if let Ok(mut g) = rms_ref.lock() {
-                            *g = if rms > *g { rms } else { *g * 0.7 + rms * 0.3 };
-                        }
-                    },
-                    |err| tracing::debug!("Audio input error: {err}"),
-                    None,
-                ),
-                cpal::SampleFormat::I16 => device.build_input_stream(
-                    &config,
-                    move |data: &[i16], _| {
-                        let sum: f32 = data
-                            .iter()
-                            .map(|s| {
-                                let f = *s as f32 / i16::MAX as f32;
-                                f * f
-                            })
-                            .sum();
-                        let count = (data.len().max(1) / channels.max(1)).max(1) as f32;
-                        let rms = (sum / (count * channels.max(1) as f32)).sqrt();
-                        if let Ok(mut g) = rms_ref.lock() {
-                            *g = rms.max(*g * 0.7);
-                        }
-                    },
-                    |err| tracing::debug!("Audio input error: {err}"),
-                    None,
-                ),
-                cpal::SampleFormat::U16 => device.build_input_stream(
-                    &config,
-                    move |data: &[u16], _| {
-                        let mid = u16::MAX as f32 / 2.0;
-                        let sum: f32 = data
-                            .iter()
-                            .map(|s| {
-                                let f = (*s as f32 - mid) / mid;
-                                f * f
-                            })
-                            .sum();
-                        let rms = (sum / data.len().max(1) as f32).sqrt();
-                        if let Ok(mut g) = rms_ref.lock() {
-                            *g = rms.max(*g * 0.7);
-                        }
-                    },
-                    |err| tracing::debug!("Audio input error: {err}"),
-                    None,
-                ),
-                _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
-            };
-
-            let stream = match stream_res {
-                Ok(s) => s,
-                Err(e) => {
-                    let _ = ready_tx.send((false, active_name, Some(format!("Cannot open mic stream: {e}"))));
-                    return;
+                while !stop_flag.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(80));
                 }
-            };
+                drop(stream);
+            }));
 
-            if let Err(e) = stream.play() {
-                let _ = ready_tx.send((false, active_name, Some(format!("Failed starting mic stream: {e}"))));
-                return;
+            if let Err(panic_val) = outcome {
+                tracing::error!("Audio capture thread panicked: {panic_val:?}");
+                let _ = ready_tx_panic.send((false, None, Some("Audio driver panicked during initialization".to_string())));
             }
-
-            let _ = ready_tx.send((true, active_name, None));
-
-            while !stop_flag.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(80));
-            }
-            drop(stream);
         })
         .ok();
 

@@ -33,7 +33,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Forminge Overlay v__VERSION__"
-          releaseBody: "Download the Windows 10/11 installer (.exe) below. Existing installs auto-update via latest.json."
+          releaseBody: "Windows 10/11 installer (.exe) + signed latest.json for auto-updates. Logs are saved automatically in %APPDATA%\\FormingeOverlay\\logs\\ (app.log and crash.log)."
           releaseDraft: false
           prerelease: false
           updaterJsonPreferNsis: true

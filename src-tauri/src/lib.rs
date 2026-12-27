@@ -1,10 +1,12 @@
-use forminge_core::{default_data_dir, init_context, run_server};
+use forminge_core::{
+    active_logs_dir, default_data_dir, init_context, init_logging, open_folder_in_os,
+    read_recent_logs, run_server, show_error_dialog, write_crash_report, AppConfig,
+};
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_updater::UpdaterExt;
-use tracing_subscriber::EnvFilter;
 
 #[derive(Serialize)]
 struct UpdateInstallResult {
@@ -14,92 +16,154 @@ struct UpdateInstallResult {
 
 #[tauri::command]
 async fn install_app_update(app: tauri::AppHandle) -> Result<UpdateInstallResult, String> {
-    let updater = app.updater().map_err(|e| format!("Updater init failed: {e}"))?;
-    let Some(update) = updater.check().await.map_err(|e| format!("Update check failed: {e}"))? else {
+    tracing::info!("Updater: checking for updates...");
+    let updater = app.updater().map_err(|e| {
+        tracing::error!("Updater init failed: {e}");
+        format!("Updater init failed: {e}")
+    })?;
+    let Some(update) = updater.check().await.map_err(|e| {
+        tracing::error!("Update check failed: {e}");
+        format!("Update check failed: {e}")
+    })? else {
+        tracing::info!("Updater: already on latest version");
         return Ok(UpdateInstallResult {
             available: false,
             version: None,
         });
     };
+    tracing::info!("Updater: downloading & installing v{}", update.version);
     update
         .download_and_install(|_, _| {}, || {})
         .await
-        .map_err(|e| format!("Update install failed: {e}"))?;
+        .map_err(|e| {
+            tracing::error!("Update install failed: {e}");
+            format!("Update install failed: {e}")
+        })?;
+    tracing::info!("Updater: restarting app");
     app.restart();
 }
 
-pub fn run() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("info,piratetok_live_rs=warn")),
-        )
-        .init();
+#[tauri::command]
+fn get_logs_info() -> serde_json::Value {
+    let data_dir = default_data_dir();
+    read_recent_logs(&data_dir, 150)
+}
 
-    tauri::Builder::default()
+#[tauri::command]
+fn open_logs_folder() -> Result<String, String> {
+    let data_dir = default_data_dir();
+    let dir = active_logs_dir(&data_dir);
+    open_folder_in_os(&dir)?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn get_server_port() -> u16 {
+    let data_dir = default_data_dir();
+    AppConfig::load_from_dir(&data_dir).server_port
+}
+
+pub fn run() {
+    let data_dir = default_data_dir();
+    let logs_dir = init_logging(&data_dir, "Forminge Overlay");
+
+    let run_res = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![install_app_update])
-        .setup(|app| {
+        .invoke_handler(tauri::generate_handler![
+            install_app_update,
+            get_logs_info,
+            open_logs_folder,
+            get_server_port
+        ])
+        .setup(move |app| {
+            tracing::info!("Tauri setup started");
             let data_dir = default_data_dir();
-            let ctx = init_context(data_dir);
-            let (port, start_minimized) = ctx
-                .config
-                .try_read()
-                .map(|c| (c.server_port, c.start_minimized))
-                .unwrap_or((3847, false));
+            let cfg = AppConfig::load_from_dir(&data_dir);
+            let port = cfg.server_port;
+            let start_minimized = cfg.start_minimized;
+            tracing::info!("Loaded config: server_port={port}, start_minimized={start_minimized}");
 
-            // Run lightweight Rust Axum server in the background so overlays stay live even when window is hidden
+            // CRITICAL FIX: initialize forminge-core inside Tauri's Tokio async runtime!
+            // In v0.1.0, calling init_context() directly in .setup() panicked because
+            // tokio::spawn() ran on the main UI thread without a Tokio reactor.
+            let bg_data_dir = data_dir.clone();
+            let bg_logs_dir = active_logs_dir(&data_dir);
             tauri::async_runtime::spawn(async move {
+                tracing::info!("Initializing core background workers on Tokio runtime...");
+                let ctx = init_context(bg_data_dir);
+                tracing::info!("Core engine initialized; starting Axum server on 127.0.0.1:{port}");
                 if let Err(e) = run_server(ctx, port, None).await {
+                    let msg = format!(
+                        "Gagal menjalankan server overlay di port {port}: {e}\n\nCek log di:\n{}",
+                        bg_logs_dir.display()
+                    );
                     tracing::error!("Overlay server exited with error: {e}");
+                    show_error_dialog("Forminge Overlay - Server Error", &msg);
                 }
             });
 
             if start_minimized {
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.hide();
+                    tracing::info!("Started minimized to system tray");
                 }
             }
 
-            let show_item = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit Forminge Overlay", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            // Build system tray safely so a tray failure never aborts app launch
+            let tray_res = (|| -> tauri::Result<()> {
+                let show_item = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
+                let logs_item = MenuItem::with_id(app, "logs", "Open Logs Folder", true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", "Quit Forminge Overlay", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show_item, &logs_item, &quit_item])?;
 
-            let mut tray_builder = TrayIconBuilder::new()
-                .menu(&menu)
-                .tooltip("Forminge Overlay")
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
+                let mut tray_builder = TrayIconBuilder::new()
+                    .menu(&menu)
+                    .tooltip("Forminge Overlay")
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "show" => {
+                            if let Some(win) = app.get_webview_window("main") {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
                         }
-                    }
-                    "quit" => {
-                        app.exit(0);
-                    }
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        if let Some(win) = tray.app_handle().get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
+                        "logs" => {
+                            let d = default_data_dir();
+                            let _ = open_folder_in_os(&active_logs_dir(&d));
                         }
-                    }
-                });
+                        "quit" => {
+                            tracing::info!("User requested quit from tray menu");
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            if let Some(win) = tray.app_handle().get_webview_window("main") {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
+                        }
+                    });
 
-            if let Some(icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(icon.clone());
+                if let Some(icon) = app.default_window_icon() {
+                    tray_builder = tray_builder.icon(icon.clone());
+                }
+                tray_builder.build(app)?;
+                Ok(())
+            })();
+
+            match tray_res {
+                Ok(()) => tracing::info!("System tray icon created successfully"),
+                Err(e) => tracing::warn!("System tray icon failed (continuing without tray): {e}"),
             }
-            tray_builder.build(app)?;
 
+            tracing::info!("Tauri setup completed cleanly");
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -107,8 +171,19 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                tracing::debug!("Main window hidden to system tray");
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Forminge Overlay");
+        .run(tauri::generate_context!());
+
+    if let Err(e) = run_res {
+        let summary = format!("Tauri runtime failed to start: {e}");
+        tracing::error!("{summary}");
+        write_crash_report(&logs_dir, &summary, &format!("{e:?}"));
+        let msg = format!(
+            "Forminge Overlay gagal dijalankan:\n\n{e}\n\nKirimkan file log dari folder ini:\n{}",
+            logs_dir.display()
+        );
+        show_error_dialog("Forminge Overlay - Startup Error", &msg);
+    }
 }

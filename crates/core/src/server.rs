@@ -88,7 +88,9 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/assets/upload/{kind}", post(upload_asset))
         .route("/assets/{filename}", get(serve_asset))
         .route("/sounds/default/{event}", get(serve_default_sound))
-        .route("/update/check", get(update_check));
+        .route("/update/check", get(update_check))
+        .route("/logs/recent", get(logs_recent))
+        .route("/logs/open", post(logs_open));
 
     let mut router = Router::new()
         .nest("/api", api)
@@ -514,6 +516,16 @@ async fn serve_default_sound(Path(event): Path<String>) -> Response {
 
 async fn update_check(State(ctx): State<AppContext>) -> Json<crate::updater::UpdateCheckResult> {
     Json(check_github_release(&ctx).await)
+}
+
+async fn logs_recent(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    Json(crate::logging::read_recent_logs(&ctx.data_dir, 200))
+}
+
+async fn logs_open(State(ctx): State<AppContext>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let dir = crate::logging::active_logs_dir(&ctx.data_dir);
+    crate::logging::open_folder_in_os(&dir).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(serde_json::json!({ "logs_dir": dir.to_string_lossy().to_string() })))
 }
 
 async fn ws_handler(

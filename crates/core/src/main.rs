@@ -1,17 +1,10 @@
-use forminge_core::{default_data_dir, init_context, run_server};
+use forminge_core::{default_data_dir, init_context, init_logging, run_server};
 use std::path::PathBuf;
-use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("info,piratetok_live_rs=warn")),
-        )
-        .init();
-
     let data_dir = default_data_dir();
+    let _logs_dir = init_logging(&data_dir, "forminge-server");
     let ctx = init_context(data_dir);
     let port = match std::env::var("FORMINGE_PORT")
         .ok()
