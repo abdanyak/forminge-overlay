@@ -58,6 +58,63 @@
       backdrop: 'blur(8px)',
       borderWidth: '2px',
     },
+    'manga-shonen': {
+      id: 'manga-shonen',
+      bg: '#fafafa',
+      text: '#0a0a0a',
+      muted: 'rgba(10, 10, 10, 0.72)',
+      accent: '#dc2626',
+      accent2: '#facc15',
+      border: '#0a0a0a',
+      shadow: '6px 6px 0px #dc2626',
+      pillBg: '#fef08a',
+      trackBg: '#0a0a0a',
+      radius: 0,
+      font: "'Impact', 'Arial Black', 'Trebuchet MS', system-ui, sans-serif",
+      barGradient: 'repeating-linear-gradient(-55deg, #dc2626 0 10px, #f59e0b 10px 18px)',
+      badgeBg: '#dc2626',
+      badgeColor: '#ffffff',
+      backdrop: 'none',
+      borderWidth: '3px',
+    },
+    'eva-mecha': {
+      id: 'eva-mecha',
+      bg: '#110a1f',
+      text: '#f5f3ff',
+      muted: 'rgba(196, 181, 253, 0.76)',
+      accent: '#f97316',
+      accent2: '#84cc16',
+      border: '#84cc16',
+      shadow: '0 0 18px rgba(168, 85, 247, 0.35), 0 10px 28px rgba(0, 0, 0, 0.8)',
+      pillBg: 'rgba(249, 115, 22, 0.18)',
+      trackBg: '#090612',
+      radius: 0,
+      font: "'Cascadia Code', 'Consolas', 'Courier New', monospace",
+      barGradient: 'repeating-linear-gradient(-45deg, #f97316 0 9px, #84cc16 9px 14px, #0b0714 14px 17px)',
+      badgeBg: '#f97316',
+      badgeColor: '#0b0714',
+      backdrop: 'blur(8px)',
+      borderWidth: '2px',
+    },
+    'ghibli-botanical': {
+      id: 'ghibli-botanical',
+      bg: '#fbf6ec',
+      text: '#2f2419',
+      muted: 'rgba(74, 59, 44, 0.72)',
+      accent: '#3f6a4f',
+      accent2: '#b08946',
+      border: '#5f7f67',
+      shadow: '0 8px 24px rgba(63, 106, 79, 0.18)',
+      pillBg: '#eef3ec',
+      trackBg: '#efe5d2',
+      radius: 14,
+      font: "'Georgia', 'Palatino Linotype', 'Book Antiqua', serif",
+      barGradient: 'linear-gradient(90deg, #3f6a4f 0%, #6b9a72 58%, #c9a86a 100%)',
+      badgeBg: '#8f3a35',
+      badgeColor: '#fbf6ec',
+      backdrop: 'none',
+      borderWidth: '2px',
+    },
   };
 
   function hexToRgba(hex, alpha) {
@@ -169,6 +226,10 @@
       retryMs = Math.min(retryMs * 1.6, 8000);
     }
 
+    if (new URLSearchParams(window.location.search).get('preview') === '1') {
+      return () => {};
+    }
+
     open();
     return () => {
       closedByUser = true;
@@ -176,9 +237,47 @@
     };
   }
 
+  function isDarkHex(hex) {
+    const clean = String(hex || '#ffffff').replace('#', '').trim();
+    if (clean.length < 3) return false;
+    let r = 255, g = 255, b = 255;
+    if (clean.length === 3) {
+      r = parseInt(clean[0] + clean[0], 16);
+      g = parseInt(clean[1] + clean[1], 16);
+      b = parseInt(clean[2] + clean[2], 16);
+    } else if (clean.length >= 6) {
+      r = parseInt(clean.slice(0, 2), 16);
+      g = parseInt(clean.slice(2, 4), 16);
+      b = parseInt(clean.slice(4, 6), 16);
+    }
+    return (r * 299 + g * 587 + b * 114) / 1000 < 140;
+  }
+
+  function resolveColor(userHex, themeHex, legacyFlorkHex, themeId) {
+    const u = String(userHex || '').trim().toLowerCase();
+    const t = String(themeHex || '').trim().toLowerCase();
+    const l = String(legacyFlorkHex || '').trim().toLowerCase();
+    if (!/^#[0-9a-f]{3}([0-9a-f]{3})?$/.test(u)) {
+      return { hex: themeHex, custom: false };
+    }
+    // Preserve non-Flork theme defaults on legacy configs that still hold Flork's #ffffff/#111111
+    if (themeId !== 'flork-mono' && u === l && u !== t) {
+      return { hex: themeHex, custom: false };
+    }
+    return { hex: u, custom: u !== t };
+  }
+
+  // Apply explicit ?theme= query param synchronously before WS connects (prevents FOUC/fallback)
+  const initialTheme = new URLSearchParams(window.location.search).get('theme');
+  if (initialTheme && THEMES[initialTheme]) {
+    applyThemeVars(THEMES[initialTheme]);
+  }
+
   window.Forminge = {
     THEMES,
     hexToRgba,
+    isDarkHex,
+    resolveColor,
     formatNumber,
     resolveTheme,
     applyThemeVars,

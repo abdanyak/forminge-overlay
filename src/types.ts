@@ -13,7 +13,13 @@ export type PageId =
   | 'simulator'
   | 'settings';
 
-export type ThemeId = 'flork-mono' | 'neon-cyber' | 'pastel-anime';
+export type ThemeId =
+  | 'flork-mono'
+  | 'neon-cyber'
+  | 'pastel-anime'
+  | 'manga-shonen'
+  | 'eva-mecha'
+  | 'ghibli-botanical';
 export type ThemeOverride = 'inherit' | ThemeId;
 
 export interface ThemeConfig {

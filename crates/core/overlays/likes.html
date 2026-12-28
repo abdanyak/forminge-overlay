@@ -266,6 +266,130 @@
     [data-theme="pastel-anime"] .tl-rank.is-top { background: linear-gradient(135deg, #f472b6, #a855f7); color: #ffffff; }
     [data-theme="pastel-anime"] .tl-count { color: #db2777; }
 
+    /* =====================================================================
+       THEME 4: MANGA SHONEN — Halftone slanted scoreboard + crimson shadow
+       ===================================================================== */
+    .eva-tape-top, .botanical-mark { display: none; }
+    [data-theme="manga-shonen"] .card-shell { padding: 4px 10px 8px 8px; }
+    [data-theme="manga-shonen"] .card {
+      background:
+        repeating-conic-gradient(from -10deg at 90% 18%, rgba(10, 10, 10, 0.05) 0deg 5deg, transparent 5deg 14deg),
+        radial-gradient(rgba(10, 10, 10, 0.14) 1px, transparent 1px) 0 0 / 8px 8px,
+        var(--fm-card-bg, #fafafa);
+      color: #0a0a0a;
+      border: 3px solid #0a0a0a;
+      border-radius: 0;
+      transform: skewX(-3deg);
+      box-shadow: 6px 6px 0 #dc2626;
+    }
+    [data-theme="manga-shonen"] .heart-badge {
+      background: #dc2626; border: 2.5px solid #0a0a0a; border-radius: 3px;
+      transform: rotate(-6deg); box-shadow: 2px 2px 0 #0a0a0a;
+    }
+    [data-theme="manga-shonen"] .title {
+      color: #dc2626; font-family: var(--fm-font); font-style: italic; letter-spacing: 0.06em;
+    }
+    [data-theme="manga-shonen"] .total { font-family: var(--fm-font); letter-spacing: -0.02em; }
+    [data-theme="manga-shonen"] .viewers {
+      background: #facc15; color: #0a0a0a; border: 2px solid #0a0a0a; border-radius: 0;
+    }
+    [data-theme="manga-shonen"] .bar-track {
+      background: #0a0a0a; border: 2.5px solid #0a0a0a; border-radius: 0; padding: 2px;
+    }
+    [data-theme="manga-shonen"] .bar-fill {
+      background: repeating-linear-gradient(-55deg, #dc2626 0 10px, #facc15 10px 16px);
+    }
+    [data-theme="manga-shonen"] .top-likers { border-top: 3px solid #0a0a0a; }
+    [data-theme="manga-shonen"] .tl-row { background: #ffffff; border: 2px solid #0a0a0a; border-radius: 0; }
+    [data-theme="manga-shonen"] .tl-bar { background: #dc2626; opacity: 0.14; }
+    [data-theme="manga-shonen"] .tl-rank { background: #0a0a0a; color: #facc15; border-radius: 0; }
+    [data-theme="manga-shonen"] .tl-rank.is-top { background: #dc2626; color: #ffffff; }
+
+    /* =====================================================================
+       THEME 5: MECHA SYNC / UNIT-01 — Hazard top tape + lime/orange gauge
+       ===================================================================== */
+    [data-theme="eva-mecha"] .card {
+      background:
+        linear-gradient(165deg, rgba(168, 85, 247, 0.18) 0%, transparent 55%),
+        var(--fm-card-bg, #110a1f);
+      color: #f5f3ff;
+      border: 2px solid #84cc16;
+      border-radius: 0;
+      padding-top: 18px;
+      font-family: var(--fm-font);
+      box-shadow: 0 0 16px rgba(168, 85, 247, 0.3);
+    }
+    body.tight[data-theme="eva-mecha"] .card { box-shadow: none; }
+    [data-theme="eva-mecha"] .eva-tape-top {
+      display: block; position: absolute; left: 0; right: 0; top: 0; height: 7px;
+      background: repeating-linear-gradient(-45deg, #f97316 0 10px, #0b0714 10px 20px);
+    }
+    [data-theme="eva-mecha"] .hud-prefix { display: inline; color: #84cc16; font-weight: 900; margin-right: 2px; }
+    [data-theme="eva-mecha"] .heart-badge {
+      background: #1e1033; border: 2px solid #84cc16; border-radius: 0;
+      outline: 1.5px solid rgba(249, 115, 22, 0.6); outline-offset: -5px;
+    }
+    [data-theme="eva-mecha"] .heart-badge svg { fill: #84cc16; }
+    [data-theme="eva-mecha"] .title { color: #f97316; letter-spacing: 0.12em; }
+    [data-theme="eva-mecha"] .total { color: #84cc16; text-shadow: 0 0 10px rgba(132, 204, 22, 0.4); }
+    [data-theme="eva-mecha"] .viewers { background: #f97316; color: #0b0714; border-radius: 0; }
+    [data-theme="eva-mecha"] .bar-track {
+      background: #090612; border: 1.5px solid #84cc16; border-radius: 0; padding: 2px;
+    }
+    [data-theme="eva-mecha"] .bar-fill {
+      background: repeating-linear-gradient(-45deg, #f97316 0 9px, #84cc16 9px 14px, transparent 14px 16px);
+    }
+    [data-theme="eva-mecha"] .top-likers { border-top: 1.5px solid rgba(249, 115, 22, 0.55); }
+    [data-theme="eva-mecha"] .tl-row { background: rgba(168, 85, 247, 0.12); border-left: 3px solid #f97316; border-radius: 0; }
+    [data-theme="eva-mecha"] .tl-bar { background: #84cc16; opacity: 0.18; }
+    [data-theme="eva-mecha"] .tl-rank { background: #f97316; color: #0b0714; border-radius: 0; }
+    [data-theme="eva-mecha"] .tl-rank.is-top { background: #84cc16; color: #0b0714; }
+    [data-theme="eva-mecha"] .tl-count { color: #84cc16; }
+
+    /* =====================================================================
+       THEME 6: GHIBLI BOTANICAL — Ruled parchment journal + wax medallion
+       ===================================================================== */
+    [data-theme="ghibli-botanical"] .card-shell { padding: 2px 3px 4px; }
+    [data-theme="ghibli-botanical"] .card {
+      background:
+        repeating-linear-gradient(0deg, transparent 0 21px, rgba(176, 137, 70, 0.1) 21px 22px),
+        var(--fm-card-bg, #fbf6ec);
+      color: #2f2419;
+      border: 2px solid #5f7f67;
+      border-radius: 14px;
+      outline: 1px solid #c9a86a;
+      outline-offset: -6px;
+      padding: 16px 20px;
+      box-shadow: 0 8px 20px rgba(63, 106, 79, 0.16);
+      font-family: var(--fm-font);
+    }
+    body.tight[data-theme="ghibli-botanical"] .card { box-shadow: none; }
+    [data-theme="ghibli-botanical"] .botanical-mark { display: inline; color: #3f6a4f; margin-left: 2px; }
+    [data-theme="ghibli-botanical"] .heart-badge {
+      background: radial-gradient(circle at 35% 30%, #b84a40, #7c2822);
+      border-radius: 50%;
+      border: 2px solid #e6c687;
+      box-shadow: 0 0 0 2px #fbf6ec, 0 0 0 3px #c9a86a;
+    }
+    [data-theme="ghibli-botanical"] .title { color: #3f6a4f; font-style: italic; letter-spacing: 0.04em; }
+    [data-theme="ghibli-botanical"] .total { color: #2f2419; font-family: var(--fm-font); }
+    [data-theme="ghibli-botanical"] .viewers { background: #eef3ec; color: #3f6a4f; border: 1px solid #c9a86a; border-radius: 999px; }
+    [data-theme="ghibli-botanical"] .bar-track {
+      background: #efe5d2; border: 1.5px solid #b08946; border-radius: 999px; padding: 2px;
+    }
+    [data-theme="ghibli-botanical"] .bar-fill {
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3f6a4f 0%, #6b9a72 58%, #c9a86a 100%);
+    }
+    [data-theme="ghibli-botanical"] .top-likers { border-top: 1px dashed #b08946; }
+    [data-theme="ghibli-botanical"] .tl-row {
+      background: rgba(255, 255, 255, 0.65); border-bottom: 1px dotted #c9a86a; border-radius: 4px;
+    }
+    [data-theme="ghibli-botanical"] .tl-bar { background: #6b9a72; opacity: 0.16; }
+    [data-theme="ghibli-botanical"] .tl-rank { background: #eef3ec; color: #3f6a4f; border: 1px solid #c9a86a; border-radius: 50%; }
+    [data-theme="ghibli-botanical"] .tl-rank.is-top { background: #8f3a35; color: #fbf6ec; border-color: #e6c687; }
+    [data-theme="ghibli-botanical"] .tl-count { color: #3f6a4f; }
+
     .particle-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .p-heart { position: absolute; width: 22px; height: 22px; animation: floatUp 1.25s ease-out forwards; opacity: 0; }
     @keyframes floatUp {
@@ -278,13 +402,14 @@
   <div id="stage" class="stage">
     <div id="shell" class="card-shell">
       <div id="card" class="card">
+        <span class="eva-tape-top" aria-hidden="true"></span>
         <span class="hud-rail" aria-hidden="true"></span>
         <div class="top-row">
           <div class="title-wrap">
             <div id="heartBadge" class="heart-badge">
               <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
             </div>
-            <span id="titleWrapText" class="title"><span class="hud-prefix">//</span><span id="titleText">LIKE GOAL</span> <span class="sparkle-tag">✦</span></span>
+            <span id="titleWrapText" class="title"><span class="hud-prefix">//</span><span id="titleText">LIKE GOAL</span> <span class="sparkle-tag">✦</span><span class="botanical-mark" aria-hidden="true">❦</span></span>
           </div>
           <span id="viewerText" class="viewers"></span>
         </div>
@@ -339,6 +464,9 @@
     let cfg = {};
     let lang = 'id';
     let activeTheme = Forminge.THEMES['flork-mono'];
+    let resolvedAccent = { hex: '#111111', custom: false };
+    let resolvedBg = { hex: '#ffffff', custom: false };
+    let resolvedText = { hex: '#111111', custom: false };
     let current = { total: 0, goal: 10000, recent_liker: '', viewer_count: 0, top_likers: [] };
     let bumpTimer = null;
 
@@ -353,9 +481,39 @@
       stage.className = 'stage pos-' + effPos;
 
       const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.15, cfg.bg_opacity) : 0.96;
-      const baseBg = activeTheme.id === 'flork-mono' ? '#ffffff' : activeTheme.bg;
-      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(baseBg, op));
-      card.style.fontSize = Math.max(15, Math.min(28, cfg.font_size || 20)) + 'px';
+      resolvedBg = Forminge.resolveColor(cfg.bg_color, activeTheme.bg, '#ffffff', activeTheme.id);
+      resolvedText = Forminge.resolveColor(cfg.text_color, activeTheme.text, '#111111', activeTheme.id);
+      resolvedAccent = Forminge.resolveColor(cfg.accent_color, activeTheme.accent, '#111111', activeTheme.id);
+
+      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(resolvedBg.hex, op));
+      card.style.background = resolvedBg.custom ? Forminge.hexToRgba(resolvedBg.hex, op) : '';
+      card.style.color = resolvedText.custom ? resolvedText.hex : '';
+      [totalEl, unitEl, goalEl, remEl, recentEl, topLikersLabel, topLikersUnit].forEach((el) => {
+        el.style.color = resolvedText.custom ? resolvedText.hex : '';
+      });
+
+      if (resolvedAccent.custom) {
+        const ac = resolvedAccent.hex;
+        badge.style.background = ac;
+        badge.style.borderColor = ac;
+        titleEl.style.color = ac;
+        barFill.style.background = (activeTheme.id === 'pastel-anime' || activeTheme.id === 'ghibli-botanical')
+          ? ac
+          : `repeating-linear-gradient(-45deg, ${ac} 0 8px, rgba(255,255,255,0.22) 8px 14px)`;
+      } else {
+        badge.style.background = '';
+        badge.style.borderColor = '';
+        titleEl.style.color = '';
+        barFill.style.background = '';
+      }
+
+      if (typeof cfg.border_radius === 'number' && cfg.border_radius !== activeTheme.radius) {
+        card.style.borderRadius = cfg.border_radius + 'px';
+      } else {
+        card.style.borderRadius = '';
+      }
+
+      card.style.fontSize = Math.max(15, Math.min(48, cfg.font_size || 20)) + 'px';
 
       barTrack.style.height = Math.max(10, cfg.bar_height || 14) + 'px';
       barTrack.style.display = cfg.show_goal_bar === false ? 'none' : 'block';
@@ -390,20 +548,28 @@
         const bar = document.createElement('div');
         bar.className = 'tl-bar';
         bar.style.width = Math.max(4, Math.min(100, (Number(item.likes || 0) / maxLikes) * 100)) + '%';
+        if (resolvedAccent.custom) bar.style.background = resolvedAccent.hex;
 
         const rank = document.createElement('span');
         rank.className = idx === 0 ? 'tl-rank is-top' : 'tl-rank';
         rank.textContent = activeTheme.id === 'neon-cyber'
           ? String(idx + 1).padStart(2, '0')
           : (activeTheme.id === 'pastel-anime' ? String(idx + 1) : '#' + (idx + 1));
+        if (idx === 0 && resolvedAccent.custom) {
+          rank.style.background = resolvedAccent.hex;
+          rank.style.color = Forminge.isDarkHex(resolvedAccent.hex) ? '#ffffff' : '#111111';
+        }
 
         const name = document.createElement('span');
         name.className = 'tl-name';
         name.textContent = item.user || 'Viewer';
+        if (resolvedText.custom) name.style.color = resolvedText.hex;
 
         const count = document.createElement('span');
         count.className = 'tl-count';
         count.textContent = Forminge.formatNumber(Number(item.likes || 0));
+        if (resolvedAccent.custom) count.style.color = resolvedAccent.hex;
+        else if (resolvedText.custom) count.style.color = resolvedText.hex;
 
         row.appendChild(bar);
         row.appendChild(rank);
@@ -457,7 +623,7 @@
         el.setAttribute('class', 'p-heart');
         el.style.left = (rect.left + rect.width / 2 - 11 + (Math.random() * 24 - 12)) + 'px';
         el.style.top = (rect.top + 4) + 'px';
-        el.style.fill = activeTheme.accent || '#111111';
+        el.style.fill = resolvedAccent.hex || activeTheme.accent || '#111111';
         el.style.setProperty('--dx', (Math.random() * 48 - 24) + 'px');
         el.style.animationDelay = (i * 55) + 'ms';
         const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -466,6 +632,19 @@
         particles.appendChild(el);
         setTimeout(() => el.remove(), 1450);
       }
+    }
+
+    if (new URLSearchParams(window.location.search).get('preview') === '1') {
+      current.total = 3500;
+      current.goal = 10000;
+      current.recent_liker = '';
+      current.viewer_count = 0;
+      current.top_likers = [];
+      applyConfig({
+        language: 'id',
+        themes: { global: new URLSearchParams(window.location.search).get('theme') || 'flork-mono' },
+        likes: { title: 'LIKE GOAL', goal: 10000, bg_opacity: 0.96, font_size: 20, bar_height: 14, position: 'top', show_goal_bar: true, show_top_likers: false }
+      });
     }
 
     Forminge.connectWS({

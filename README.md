@@ -11,7 +11,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/abdanyak/forminge-overlay/ci.yml?style=for-the-badge&label=CI)](https://github.com/abdanyak/forminge-overlay/actions)
 
 **Studio overlay stream ringan & modern berbasis Rust + Tauri v2 untuk TikTok Live, Valorant, Mobile Legends, dan Reactive Avatar.**  
-Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indonesia / English**, **3 tema CSS dengan struktur & bentuk notifikasi berbeda**, dan **auto-update bertanda tangan Ed25519**.
+Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indonesia / English**, **6 tema CSS dengan struktur & bentuk notifikasi berbeda** (termasuk 3 referensi anime), dan **auto-update bertanda tangan Ed25519**.
 
 [Download Installer Windows (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
 
@@ -19,12 +19,16 @@ Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indone
 
 ---
 
-## 3 Tema Overlay (Model, CSS & Bentuk Notifikasi Berbeda)
+## 6 Tema Overlay (Model, CSS & Bentuk Notifikasi Berbeda)
 
 Bukan sekadar ganti warna — setiap tema memiliki **struktur kartu, tipografi, progress bar, animasi masuk, dan bentuk notifikasi yang benar-benar berbeda**. Bisa diterapkan ke **seluruh overlay sekaligus** maupun **satuan per overlay** secara real-time tanpa refresh OBS.
 
 <p align="center">
-  <img src="docs/images/themes-showcase.png" alt="Perbandingan 3 Tema Overlay Forminge" width="100%" />
+  <img src="docs/images/themes-showcase.png" alt="Tema 1-3: Flork Comic Sticker, Cyber HUD Tactical, Pastel Ribbon Cloud" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/images/themes-anime-showcase.png" alt="Tema 4-6 (Inspirasi Anime): Manga Shonen Action, Mecha Sync Unit, Botanical Stationery" width="100%" />
 </p>
 
 | Tema | Model Kartu | Bentuk Notifikasi | Progress Bar |
@@ -32,6 +36,9 @@ Bukan sekadar ganti warna — setiap tema memiliki **struktur kartu, tipografi, 
 | **Flork Comic Sticker** (`flork-mono`) | Stiker kertas tinta tebal `2.5px`, hard offset shadow, tag stiker miring | **Balon bicara komik** miring + tab `EVENT LIVE!` & ekor speech bubble | Belang diagonal hitam-abu |
 | **Cyber HUD Tactical** (`neon-cyber`) | Terminal sci-fi sudut **chamfer (`clip-path`)**, scanline CRT, rail laser kiri | **Banner HUD taktis** meluncur dari kiri + ikon heksagon & prefix `//` | Segmented LED cyan |
 | **Pastel Ribbon Cloud** (`pastel-anime`) | Kartu awan rounded `28px` + garis renda putus-putus & sparkle `✦`/`♡` | **Kartu vertikal tengah** dengan medali bulat melayang di atas & halo pink | Tabung permen glossy |
+| **Manga Shonen Action** (`manga-shonen`) | Panel manga miring (`skewX`), speedline & halftone, shadow merah tegas | **Hentakan panel aksi** miring + tab kuning `EVENT LIVE!` & ikon miring | Belang diagonal merah-kuning |
+| **Mecha Sync Unit** (`eva-mecha`) | Konsol kokpit ungu-obsidian, pita hazard oranye-hitam, retikel hijau neon | **Banner peringatan darurat** + pita hazard atas/bawah & rail vertikal `ALERT` | Gauge energi oranye-lime |
+| **Botanical Stationery** (`ghibli-botanical`) | Kertas perkamen bergaris hangat, serif klasik, border ganda sage-emas | **Surat segel lilin** (`❦`) dengan bingkai ganda & tipografi serif miring | Gradien sage-emas lembut |
 
 ---
 
@@ -135,7 +142,7 @@ Tambahkan **Browser Source** baru dengan latar transparan otomatis:
 | **Valorant Rank** | `http://127.0.0.1:3847/overlay/valorant` | Support mode `Card` / `Compact` / `Pill` |
 | **Mobile Legends Rank** | `http://127.0.0.1:3847/overlay/mlbb` | Badge PNG transparan + tracking bintang & W/L |
 
-> **Tip:** Tambahkan `?theme=flork-mono`, `?theme=neon-cyber`, atau `?theme=pastel-anime` pada URL overlay mana pun (gunakan `&theme=` jika sudah ada parameter `?` lain) untuk memaksa tema tertentu secara langsung.
+> **Tip:** Tambahkan `?theme=flork-mono`, `?theme=neon-cyber`, `?theme=pastel-anime`, `?theme=manga-shonen`, `?theme=eva-mecha`, atau `?theme=ghibli-botanical` pada URL overlay mana pun (gunakan `&theme=` jika sudah ada parameter `?` lain) untuk memaksa tema tertentu secara langsung.
 
 ---
 
@@ -188,8 +195,8 @@ cargo test --workspace
 Workflow `.github/workflows/release.yml` otomatis membangun installer NSIS `.exe` dan file `latest.json` bertanda tangan Ed25519 setiap kali tag versi (`v*`) di-push:
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 Pastikan GitHub Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` sudah dikonfigurasi di **Settings → Secrets and variables → Actions**.
@@ -201,7 +208,7 @@ Pastikan GitHub Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_P
 ```text
 crates/core/             # Engine Rust (Axum, WebSocket, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
 crates/core/assets/mlbb/ # 9 emblem PNG transparan Mobile Legends yang ditanam ke binary
-crates/core/overlays/    # Overlay HTML/CSS/JS ringan dengan 3 tema struktural berbeda
+crates/core/overlays/    # Overlay HTML/CSS/JS ringan dengan 6 tema struktural berbeda
 src/                     # Dashboard React + TypeScript + Vanilla CSS (gaya Flork B&W, ID/EN)
 src-tauri/               # Shell desktop Tauri v2 (Single Instance, System Tray, Auto-Updater)
 docs/images/             # Banner & tangkapan layar aplikasi untuk README

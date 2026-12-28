@@ -48,6 +48,33 @@ const THEME_LIST: ThemeMeta[] = [
     bgPreview: 'linear-gradient(135deg, #fce7f3 0%, #ede9fe 100%)',
     swatches: ['#fff4f8', '#ec4899', '#a855f7'],
   },
+  {
+    id: 'manga-shonen',
+    nameId: 'Manga Shonen Action',
+    nameEn: 'Manga Shonen Action',
+    descId: 'Gaya panel manga shonen: frame miring (skew), speedline & halftone, shadow merah tegas, tab kuning miring, dan notif hentakan aksi.',
+    descEn: 'Shonen manga panel: skewed ink frame, speedlines & halftone dots, crimson offset shadow, yellow action tag, and slam-in alerts.',
+    bgPreview: 'radial-gradient(rgba(10,10,10,0.16) 1.2px, #f4f4f5 1.2px) 0 0 / 10px 10px',
+    swatches: ['#fafafa', '#0a0a0a', '#dc2626'],
+  },
+  {
+    id: 'eva-mecha',
+    nameId: 'Mecha Sync Unit',
+    nameEn: 'Mecha Sync Unit',
+    descId: 'Gaya kokpit mecha anime: obsidian ungu gelap, pita hazard oranye-hitam, rail vertikal ALERT, retikel hijau neon, dan bar sinkronisasi.',
+    descEn: 'Mecha cockpit console: dark bio-violet obsidian, hazard caution stripes, vertical ALERT rail, lime reticle, and sync gauge.',
+    bgPreview: 'linear-gradient(135deg, #1b0f30 0%, #090612 100%)',
+    swatches: ['#110a1f', '#f97316', '#84cc16'],
+  },
+  {
+    id: 'ghibli-botanical',
+    nameId: 'Botanical Stationery',
+    nameEn: 'Botanical Stationery',
+    descId: 'Gaya surat anime fantasi/slice-of-life: kertas perkamen hangat, tipografi serif klasik, border ganda sage-emas, dan notif segel lilin.',
+    descEn: 'Fantasy/cozy stationery: warm cream parchment, classic serif type, double sage-brass border, and crimson wax-seal alert medallions.',
+    bgPreview: 'linear-gradient(135deg, #f5ecd9 0%, #e5ede2 100%)',
+    swatches: ['#fbf6ec', '#3f6a4f', '#8f3a35'],
+  },
 ];
 
 const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: string; labelEn: string }> = [
@@ -57,6 +84,33 @@ const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: str
   { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank' },
   { key: 'mlbb', labelId: 'Mobile Legends Rank', labelEn: 'Mobile Legends Rank' },
 ];
+
+const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string; radius: number }> = {
+  'flork-mono': { bg: '#ffffff', text: '#111111', accent: '#111111', radius: 10 },
+  'neon-cyber': { bg: '#070b18', text: '#e0f2fe', accent: '#22d3ee', radius: 0 },
+  'pastel-anime': { bg: '#fff4f8', text: '#581c59', accent: '#ec4899', radius: 28 },
+  'manga-shonen': { bg: '#fafafa', text: '#0a0a0a', accent: '#dc2626', radius: 0 },
+  'eva-mecha': { bg: '#110a1f', text: '#f5f3ff', accent: '#f97316', radius: 0 },
+  'ghibli-botanical': { bg: '#fbf6ec', text: '#2f2419', accent: '#3f6a4f', radius: 14 },
+};
+
+function applyPaletteToConfig(cfg: AppConfig, target: keyof Omit<ThemeConfig, 'global'> | 'all', themeId: ThemeId): AppConfig {
+  const p = THEME_PALETTES[themeId];
+  const next: AppConfig = { ...cfg };
+  if (target === 'all' || target === 'likes') {
+    next.likes = { ...next.likes, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+  }
+  if (target === 'all' || target === 'alerts') {
+    next.alerts = { ...next.alerts, bg_color: p.bg, text_color: p.text, border_radius: p.radius };
+  }
+  if (target === 'all' || target === 'valorant') {
+    next.valorant = { ...next.valorant, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+  }
+  if (target === 'all' || target === 'mlbb') {
+    next.mlbb = { ...next.mlbb, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+  }
+  return next;
+}
 
 export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
   const [themes, setThemes] = useState<ThemeConfig>(
@@ -83,7 +137,8 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
         mlbb: 'inherit',
       };
       setThemes(next);
-      await onSaveConfig({ ...config, themes: next });
+      const nextCfg = applyPaletteToConfig({ ...config, themes: next }, 'all', id);
+      await onSaveConfig(nextCfg);
       notify(
         lang === 'en'
           ? `Applied "${id}" to all overlays`
@@ -99,7 +154,9 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
     try {
       const next: ThemeConfig = { ...themes, [key]: val };
       setThemes(next);
-      await onSaveConfig({ ...config, themes: next });
+      const effectiveTheme: ThemeId = val === 'inherit' ? themes.global : val;
+      const nextCfg = applyPaletteToConfig({ ...config, themes: next }, key, effectiveTheme);
+      await onSaveConfig(nextCfg);
       notify(t(lang, 'saved'));
     } finally {
       setSaving(false);
@@ -110,11 +167,11 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
     <div className="page-inner">
       <div className="card stack">
         <div>
-          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (3 Distinct Models)' : 'Pilih Tema Keseluruhan (3 Model & CSS Berbeda)'}</div>
+          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (6 Distinct Models)' : 'Pilih Tema Keseluruhan (6 Model & CSS Berbeda)'}</div>
           <div className="card-desc">
             {lang === 'en'
               ? 'Each theme has a unique card structure, notification shape, progress bar style, typography, and entrance animation.'
-              : 'Setiap tema punya struktur kartu, bentuk notifikasi, model progress bar, tipografi, dan animasi yang benar-benar berbeda.'}
+              : 'Setiap tema (termasuk 3 tema inspirasi anime) punya struktur kartu, bentuk notifikasi, progress bar, tipografi, dan animasi yang berbeda.'}
           </div>
         </div>
 
@@ -123,6 +180,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
             const isActive = themes.global === theme.id;
             const alertBoxH = theme.id === 'pastel-anime' ? 116 : 86;
             const alertIframeH = theme.id === 'pastel-anime' ? 194 : 144;
+            const isDarkPreview = theme.id === 'neon-cyber' || theme.id === 'eva-mecha';
             return (
               <div
                 key={theme.id}
@@ -147,13 +205,13 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
                     overflow: 'hidden',
                   }}
                 >
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: theme.id === 'neon-cyber' ? '#67e8f9' : '#52525b' }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: theme.id === 'eva-mecha' ? '#fb923c' : isDarkPreview ? '#67e8f9' : '#52525b' }}>
                     {lang === 'en' ? 'Notification Shape' : 'Bentuk Notifikasi'}
                   </div>
                   <div style={{ width: '100%', height: alertBoxH, overflow: 'hidden', position: 'relative' }}>
                     <iframe
                       title={`${theme.id}-alert-preview`}
-                      src={`${API_BASE}/overlay/alerts?demo=1&muted=1&tight=1&theme=${theme.id}`}
+                      src={`${API_BASE}/overlay/alerts?demo=1&muted=1&tight=1&preview=1&theme=${theme.id}`}
                       style={{
                         width: 440,
                         height: alertIframeH,
@@ -168,7 +226,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
                   <div style={{ width: '100%', height: 118, overflow: 'hidden', position: 'relative' }}>
                     <iframe
                       title={`${theme.id}-likes-preview`}
-                      src={`${API_BASE}/overlay/likes?anchor=top&tight=1&theme=${theme.id}`}
+                      src={`${API_BASE}/overlay/likes?anchor=top&tight=1&preview=1&theme=${theme.id}`}
                       style={{
                         width: 440,
                         height: 196,
@@ -183,7 +241,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
                   <div style={{ width: '100%', height: 92, overflow: 'hidden', position: 'relative' }}>
                     <iframe
                       title={`${theme.id}-mlbb-preview`}
-                      src={`${API_BASE}/overlay/mlbb?tight=1&theme=${theme.id}`}
+                      src={`${API_BASE}/overlay/mlbb?tight=1&preview=1&theme=${theme.id}`}
                       style={{
                         width: 440,
                         height: 152,

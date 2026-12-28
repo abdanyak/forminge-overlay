@@ -65,6 +65,35 @@
     }
     [data-theme="pastel-anime"] .tag-heart { display: inline; color: #ec4899; margin: 0 4px; }
 
+    .tag-bang, .tag-sync, .tag-leaf { display: none; }
+
+    /* THEME 4: MANGA SHONEN STAMP */
+    [data-theme="manga-shonen"] .name-tag {
+      padding: 6px 20px; background: #fafafa; color: #0a0a0a;
+      border: 3px solid #0a0a0a; border-radius: 0;
+      transform: skewX(-8deg); box-shadow: 5px 5px 0 #dc2626;
+      font-family: var(--fm-font); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    [data-theme="manga-shonen"] .tag-bang { display: inline; color: #dc2626; margin-left: 4px; }
+
+    /* THEME 5: MECHA SYNC TAG */
+    [data-theme="eva-mecha"] .name-tag {
+      padding: 6px 18px 6px 22px; background: #110a1f; color: #84cc16;
+      border: 2px solid #84cc16; border-left: 8px solid #f97316; border-radius: 0;
+      font-family: var(--fm-font); text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    [data-theme="eva-mecha"] .tag-sync { display: inline; color: #f97316; margin-right: 4px; }
+
+    /* THEME 6: GHIBLI BOTANICAL BOOKMARK */
+    [data-theme="ghibli-botanical"] .name-tag {
+      padding: 6px 22px; background: #fbf6ec; color: #2f2419;
+      border: 2px solid #5f7f67; border-radius: 10px;
+      outline: 1px solid #c9a86a; outline-offset: -4px;
+      box-shadow: 0 6px 14px rgba(63, 106, 79, 0.18);
+      font-family: var(--fm-font); font-style: italic;
+    }
+    [data-theme="ghibli-botanical"] .tag-leaf { display: inline; color: #3f6a4f; margin: 0 5px; }
+
     body.tight .stage { padding: 0; gap: 6px; justify-content: flex-end; }
     body.tight .avatar-wrap { flex: 1; width: 100%; min-height: 0; }
     body.tight .avatar-wrap img { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -77,7 +106,7 @@
       <img id="avatarImg" src="/overlay/defaults/avatar-idle.png" alt="Reactive Avatar" />
     </div>
     <div id="nameTag" class="name-tag">
-      <span class="tag-prefix">COMMS //</span><span class="tag-heart">♡</span><span id="nameText"></span><span class="tag-heart">♡</span>
+      <span class="tag-prefix">COMMS //</span><span class="tag-sync">SYNC ●</span><span class="tag-heart">♡</span><span class="tag-leaf">❧</span><span id="nameText"></span><span class="tag-bang">!</span><span class="tag-leaf">❦</span><span class="tag-heart">♡</span>
     </div>
   </div>
   <script src="/overlay/shared.js"></script>

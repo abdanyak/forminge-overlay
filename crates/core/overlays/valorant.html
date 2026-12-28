@@ -94,6 +94,59 @@
     [data-theme="pastel-anime"] .bar-fill::after { content: ''; position: absolute; left: 4px; right: 4px; top: 1px; height: 35%; border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
     [data-theme="pastel-anime"] .wl-pill { background: #ffffff; border: 1.5px solid #fbcfe8; border-radius: 999px; color: #9d174d; }
     [data-theme="pastel-anime"] .peak { background: #f3e8ff; padding: 2px 8px; border-radius: 999px; color: #7e22ce; }
+
+    /* THEME 4: MANGA SHONEN PANEL */
+    .eva-tape-left { display: none; }
+    [data-theme="manga-shonen"] .widget-shell { padding: 10px 10px 8px 8px; }
+    [data-theme="manga-shonen"] .sticker-tag {
+      display: inline-block; position: absolute; top: 1px; right: 16px; z-index: 5;
+      background: #facc15; color: #0a0a0a; border: 2px solid #0a0a0a;
+      font-family: var(--fm-font); font-size: 0.54em; font-weight: 900; letter-spacing: 0.08em;
+      padding: 2px 8px; transform: skewX(-10deg); box-shadow: 2px 2px 0 #dc2626;
+    }
+    [data-theme="manga-shonen"] .widget {
+      background: repeating-conic-gradient(from -10deg at 16% 50%, rgba(10,10,10,0.06) 0deg 5deg, transparent 5deg 14deg), var(--fm-card-bg, #fafafa);
+      color: #0a0a0a; border: 3px solid #0a0a0a; border-radius: 0;
+      transform: skewX(-4deg); box-shadow: 5px 5px 0 #dc2626;
+    }
+    [data-theme="manga-shonen"] .content { transform: skewX(4deg); }
+    [data-theme="manga-shonen"] .icon-bay { background: #facc15; border: 2.5px solid #0a0a0a; padding: 2px; transform: rotate(-4deg); box-shadow: 2px 2px 0 #0a0a0a; }
+    [data-theme="manga-shonen"] .rr-val { color: #dc2626; font-family: var(--fm-font); }
+    [data-theme="manga-shonen"] .bar-track { background: #0a0a0a; border: 2px solid #0a0a0a; border-radius: 0; padding: 2px; height: 12px; }
+    [data-theme="manga-shonen"] .bar-fill { background: repeating-linear-gradient(-55deg, #dc2626 0 10px, #facc15 10px 16px); }
+    [data-theme="manga-shonen"] .wl-pill { background: #0a0a0a; color: #facc15; border-radius: 0; }
+
+    /* THEME 5: MECHA SYNC / UNIT-01 */
+    [data-theme="eva-mecha"] .widget {
+      background: linear-gradient(155deg, rgba(168,85,247,0.18) 0%, transparent 60%), var(--fm-card-bg, #110a1f);
+      color: #f5f3ff; border: 2px solid #84cc16; border-radius: 0;
+      font-family: var(--fm-font); padding-left: 22px; box-shadow: 0 0 14px rgba(168,85,247,0.3);
+    }
+    body.tight[data-theme="eva-mecha"] .widget { box-shadow: none; }
+    [data-theme="eva-mecha"] .eva-tape-left {
+      display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 8px;
+      background: repeating-linear-gradient(-45deg, #f97316 0 8px, #0b0714 8px 16px);
+    }
+    [data-theme="eva-mecha"] .icon-bay { background: #1e1033; border: 1.5px solid #84cc16; padding: 3px; outline: 1px solid rgba(249,115,22,0.55); outline-offset: -4px; }
+    [data-theme="eva-mecha"] .rr-val { color: #84cc16; }
+    [data-theme="eva-mecha"] .bar-track { background: #090612; border: 1.5px solid #84cc16; border-radius: 0; padding: 2px; height: 12px; }
+    [data-theme="eva-mecha"] .bar-fill { background: repeating-linear-gradient(-45deg, #f97316 0 9px, #84cc16 9px 14px, transparent 14px 16px); }
+    [data-theme="eva-mecha"] .wl-pill { background: #f97316; color: #0b0714; border-radius: 0; }
+
+    /* THEME 6: GHIBLI BOTANICAL PLAQUE */
+    [data-theme="ghibli-botanical"] .widget {
+      background: radial-gradient(circle at 90% 15%, rgba(201,168,106,0.16) 0%, transparent 45%), var(--fm-card-bg, #fbf6ec);
+      color: #2f2419; border: 2px solid #5f7f67; border-radius: 14px;
+      outline: 1px solid #c9a86a; outline-offset: -6px;
+      box-shadow: 0 8px 20px rgba(63,106,79,0.16); font-family: var(--fm-font);
+    }
+    body.tight[data-theme="ghibli-botanical"] .widget { box-shadow: none; }
+    [data-theme="ghibli-botanical"] .icon-bay { background: #eef3ec; border-radius: 50%; padding: 4px; border: 2px solid #c9a86a; }
+    [data-theme="ghibli-botanical"] .rr-val { color: #8f3a35; }
+    [data-theme="ghibli-botanical"] .bar-track { background: #efe5d2; border: 1.5px solid #b08946; border-radius: 999px; padding: 2px; height: 12px; }
+    [data-theme="ghibli-botanical"] .bar-fill { border-radius: 999px; background: linear-gradient(90deg, #3f6a4f 0%, #6b9a72 58%, #c9a86a 100%); }
+    [data-theme="ghibli-botanical"] .wl-pill { background: #eef3ec; color: #3f6a4f; border: 1px solid #c9a86a; border-radius: 999px; }
+    [data-theme="ghibli-botanical"] .peak { color: #7c5c26; }
   </style>
 </head>
 <body>
@@ -101,6 +154,7 @@
     <div id="shell" class="widget-shell">
       <span class="sticker-tag">VAL RANK</span>
       <div id="widget" class="widget">
+        <span class="eva-tape-left" aria-hidden="true"></span>
         <span class="hud-rail" aria-hidden="true"></span>
         <span class="sparkle-corner" aria-hidden="true">✦ ♡</span>
         <div class="icon-bay">
@@ -150,9 +204,22 @@
       const layout = cfg.layout || 'card';
       widget.className = 'widget layout-' + layout;
       const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.15, cfg.bg_opacity) : 0.96;
-      const baseBg = theme.id === 'flork-mono' ? '#ffffff' : theme.bg;
-      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(baseBg, op));
-      widget.style.fontSize = Math.max(15, Math.min(28, cfg.font_size || 20)) + 'px';
+      const bg = Forminge.resolveColor(cfg.bg_color, theme.bg, '#ffffff', theme.id);
+      const tx = Forminge.resolveColor(cfg.text_color, theme.text, '#111111', theme.id);
+      const ac = Forminge.resolveColor(cfg.accent_color, theme.accent, '#111111', theme.id);
+      document.documentElement.style.setProperty('--fm-card-bg', Forminge.hexToRgba(bg.hex, op));
+      widget.style.background = bg.custom ? Forminge.hexToRgba(bg.hex, op) : '';
+      widget.style.color = tx.custom ? tx.hex : '';
+      tierEl.style.color = tx.custom ? tx.hex : '';
+      riotEl.style.color = tx.custom ? tx.hex : '';
+      peakText.style.color = tx.custom ? tx.hex : '';
+      rrEl.style.color = ac.custom ? ac.hex : '';
+      barFill.style.background = ac.custom ? ac.hex : '';
+      wlWrap.style.borderColor = ac.custom ? ac.hex : '';
+      widget.style.borderRadius = (typeof cfg.border_radius === 'number' && cfg.border_radius !== theme.radius)
+        ? cfg.border_radius + 'px'
+        : '';
+      widget.style.fontSize = Math.max(15, Math.min(48, cfg.font_size || 20)) + 'px';
 
       iconEl.parentElement.style.display = cfg.show_rank_icon === false ? 'none' : 'grid';
       riotEl.style.display = (cfg.show_riot_id !== false && layout !== 'pill' && cfg.riot_name) ? 'block' : 'none';
