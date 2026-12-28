@@ -360,13 +360,22 @@ impl Default for ValorantOverlayConfig {
 pub struct MlbbOverlayConfig {
     pub nickname: String,
     pub server_id: String,
+    pub role_id: String,
+    pub sync_url: String,
+    pub auto_sync_enabled: bool,
+    pub auto_sync_interval_secs: u64,
+    pub target_stars: i32,
     pub show_rank_icon: bool,
     pub show_nickname: bool,
     pub show_stars: bool,
+    pub show_star_target: bool,
+    pub show_star_bar: bool,
     pub show_wl: bool,
     pub show_net_stars: bool,
     pub show_peak: bool,
     pub layout: String, // "card" | "compact" | "pill"
+    pub font_family: String, // "default" | "sans" | "mono" | "serif" | "display" | "rounded"
+    pub scale: f32,
     pub accent_color: String,
     pub bg_color: String,
     pub bg_opacity: f32,
@@ -380,17 +389,26 @@ impl Default for MlbbOverlayConfig {
         Self {
             nickname: String::new(),
             server_id: String::new(),
+            role_id: String::new(),
+            sync_url: String::new(),
+            auto_sync_enabled: false,
+            auto_sync_interval_secs: 60,
+            target_stars: 1000,
             show_rank_icon: true,
-            show_nickname: true,
+            show_nickname: false,
             show_stars: true,
+            show_star_target: true,
+            show_star_bar: true,
             show_wl: true,
-            show_net_stars: true,
-            show_peak: true,
+            show_net_stars: false,
+            show_peak: false,
             layout: "card".to_string(),
-            accent_color: "#111111".to_string(),
-            bg_color: "#ffffff".to_string(),
+            font_family: "default".to_string(),
+            scale: 1.0,
+            accent_color: "#f5c84b".to_string(),
+            bg_color: "#0e1526".to_string(),
             bg_opacity: 0.96,
-            text_color: "#111111".to_string(),
+            text_color: "#ffffff".to_string(),
             border_radius: 18,
             font_size: 20,
         }
@@ -400,7 +418,7 @@ impl Default for MlbbOverlayConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemeConfig {
-    pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical" | "bc-asta" | "bc-yuno" | "bc-yami"
+    pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical" | "bc-asta" | "bc-yuno" | "bc-yami" | "transparent-minimal"
     pub likes: String,    // "inherit" | theme id
     pub alerts: String,
     pub avatar: String,
@@ -623,7 +641,8 @@ fn sanitize_theme_id(id: &str, allow_inherit: bool) -> String {
         | "ghibli-botanical"
         | "bc-asta"
         | "bc-yuno"
-        | "bc-yami" => id.trim().to_string(),
+        | "bc-yami"
+        | "transparent-minimal" => id.trim().to_string(),
         "inherit" if allow_inherit => "inherit".to_string(),
         _ if allow_inherit => "inherit".to_string(),
         _ => "flork-mono".to_string(),
@@ -727,6 +746,15 @@ impl AppConfig {
         self.mlbb.bg_opacity = self.mlbb.bg_opacity.clamp(0.0, 1.0);
         self.mlbb.font_size = self.mlbb.font_size.clamp(12, 48);
         self.mlbb.border_radius = self.mlbb.border_radius.clamp(0, 64);
+        self.mlbb.target_stars = self.mlbb.target_stars.clamp(1, 100_000);
+        self.mlbb.scale = self.mlbb.scale.clamp(0.5, 2.5);
+        self.mlbb.auto_sync_interval_secs = self.mlbb.auto_sync_interval_secs.clamp(30, 3600);
+        self.mlbb.font_family = match self.mlbb.font_family.trim().to_ascii_lowercase().as_str() {
+            "sans" | "mono" | "serif" | "display" | "rounded" => {
+                self.mlbb.font_family.trim().to_ascii_lowercase()
+            }
+            _ => "default".to_string(),
+        };
 
         self.tts.alert_tts_volume = self.tts.alert_tts_volume.clamp(0.0, 1.0);
         self.tts.alert_tts_rate = self.tts.alert_tts_rate.clamp(0.6, 1.6);
@@ -814,4 +842,37 @@ pub fn default_data_dir() -> PathBuf {
 
 pub fn config_file_path(data_dir: &Path) -> PathBuf {
     data_dir.join("config.json")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizes_transparent_theme_and_mlbb_fields() {
+        let mut cfg = AppConfig::default();
+        cfg.themes.global = "transparent-minimal".to_string();
+        cfg.themes.mlbb = "transparent-minimal".to_string();
+        cfg.mlbb.target_stars = 999_999;
+        cfg.mlbb.scale = 9.0;
+        cfg.mlbb.font_family = "MONO".to_string();
+        cfg.sanitized();
+
+        assert_eq!(cfg.themes.global, "transparent-minimal");
+        assert_eq!(cfg.themes.mlbb, "transparent-minimal");
+        assert_eq!(cfg.mlbb.target_stars, 100_000);
+        assert_eq!(cfg.mlbb.scale, 2.5);
+        assert_eq!(cfg.mlbb.font_family, "mono");
+
+        cfg.themes.global = "unknown-theme".to_string();
+        cfg.mlbb.target_stars = 0;
+        cfg.mlbb.scale = 0.1;
+        cfg.mlbb.font_family = "comic-sans".to_string();
+        cfg.sanitized();
+
+        assert_eq!(cfg.themes.global, "flork-mono");
+        assert_eq!(cfg.mlbb.target_stars, 1);
+        assert_eq!(cfg.mlbb.scale, 0.5);
+        assert_eq!(cfg.mlbb.font_family, "default");
+    }
 }

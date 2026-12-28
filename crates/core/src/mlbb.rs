@@ -1,6 +1,8 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MlbbState {
     pub tier_id: u32,
     pub tier_name: String,
@@ -11,20 +13,26 @@ pub struct MlbbState {
     pub session_losses: u32,
     pub session_star_delta: i32,
     pub icon_url: String,
+    pub sync_status: String, // "idle" | "ok" | "unavailable" | "error"
+    pub sync_message: Option<String>,
+    pub last_synced: Option<DateTime<Utc>>,
 }
 
 impl Default for MlbbState {
     fn default() -> Self {
         Self {
-            tier_id: 4,
-            tier_name: "Epic".to_string(),
-            division: "III".to_string(),
-            stars: 3,
-            peak_tier_name: "Mythic".to_string(),
+            tier_id: 9,
+            tier_name: "Mythical Immortal".to_string(),
+            division: String::new(),
+            stars: 0,
+            peak_tier_name: "Mythical Immortal".to_string(),
             session_wins: 0,
             session_losses: 0,
             session_star_delta: 0,
-            icon_url: "/api/mlbb/badge/4".to_string(),
+            icon_url: "/api/mlbb/badge/9".to_string(),
+            sync_status: "idle".to_string(),
+            sync_message: None,
+            last_synced: None,
         }
     }
 }
@@ -42,6 +50,33 @@ pub fn tier_name_for_id(tier_id: u32) -> &'static str {
         8 => "Mythical Glory",
         9 => "Mythical Immortal",
         _ => "Epic",
+    }
+}
+
+pub fn tier_id_from_name(name: &str) -> Option<u32> {
+    let lower = name.trim().to_ascii_lowercase();
+    if lower.contains("immortal") {
+        Some(9)
+    } else if lower.contains("glory") {
+        Some(8)
+    } else if lower.contains("honor") {
+        Some(7)
+    } else if lower.contains("mythic") {
+        Some(6)
+    } else if lower.contains("legend") {
+        Some(5)
+    } else if lower.contains("epic") {
+        Some(4)
+    } else if lower.contains("grandmaster") || lower == "gm" {
+        Some(3)
+    } else if lower.contains("master") {
+        Some(2)
+    } else if lower.contains("elite") {
+        Some(1)
+    } else if lower.contains("warrior") {
+        Some(0)
+    } else {
+        None
     }
 }
 
@@ -115,6 +150,175 @@ pub fn set_manual_rank(
         }
     }
     state.icon_url = format!("/api/mlbb/badge/{clamped_tier}");
+}
+
+pub fn set_manual_wl(
+    state: &mut MlbbState,
+    session_wins: Option<u32>,
+    session_losses: Option<u32>,
+    session_star_delta: Option<i32>,
+) {
+    if let Some(w) = session_wins {
+        state.session_wins = w;
+    }
+    if let Some(l) = session_losses {
+        state.session_losses = l;
+    }
+    if let Some(d) = session_star_delta {
+        state.session_star_delta = d;
+    } else if session_wins.is_some() || session_losses.is_some() {
+        state.session_star_delta = state.session_wins as i32 - state.session_losses as i32;
+    }
+}
+
+pub fn apply_sync_json(state: &mut MlbbState, raw_json: &str) -> Result<Option<String>, String> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw_json).map_err(|e| format!("Respons JSON tidak valid: {e}"))?;
+    let root = val.get("data").unwrap_or(&val);
+
+    let tier_id = root
+        .get("tier_id")
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32)
+        .or_else(|| {
+            root.get("tier_name")
+                .or_else(|| root.get("rank"))
+                .and_then(|v| v.as_str())
+                .and_then(tier_id_from_name)
+        })
+        .unwrap_or(state.tier_id);
+    let division = root
+        .get("division")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let stars = root
+        .get("stars")
+        .or_else(|| root.get("star"))
+        .and_then(|v| v.as_i64())
+        .map(|v| v as i32)
+        .unwrap_or(state.stars);
+    let peak = root
+        .get("peak_tier_name")
+        .or_else(|| root.get("peak"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    set_manual_rank(state, tier_id, division, stars, peak);
+
+    let wins = root
+        .get("session_wins")
+        .or_else(|| root.get("wins"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    let losses = root
+        .get("session_losses")
+        .or_else(|| root.get("losses"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    if wins.is_some() || losses.is_some() {
+        set_manual_wl(state, wins, losses, None);
+    }
+
+    state.sync_status = "ok".to_string();
+    state.sync_message = Some("Rank MLBB berhasil disinkronkan dari endpoint JSON.".to_string());
+    state.last_synced = Some(Utc::now());
+
+    Ok(root
+        .get("nickname")
+        .or_else(|| root.get("name"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty()))
+}
+
+pub async fn sync_mlbb(ctx: &crate::state::AppContext) -> MlbbState {
+    let (role_id, server_id, sync_url) = {
+        let cfg = ctx.config.read().await;
+        (
+            cfg.mlbb.role_id.trim().to_string(),
+            cfg.mlbb.server_id.trim().to_string(),
+            cfg.mlbb.sync_url.trim().to_string(),
+        )
+    };
+
+    if sync_url.is_empty() {
+        let msg = "API resmi MLBB Academy (battlereport/*) ditutup Moonton pada 30 Juni 2026 (error 10407) dan belum ada REST API publik resmi untuk rank & bintang. Gunakan Edit Manual / +1 Win / +1 Lose, atau isi URL Sync JSON kustom jika Anda menjalankan bridge sendiri.".to_string();
+        let out = {
+            let mut s = ctx.state.write().await;
+            s.mlbb.sync_status = "unavailable".to_string();
+            s.mlbb.sync_message = Some(msg);
+            s.mlbb.clone()
+        };
+        ctx.broadcast(crate::state::WsMessage::Mlbb(out.clone()));
+        ctx.persist_session().await;
+        return out;
+    }
+
+    let url = sync_url
+        .replace("{role_id}", &role_id)
+        .replace("{server_id}", &server_id);
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        let out = {
+            let mut s = ctx.state.write().await;
+            s.mlbb.sync_status = "error".to_string();
+            s.mlbb.sync_message = Some("URL Sync MLBB harus diawali http:// atau https://".to_string());
+            s.mlbb.clone()
+        };
+        ctx.broadcast(crate::state::WsMessage::Mlbb(out.clone()));
+        return out;
+    }
+
+    let fetch_res = ctx.http_client.get(&url).send().await;
+    let out = match fetch_res {
+        Ok(resp) if resp.status().is_success() => match resp.text().await {
+            Ok(body) => {
+                let mut nick_update = None;
+                let next = {
+                    let mut s = ctx.state.write().await;
+                    match apply_sync_json(&mut s.mlbb, &body) {
+                        Ok(n) => nick_update = n,
+                        Err(e) => {
+                            s.mlbb.sync_status = "error".to_string();
+                            s.mlbb.sync_message = Some(e);
+                        }
+                    }
+                    s.mlbb.clone()
+                };
+                if let Some(nick) = nick_update {
+                    let mut cfg = ctx.config.write().await;
+                    if cfg.mlbb.nickname != nick {
+                        cfg.mlbb.nickname = nick;
+                        let _ = cfg.save_to_dir(&ctx.data_dir);
+                        let pub_cfg = cfg.to_public_overlay_json();
+                        drop(cfg);
+                        ctx.broadcast(crate::state::WsMessage::ConfigUpdated(pub_cfg));
+                    }
+                }
+                next
+            }
+            Err(e) => {
+                let mut s = ctx.state.write().await;
+                s.mlbb.sync_status = "error".to_string();
+                s.mlbb.sync_message = Some(format!("Gagal membaca respons sync: {e}"));
+                s.mlbb.clone()
+            }
+        },
+        Ok(resp) => {
+            let mut s = ctx.state.write().await;
+            s.mlbb.sync_status = "error".to_string();
+            s.mlbb.sync_message = Some(format!("Endpoint sync mengembalikan HTTP {}", resp.status()));
+            s.mlbb.clone()
+        }
+        Err(e) => {
+            let mut s = ctx.state.write().await;
+            s.mlbb.sync_status = "error".to_string();
+            s.mlbb.sync_message = Some(format!("Gagal menghubungi endpoint sync: {e}"));
+            s.mlbb.clone()
+        }
+    };
+    ctx.broadcast(crate::state::WsMessage::Mlbb(out.clone()));
+    ctx.persist_session().await;
+    out
 }
 
 pub fn embedded_mlbb_badge_png(tier_id: u32) -> Option<&'static [u8]> {
@@ -221,5 +425,23 @@ mod tests {
             assert!(bytes.len() > 20_000, "unexpectedly small PNG for tier {tier_id}");
         }
         assert!(embedded_mlbb_badge_png(2).is_none(), "Master falls back to SVG");
+    }
+
+    #[test]
+    fn manual_wl_and_sync_json_work() {
+        let mut s = MlbbState::default();
+        set_manual_wl(&mut s, Some(128), Some(72), None);
+        assert_eq!(s.session_wins, 128);
+        assert_eq!(s.session_losses, 72);
+        assert_eq!(s.session_star_delta, 56);
+
+        let payload = r#"{"data":{"tier_name":"Mythical Glory","stars":65,"wins":140,"losses":75,"nickname":"FajarPro"}}"#;
+        let nick = apply_sync_json(&mut s, payload).expect("sync parse ok");
+        assert_eq!(nick.as_deref(), Some("FajarPro"));
+        assert_eq!(s.tier_id, 8);
+        assert_eq!(s.stars, 65);
+        assert_eq!(s.session_wins, 140);
+        assert_eq!(s.session_losses, 75);
+        assert_eq!(s.sync_status, "ok");
     }
 }

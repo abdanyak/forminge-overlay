@@ -495,6 +495,31 @@
     [data-theme="bc-yami"] .tl-rank.is-top { background: #eab308; color: #08050f; border-color: #eab308; }
     [data-theme="bc-yami"] .tl-count { color: #eab308; }
 
+    /* =====================================================================
+       THEME 10: TRANSPARENT MINIMAL — Boxless Floating Text
+       ===================================================================== */
+    [data-theme="transparent-minimal"] .card {
+      background: transparent !important;
+      color: #ffffff;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      padding: 6px 4px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.95);
+    }
+    [data-theme="transparent-minimal"] .heart-badge { background: transparent; border: 0; box-shadow: none; }
+    [data-theme="transparent-minimal"] .heart-badge svg { fill: #f5c84b; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85)); }
+    [data-theme="transparent-minimal"] .title { color: #f5c84b; }
+    [data-theme="transparent-minimal"] .viewers { background: transparent; border: 0; color: rgba(255, 255, 255, 0.88); }
+    [data-theme="transparent-minimal"] .bar-track { background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; }
+    [data-theme="transparent-minimal"] .bar-fill { background: linear-gradient(90deg, #f59e0b 0%, #fde047 100%); border-radius: 999px; }
+    [data-theme="transparent-minimal"] .top-likers { border-top: 1px solid rgba(255, 255, 255, 0.25); }
+    [data-theme="transparent-minimal"] .tl-row { background: transparent; border: 0; }
+    [data-theme="transparent-minimal"] .tl-bar { background: rgba(245, 200, 75, 0.22); }
+    [data-theme="transparent-minimal"] .tl-rank { background: transparent; color: #f5c84b; border: 0; }
+    [data-theme="transparent-minimal"] .tl-count { color: #fde047; }
+
     .particle-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .p-heart { position: absolute; width: 22px; height: 22px; animation: floatUp 1.25s ease-out forwards; opacity: 0; }
     @keyframes floatUp {

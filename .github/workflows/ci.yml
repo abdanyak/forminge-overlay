@@ -7,26 +7,18 @@ on:
     branches: ["main"]
 
 jobs:
-  core-and-frontend:
+  pure-rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system deps for cpal (ALSA)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - name: Install system deps for cpal (ALSA) & eframe (X11/GL)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Rust unit tests (forminge-core)
+      - name: Rust unit tests (workspace)
         run: cargo test --workspace
 
-      - name: Install frontend dependencies
-        run: npm ci || npm install --no-audit --no-fund
-
-      - name: Type-check & build dashboard
-        run: npm run build
+      - name: Build pure Rust desktop binary (eframe/egui)
+        run: cargo build --release -p forminge-desktop

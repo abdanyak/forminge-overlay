@@ -89,6 +89,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/valorant/reset-session", post(valorant_reset_session))
         .route("/valorant/badge/{tier_id}", get(valorant_badge_svg))
         .route("/mlbb/manual", post(mlbb_manual))
+        .route("/mlbb/sync", post(mlbb_sync))
         .route("/mlbb/reset-session", post(mlbb_reset_session))
         .route("/mlbb/badge/{tier_id}", get(mlbb_badge_svg))
         .route("/simulator/fire", post(simulator_fire))
@@ -440,6 +441,9 @@ struct MlbbManualBody {
     tier_id: Option<u32>,
     division: Option<String>,
     peak_tier_name: Option<String>,
+    session_wins: Option<u32>,
+    session_losses: Option<u32>,
+    session_star_delta: Option<i32>,
 }
 
 async fn mlbb_manual(
@@ -463,6 +467,12 @@ async fn mlbb_manual(
                     stars,
                     body.peak_tier_name,
                 );
+                crate::mlbb::set_manual_wl(
+                    &mut s.mlbb,
+                    body.session_wins,
+                    body.session_losses,
+                    body.session_star_delta,
+                );
             }
             _ => {}
         }
@@ -470,6 +480,11 @@ async fn mlbb_manual(
     };
     ctx.broadcast(WsMessage::Mlbb(out.clone()));
     ctx.persist_session().await;
+    Json(serde_json::json!({ "mlbb": out }))
+}
+
+async fn mlbb_sync(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let out = crate::mlbb::sync_mlbb(&ctx).await;
     Json(serde_json::json!({ "mlbb": out }))
 }
 

@@ -2,15 +2,16 @@
 resolver = "2"
 members = [
     "crates/core",
+    "crates/desktop",
 ]
-# `src-tauri` is built with its own Cargo command / Tauri CLI so Linux CI & headless
-# core builds never require WebKitGTK dev headers unless building the desktop shell.
+# `src-tauri` is superseded by the 100% pure Rust `crates/desktop` (eframe/egui) app.
+# Excluded so Linux CI & headless builds never require WebKitGTK dev headers.
 exclude = [
     "src-tauri",
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 authors = ["abdanyak"]

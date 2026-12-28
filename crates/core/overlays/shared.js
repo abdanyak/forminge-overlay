@@ -172,9 +172,31 @@
       backdrop: 'blur(8px)',
       borderWidth: '2px',
     },
+    'transparent-minimal': {
+      id: 'transparent-minimal',
+      bg: 'transparent',
+      text: '#ffffff',
+      muted: 'rgba(255, 255, 255, 0.85)',
+      accent: '#f5c84b',
+      accent2: '#fde047',
+      border: 'transparent',
+      shadow: 'none',
+      pillBg: 'transparent',
+      trackBg: 'rgba(0, 0, 0, 0.48)',
+      radius: 0,
+      font: "'Segoe UI', 'Plus Jakarta Sans', system-ui, sans-serif",
+      barGradient: 'linear-gradient(90deg, #f59e0b 0%, #fde047 100%)',
+      badgeBg: 'transparent',
+      badgeColor: '#f5c84b',
+      backdrop: 'none',
+      borderWidth: '0px',
+    },
   };
 
   function hexToRgba(hex, alpha) {
+    if (!hex || String(hex).trim().toLowerCase() === 'transparent') {
+      return 'transparent';
+    }
     const clean = (hex || '#111419').replace('#', '').trim();
     let r = 17, g = 20, b = 25;
     if (clean.length === 3) {

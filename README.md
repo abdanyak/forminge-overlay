@@ -6,12 +6,12 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/abdanyak/forminge-overlay?style=for-the-badge&color=111111&label=Release)](https://github.com/abdanyak/forminge-overlay/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/abdanyak/forminge-overlay/releases/latest)
-[![Rust](https://img.shields.io/badge/Rust-Engine-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/core)
-[![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](src-tauri)
+[![100% Pure Rust](https://img.shields.io/badge/Desktop%20UI-100%25%20Pure%20Rust%20(egui)-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/desktop)
+[![No WebView](https://img.shields.io/badge/Zero-WebView2%20%7C%20HTML%20%7C%20JS-16a34a?style=for-the-badge)](crates/desktop)
 [![CI](https://img.shields.io/github/actions/workflow/status/abdanyak/forminge-overlay/ci.yml?style=for-the-badge&label=CI)](https://github.com/abdanyak/forminge-overlay/actions)
 
-**Studio overlay stream ringan & modern berbasis Rust + Tauri v2 untuk TikTok Live, Valorant, Mobile Legends, dan Reactive Avatar.**  
-Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indonesia / English**, **9 tema CSS dengan struktur & bentuk notifikasi berbeda** (termasuk Anime & **Black Clover**: Asta, Yuno, Capt. Yami), kustomisasi warna bebas di atas tema mana pun, dan **auto-update bertanda tangan Ed25519**.
+**Studio overlay stream 100% Pure Rust (`eframe`/`egui`) — tanpa WebView2, tanpa HTML/CSS/JS di aplikasi desktop.**  
+Dirancang dengan gaya monokrom **Flork**, **10 tema overlay** (termasuk Anime, **Black Clover**, dan **Transparan Tanpa Kotak**), **MLBB Rank Card** dengan **progress bar bintang 1000+**, dukungan **ID / EN**, **AI Baca Komentar Privat**, dan **single Windows installer (`.exe`)**.
 
 [Download Installer Windows (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
 
@@ -19,205 +19,130 @@ Didesain dengan UI minimalis hitam-putih ala **Flork**, dukungan **Bahasa Indone
 
 ---
 
-## 9 Tema Overlay (Model, CSS & Bentuk Notifikasi Berbeda)
+## v1.0.0 — Antarmuka Desktop 100% Pure Rust (Tanpa WebView2)
 
-Bukan sekadar ganti warna — setiap tema memiliki **struktur kartu, tipografi, progress bar, animasi masuk, dan bentuk notifikasi yang benar-benar berbeda**. Bisa diterapkan ke **seluruh overlay sekaligus** maupun **satuan per overlay** tanpa refresh OBS, dan **warna aksen / background / teks / kelengkungan sudut tetap bebas di-custom!**
+Mulai **v1.0.0**, aplikasi desktop **Forminge Overlay** (`crates/desktop`) dibangun ulang sepenuhnya memakai **`eframe` + `egui` + `glow`** (native Rust OpenGL) tanpa Tauri, tanpa Edge WebView2, dan tanpa HTML/CSS/JavaScript di antarmuka desktop — menghemat RAM secara signifikan dan membuka jendela secara instan.
+
+> *Catatan arsitektur:* Server lokal ringan `127.0.0.1:3847` di `forminge-core` tetap berjalan di background khusus untuk melayani endpoint **Browser Source** (`/overlay/*`) agar OBS Studio dan TikTok Live Studio dapat menampilkan overlay transparan secara real-time.
 
 <p align="center">
-  <img src="docs/images/themes-showcase.png" alt="Tema 1-3: Flork Comic Sticker, Cyber HUD Tactical, Pastel Ribbon Cloud" width="100%" />
+  <img src="docs/images/native-rust-dashboard.png" alt="Forminge Overlay Pure Rust Dashboard" width="49%" />
+  <img src="docs/images/native-rust-themes.png" alt="Galeri 10 Tema Native egui" width="49%" />
+</p>
+
+---
+
+## Mobile Legends (MLBB) Rank Overlay — Fitur Lengkap
+
+<p align="center">
+  <img src="docs/images/mlbb-rank.png" alt="Halaman MLBB Rank Pure Rust" width="100%" />
+</p>
+
+- **Progress Bar Bintang 1000+**: Tampilan kartu bersih dengan crest PNG transparan di kiri, judul tier emas, angka **`★ 500 / 1000`**, bar progres emas otomatis, dan baris **`WIN | LOSE`**.
+- **Edit Manual Lengkap**: Atur **Tier**, **Divisi**, **Bintang**, **Target Bintang**, **Peak Tier**, serta angka **WIN** dan **LOSE** secara langsung (plus tombol cepat `+1 WIN`, `+2 WIN`, `+1 LOSE`, `-1`, dan `Reset W/L`).
+- **10 Tema Overlay**: Termasuk mode **Transparan Tanpa Kotak (`transparent-minimal`)** agar teks dan crest mengambang langsung di atas gameplay.
+- **Gaya & Ukuran**: Pilihan `Font Family`, `Layout` (`card`/`compact`/`pill`), warna aksen/background/teks, opasitas, kelengkungan sudut, ukuran font, dan **Skala (`0.5×–2.5×`)** + preset 1-klik **Gelap Emas**.
+- **Posisi Bebas**: Tarik kartu MLBB ke mana saja di **Canvas Studio** dengan **Smart Magnetic Snap Guides** dan tombol panah presisi.
+- **Sinkron Otomatis (Catatan Jujur)**: Endpoint resmi **MLBB Academy (`battlereport/*`)** ditutup Moonton pada **30 Juni 2026 (`error 10407`)** dan belum ada REST API publik resmi untuk rank & bintang. Tersedia kolom **URL Sync JSON Kustom** jika Anda menjalankan bridge sendiri; jika kosong, gunakan Edit Manual / `+1 WIN` / `+1 LOSE`.
+
+<p align="center">
+  <img src="docs/images/mlbb-ranks.png" alt="Logo Rank Mobile Legends Embedded" width="100%" />
+</p>
+
+---
+
+## 10 Tema Overlay (Model, CSS & Bentuk Notifikasi Berbeda)
+
+<p align="center">
+  <img src="docs/images/themes-showcase.png" alt="Tema 1-3: Flork Mono, Neon Cyber, Pastel Anime" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/images/themes-anime-showcase.png" alt="Tema 4-6 (Inspirasi Anime): Manga Shonen Action, Mecha Sync Unit, Botanical Stationery" width="100%" />
+  <img src="docs/images/themes-anime-showcase.png" alt="Tema 4-6: Manga Shonen, EVA Mecha, Ghibli Botanical" width="100%" />
 </p>
 
 <p align="center">
   <img src="docs/images/themes-black-clover.png" alt="Tema 7-9 (Black Clover): Asta, Yuno, Capt. Yami" width="100%" />
 </p>
 
-| Tema | Model Kartu | Bentuk Notifikasi | Progress Bar |
-|---|---|---|---|
-| **Flork Comic Sticker** (`flork-mono`) | Stiker kertas tinta tebal `2.5px`, hard offset shadow, tag stiker miring | **Balon bicara komik** miring + tab `EVENT LIVE!` & ekor speech bubble | Belang diagonal hitam-abu |
-| **Cyber HUD Tactical** (`neon-cyber`) | Terminal sci-fi sudut **chamfer (`clip-path`)**, scanline CRT, rail laser kiri | **Banner HUD taktis** meluncur dari kiri + ikon heksagon & prefix `//` | Segmented LED cyan |
-| **Pastel Ribbon Cloud** (`pastel-anime`) | Kartu awan rounded `28px` + garis renda putus-putus & sparkle `✦`/`♡` | **Kartu vertikal tengah** dengan medali bulat melayang di atas & halo pink | Tabung permen glossy |
-| **Manga Shonen Action** (`manga-shonen`) | Panel manga miring (`skewX`), speedline & halftone, shadow merah tegas | **Hentakan panel aksi** miring + tab kuning `EVENT LIVE!` & ikon miring | Belang diagonal merah-kuning |
-| **Mecha Sync Unit** (`eva-mecha`) | Konsol kokpit ungu-obsidian, pita hazard oranye-hitam, retikel hijau neon | **Banner peringatan darurat** + pita hazard atas/bawah & rail vertikal `ALERT` | Gauge energi oranye-lime |
-| **Botanical Stationery** (`ghibli-botanical`) | Kertas perkamen bergaris hangat, serif klasik, border ganda sage-emas | **Surat segel lilin** (`❦`) dengan bingkai ganda & tipografi serif miring | Gradien sage-emas lembut |
-| **Asta • Anti-Magic Grimoire** (`bc-asta`) | Grimoire hitam hangus berpotongan sudut bilah, goresan merah crimson, tanda `♣` | **Tebasan grimoire** berpotongan diagonal + rail kiri merah & bar bergerigi | Belang diagonal crimson-hitam |
-| **Yuno • Four-Leaf Wind** (`bc-yuno`) | Golden Dawn emerald-putih-emas, bingkai ganda royal, ikon wajik 45° | **Pennant sayap angin** runcing kiri-kanan + ikon wajik emas `45°` | Gradien emerald-emas |
-| **Capt. Yami • Dark Magic** (`bc-yami`) | Void hitam pekat, bingkai emas Black Bulls, aura ungu gelap | **Dimension Slash** — retakan ungu-putih menyala memotong sisi atas kartu | Gradien void-ungu-emas |
+| Tema | ID | Karakteristik |
+|---|---|---|
+| **Flork Mono** | `flork-mono` | Kartu komik hitam-putih tegas, hard shadow (preset gelap-emas khusus MLBB) |
+| **Neon Cyber** | `neon-cyber` | HUD sudut chamfer, scanline CRT, aksen cyan-magenta |
+| **Pastel Anime** | `pastel-anime` | Kartu awan rounded `28px`, renda putus-putus, sparkle `✦`/`♡` |
+| **Manga Shonen** | `manga-shonen` | Panel manga miring, speedline, shadow merah aksi |
+| **EVA Mecha** | `eva-mecha` | Kokpit ungu gelap, strip hazard oranye, bingkai lime |
+| **Ghibli Botanical** | `ghibli-botanical` | Perkamen hangat, serif klasik, bingkai ganda sage-emas |
+| **Asta** | `bc-asta` | Grimoire anti-sihir hitam & tebasan crimson `♣` |
+| **Yuno** | `bc-yuno` | Golden Dawn emerald, putih, dan trim emas royal |
+| **Capt. Yami** | `bc-yami` | Void dimensi gelap ungu-hitam & pilar emas |
+| **Transparan (Tanpa Kotak)** | `transparent-minimal` | 100% tanpa kotak/background/border, drop-shadow tegas di atas game |
 
 ---
 
-## Fitur Utama
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>TikTok Live Like Counter + Top N Likers</h3>
-      <ul>
-        <li>Menghitung jumlah <strong>tap/like real-time</strong> + goal bar & jumlah penonton.</li>
-        <li>Leaderboard <strong>Top 1–10 Pemberi Like</strong> (default top 5), memanjang ke bawah dari jangkar atas (<code>?anchor=top</code>).</li>
-        <li>Simulasi multi-penonton langsung untuk pengujian tanpa harus live.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Live Alerts & Dropdown Gift TikTok Live</h3>
-      <ul>
-        <li>Event <strong>Join Live, Follow, Share, dan Gift</strong> (antrean FIFO anti-tumpuk).</li>
-        <li><strong>Gift Khusus (Custom Gift Alert)</strong> lengkap dengan pencarian dropdown langsung dari katalog live TikTok (<strong>850+ gift</strong> beserta ikon & diamond) + tombol <code>Update List Gift</code>.</li>
-        <li>Suara notifikasi WAV bawaan + upload suara custom (<code>MP3/WAV/OGG/M4A</code>).</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>AI Baca Alert & Baca Komentar Privat</h3>
-      <ul>
-        <li>Diputar langsung melalui engine audio native <strong>Rust (<code>rodio</code> + <code>cpal</code>)</strong> — tetap bunyi meski aplikasi diminimize ke System Tray.</li>
-        <li><strong>9 karakter suara AI</strong> tanpa API key: <code>Normal</code>, <code>Anime Imut</code>, <code>Anime JP</code>, <code>Soft / VTuber</code>, <code>Energik</code>, <code>Suara Berat</code>, <code>Boss / Demon</code>, <code>Robot / Mecha</code>, dan <code>Brian (EN)</code>.</li>
-        <li>Mode <strong>Baca Komentar Privat</strong> dengan pilihan perangkat output audio (headphone / Virtual Cable) agar tidak bocor ke penonton.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Reactive Avatar Tanpa Discord</h3>
-      <ul>
-        <li>Deteksi suara mikrofon langsung dari backend <strong>Rust (<code>cpal</code>)</strong> tanpa join Discord dan tanpa izin mic browser.</li>
-        <li>Bebas upload gambar <strong>Idle & Talking</strong> (<code>PNG/JPG/GIF/WebP</code>).</li>
-        <li>Nameplate menyesuaikan 3 tema aktif (stiker komik / HUD comms / ribbon cloud).</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Mobile Legends (MLBB) Rank Overlay</h3>
-      <ul>
-        <li>Logo rank <strong>PNG transparan resolusi tinggi</strong> yang ditanam langsung di aplikasi (<code>Warrior</code> hingga <code>Mythical Immortal</code>).</li>
-        <li>Kontrol cepat <code>+1 Win</code>, <code>+1 Lose</code>, Undo, Reset Sesi, auto-promosi Mythic (<code>25/50/100★</code>), serta editor manual Tier/Divisi/Bintang/Peak.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Valorant Rank Overlay</h3>
-      <ul>
-        <li>Integrasi <strong>HenrikDev API v3 MMR</strong> dengan ikon rank & fallback SVG offline.</li>
-        <li>Pelacakan otomatis <strong>W/L & delta RR sesi</strong>, plus tombol manual penuh.</li>
-        <li>Tiga pilihan layout: <code>Card</code>, <code>Compact</code>, dan <code>Pill</code>.</li>
-      </ul>
-    </td>
-  </tr>
-</table>
-
----
-
-## Galeri Tampilan
-
-### Mobile Legends Rank Crests (Embedded Transparent PNG)
+## Canvas Overlay Studio (`1920×1080` + Smart Magnetic Snap Guides)
 
 <p align="center">
-  <img src="docs/images/mlbb-ranks.png" alt="Logo Rank Mobile Legends Embedded" width="100%" />
+  <img src="docs/images/canvas-studio.png" alt="Canvas Overlay Studio Pure Rust" width="100%" />
 </p>
 
-> *Catatan: `Master` menggunakan fallback badge SVG sementara hingga ikon resminya ditambahkan.*
-
-### Canvas Overlay Studio (`1920×1080` + Smart Magnetic Snap Guides)
-
-Atur seluruh overlay secara manual di atas canvas kosong lengkap dengan preset resolusi (`1920×1080`, `1280×720`, vertikal `1080×1920`), **Smart Magnetic Snap Guides**, zoom presisi, dan auto-fit frame (`?tight=1`), lalu tempel cukup **1 URL `Semua Overlay`** di OBS / TikTok Live Studio.
-
-<p align="center">
-  <img src="docs/images/canvas-studio.png" alt="Canvas Overlay Studio" width="100%" />
-</p>
-
-### Kontrol Rank MLBB & AI Suara / Komentar Privat
-
-<p align="center">
-  <img src="docs/images/mlbb-rank.png" alt="Halaman MLBB Rank" width="49%" />
-  <img src="docs/images/voice-chat.png" alt="Halaman Suara & Chat AI TTS" width="49%" />
-</p>
+Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Valorant`, `MLBB`, `Avatar`) langsung di atas canvas transparan dengan **Smart Magnetic Snap Guides**, preset resolusi (`1920×1080`, `1280×720`, `1080×1920`, `720×1280`), zoom, resize handle, dan geser tombol panah (`Shift` = 10px), lalu tempel cukup **1 URL `/overlay/all`** di OBS / TikTok Live Studio.
 
 ---
 
 ## URL Browser Source (OBS / TikTok Live Studio)
 
-Tambahkan **Browser Source** baru dengan latar transparan otomatis:
-
 | Overlay | URL Default | Keterangan |
 |---|---|---|
 | **Semua Overlay** | `http://127.0.0.1:3847/overlay/all` | Gabungan seluruh widget sesuai tata letak Canvas Studio |
 | **Like Counter** | `http://127.0.0.1:3847/overlay/likes` | Tambahkan `?anchor=top` agar Top Likers memanjang ke bawah |
-| **Live Alerts** | `http://127.0.0.1:3847/overlay/alerts` | Tambahkan `?demo=1&muted=1` untuk pratinjau cepat |
-| **Reactive Avatar** | `http://127.0.0.1:3847/overlay/avatar` | Tidak memerlukan izin mic browser |
-| **Valorant Rank** | `http://127.0.0.1:3847/overlay/valorant` | Support mode `Card` / `Compact` / `Pill` |
-| **Mobile Legends Rank** | `http://127.0.0.1:3847/overlay/mlbb` | Badge PNG transparan + tracking bintang & W/L |
+| **Live Alerts** | `http://127.0.0.1:3847/overlay/alerts` | Join, Follow, Share, Gift + Gift Khusus (katalog 850+ gift live) |
+| **Reactive Avatar** | `http://127.0.0.1:3847/overlay/avatar` | Deteksi mic via Rust (`cpal`), tanpa Discord |
+| **Valorant Rank** | `http://127.0.0.1:3847/overlay/valorant` | HenrikDev API v3 MMR + manual W/L & RR |
+| **Mobile Legends Rank** | `http://127.0.0.1:3847/overlay/mlbb` | Badge PNG transparan, bar bintang `1000+`, `WIN | LOSE` |
 
-> **Tip:** Tambahkan `?theme=<id>` (`flork-mono`, `neon-cyber`, `pastel-anime`, `manga-shonen`, `eva-mecha`, `ghibli-botanical`, `bc-asta`, `bc-yuno`, `bc-yami`) pada URL overlay mana pun (gunakan `&theme=` jika sudah ada parameter `?` lain) untuk memaksa tema tertentu secara langsung.
+> **Tip:** Tambahkan `?theme=transparent-minimal` (atau salah satu dari 10 ID tema) pada URL overlay mana pun untuk memaksa tema langsung.
 
 ---
 
 ## Instalasi & Auto-Update
 
-1. Unduh **`Forminge.Overlay_x.x.x_x64-setup.exe`** terbaru dari halaman [**GitHub Releases**](https://github.com/abdanyak/forminge-overlay/releases/latest).
-2. Jalankan installer — aplikasi otomatis membuka jendela studio (dan hanya masuk **System Tray** saat Anda menekan tombol `X`).
-3. Untuk update berikutnya, cukup buka menu **Pengaturan → Cek Update** di dalam aplikasi. Update diverifikasi dengan tanda tangan kriptografis **Ed25519**.
-4. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`) dan bisa dibuka langsung lewat tombol **Buka Log** di Ringkasan.
-
-### Keamanan & Fitur Aplikasi Desktop
-- **Single Instance:** Mencegah aplikasi terbuka ganda secara tidak sengaja.
-- **Anti-XSS & Validasi Upload:** Teks penonton dirender via `textContent`; upload divalidasi ekstensi + magic bytes + UUID acak.
-- **Local-only Server:** Secara default hanya bind ke `127.0.0.1:3847`.
+1. Unduh **`Forminge.Overlay_x.x.x_x64-setup.exe`** terbaru dari [**GitHub Releases**](https://github.com/abdanyak/forminge-overlay/releases/latest).
+2. Jalankan installer — jendela studio langsung terbuka pada launch (hanya masuk **System Tray** saat menekan `X`).
+3. Fitur **Pengaturan → Cek Update** memeriksa rilis terbaru GitHub Releases dan dapat mengunduh & menjalankan installer terbaru langsung dari aplikasi (`latest.json` dengan SHA-256).
+4. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
 
 ---
 
-## Catatan Transparansi
-
-- **Koneksi TikTok Live** memakai [`piratetok-live-rs`](https://github.com/PirateTok/live-rs) (tidak resmi) dengan multi-source `ttwid` resolver & cache 30 menit agar koneksi lebih cepat dan tahan gagal `no ttwid cookie`.
-- **AI Suara TTS** memanfaatkan Google TTS (`id`/`en`/`ja`), StreamElements `Brian` (`en`), serta pemrosesan DSP **pitch-shift & ring-mod** langsung di Rust (gratis tanpa API key).
-- **Rank MLBB** memakai tombol cepat & input manual karena Mobile Legends belum menyediakan API rank publik gratis yang stabil.
-- **Valorant API** memakai HenrikDev v3 MMR (API key gratis opsional; kontrol manual selalu tersedia).
-
----
-
-## Menjalankan Mode Development
+## Development & Build
 
 ```bash
-# 1. Build frontend React
-npm install
-npm run build
-
-# 2. Jalankan server Rust (melayani API + WebSocket + Overlay + Dashboard dist/)
-cargo run --bin forminge-server
-```
-
-Buka `http://127.0.0.1:3847` di browser.
-
-### Menjalankan Unit Tests
-
-```bash
+# Unit tests (core + desktop workspace)
 cargo test --workspace
+
+# Jalankan aplikasi desktop 100% Pure Rust
+cargo run --release -p forminge-desktop
 ```
 
----
+### Rilis Installer Windows Otomatis
 
-## Rilis Installer Windows Otomatis (GitHub Actions)
-
-Workflow `.github/workflows/release.yml` otomatis membangun installer NSIS `.exe` dan file `latest.json` bertanda tangan Ed25519 setiap kali tag versi (`v*`) di-push:
+Push tag versi (`v*`) untuk memicu `.github/workflows/release.yml` (compile `FormingeOverlay.exe` + paket tunggal NSIS `.exe` + `latest.json`):
 
 ```bash
-git tag v0.6.0
-git push origin v0.6.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
-
-Pastikan GitHub Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` sudah dikonfigurasi di **Settings → Secrets and variables → Actions**.
 
 ---
 
 ## Struktur Proyek
 
 ```text
-crates/core/             # Engine Rust (Axum, WebSocket, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
+crates/core/             # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
 crates/core/assets/mlbb/ # 9 emblem PNG transparan Mobile Legends yang ditanam ke binary
-crates/core/overlays/    # Overlay HTML/CSS/JS ringan dengan 9 tema struktural berbeda
-src/                     # Dashboard React + TypeScript + Vanilla CSS (gaya Flork B&W, ID/EN)
-src-tauri/               # Shell desktop Tauri v2 (Single Instance, System Tray, Auto-Updater)
+crates/core/overlays/    # Browser Source overlay endpoints (10 tema struktural) untuk OBS/TikTok Live Studio
+crates/desktop/          # UI Desktop 100% Pure Rust (eframe/egui, zero WebView/HTML/CSS/JS, Single Instance, Win32 Tray)
+installer/forminge.nsi   # Script single-file NSIS installer Windows (tanpa WebView2)
 docs/images/             # Banner & tangkapan layar aplikasi untuk README
-.github/workflows/       # CI (test + build) & rilis installer Windows otomatis
+.github/workflows/       # CI (pure Rust test + build) & rilis installer Windows otomatis
 ```
