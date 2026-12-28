@@ -400,7 +400,7 @@ impl Default for MlbbOverlayConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemeConfig {
-    pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical"
+    pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical" | "bc-asta" | "bc-yuno" | "bc-yami"
     pub likes: String,    // "inherit" | theme id
     pub alerts: String,
     pub avatar: String,
@@ -620,7 +620,10 @@ fn sanitize_theme_id(id: &str, allow_inherit: bool) -> String {
         | "pastel-anime"
         | "manga-shonen"
         | "eva-mecha"
-        | "ghibli-botanical" => id.trim().to_string(),
+        | "ghibli-botanical"
+        | "bc-asta"
+        | "bc-yuno"
+        | "bc-yami" => id.trim().to_string(),
         "inherit" if allow_inherit => "inherit".to_string(),
         _ if allow_inherit => "inherit".to_string(),
         _ => "flork-mono".to_string(),

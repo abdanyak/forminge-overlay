@@ -75,6 +75,33 @@ const THEME_LIST: ThemeMeta[] = [
     bgPreview: 'linear-gradient(135deg, #f5ecd9 0%, #e5ede2 100%)',
     swatches: ['#fbf6ec', '#3f6a4f', '#8f3a35'],
   },
+  {
+    id: 'bc-asta',
+    nameId: 'Asta • Anti-Magic Grimoire',
+    nameEn: 'Asta • Anti-Magic Grimoire',
+    descId: 'Black Clover (Asta): grimoire hitam hangus berpotongan sudut bilah, goresan merah crimson, tanda ♣, bar tebasan diagonal, & notif slash.',
+    descEn: 'Black Clover (Asta): charred grimoire with notched blade corners, crimson energy slashes, ♣ mark, jagged anti-magic bar, & slash alert.',
+    bgPreview: 'linear-gradient(135deg, #1d0c0e 0%, #090608 100%)',
+    swatches: ['#141114', '#dc2626', '#7f1d1d'],
+  },
+  {
+    id: 'bc-yuno',
+    nameId: 'Yuno • Four-Leaf Wind',
+    nameEn: 'Yuno • Four-Leaf Wind',
+    descId: 'Black Clover (Yuno): nuansa Golden Dawn emerald-putih-emas, bingkai ganda royal, ikon wajik 45°, & notif pennant sayap angin runcing.',
+    descEn: 'Black Clover (Yuno): Golden Dawn emerald-white-gold aesthetic, royal double frame, 45° diamond crest, & winged pennant wind alert.',
+    bgPreview: 'linear-gradient(135deg, #dcfce7 0%, #fef9c3 100%)',
+    swatches: ['#f2fbf7', '#10b981', '#d4af37'],
+  },
+  {
+    id: 'bc-yami',
+    nameId: 'Capt. Yami • Dark Magic',
+    nameEn: 'Capt. Yami • Dark Magic',
+    descId: 'Black Clover (Capt. Yami): void hitam pekat, retakan Dimension Slash ungu menyala di atas, bingkai emas kapten Black Bulls, & bar void-emas.',
+    descEn: 'Black Clover (Capt. Yami): abyssal void black, glowing violet Dimension Slash top rift, brushed gold Black Bulls trim, & void-gold bar.',
+    bgPreview: 'radial-gradient(circle at top right, #3b0764 0%, #06030b 75%)',
+    swatches: ['#08050f', '#9333ea', '#eab308'],
+  },
 ];
 
 const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: string; labelEn: string }> = [
@@ -92,6 +119,9 @@ const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string
   'manga-shonen': { bg: '#fafafa', text: '#0a0a0a', accent: '#dc2626', radius: 0 },
   'eva-mecha': { bg: '#110a1f', text: '#f5f3ff', accent: '#f97316', radius: 0 },
   'ghibli-botanical': { bg: '#fbf6ec', text: '#2f2419', accent: '#3f6a4f', radius: 14 },
+  'bc-asta': { bg: '#141114', text: '#f5f5f4', accent: '#dc2626', radius: 0 },
+  'bc-yuno': { bg: '#f2fbf7', text: '#0f3d32', accent: '#10b981', radius: 12 },
+  'bc-yami': { bg: '#08050f', text: '#f8f5ff', accent: '#eab308', radius: 2 },
 };
 
 function applyPaletteToConfig(cfg: AppConfig, target: keyof Omit<ThemeConfig, 'global'> | 'all', themeId: ThemeId): AppConfig {
@@ -167,11 +197,11 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
     <div className="page-inner">
       <div className="card stack">
         <div>
-          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (6 Distinct Models)' : 'Pilih Tema Keseluruhan (6 Model & CSS Berbeda)'}</div>
+          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (9 Distinct Models)' : 'Pilih Tema Keseluruhan (9 Model & CSS Berbeda)'}</div>
           <div className="card-desc">
             {lang === 'en'
-              ? 'Each theme has a unique card structure, notification shape, progress bar style, typography, and entrance animation.'
-              : 'Setiap tema (termasuk 3 tema inspirasi anime) punya struktur kartu, bentuk notifikasi, progress bar, tipografi, dan animasi yang berbeda.'}
+              ? 'Includes 3 classic styles, 3 anime genre styles, and 3 Black Clover themes (Asta, Yuno, Capt. Yami). Custom colors always work on top of any theme!'
+              : 'Termasuk 3 tema dasar, 3 tema inspirasi anime, dan 3 tema Black Clover (Asta, Yuno, Capt. Yami). Warna & sudut tetap bisa di-custom!'}
           </div>
         </div>
 
@@ -180,7 +210,18 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
             const isActive = themes.global === theme.id;
             const alertBoxH = theme.id === 'pastel-anime' ? 116 : 86;
             const alertIframeH = theme.id === 'pastel-anime' ? 194 : 144;
-            const isDarkPreview = theme.id === 'neon-cyber' || theme.id === 'eva-mecha';
+            const labelColor =
+              theme.id === 'eva-mecha'
+                ? '#fb923c'
+                : theme.id === 'bc-asta'
+                ? '#f87171'
+                : theme.id === 'bc-yami'
+                ? '#fde047'
+                : theme.id === 'neon-cyber'
+                ? '#67e8f9'
+                : theme.id === 'bc-yuno'
+                ? '#047857'
+                : '#52525b';
             return (
               <div
                 key={theme.id}
@@ -205,7 +246,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
                     overflow: 'hidden',
                   }}
                 >
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: theme.id === 'eva-mecha' ? '#fb923c' : isDarkPreview ? '#67e8f9' : '#52525b' }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: labelColor }}>
                     {lang === 'en' ? 'Notification Shape' : 'Bentuk Notifikasi'}
                   </div>
                   <div style={{ width: '100%', height: alertBoxH, overflow: 'hidden', position: 'relative' }}>

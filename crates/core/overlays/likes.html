@@ -390,6 +390,111 @@
     [data-theme="ghibli-botanical"] .tl-rank.is-top { background: #8f3a35; color: #fbf6ec; border-color: #e6c687; }
     [data-theme="ghibli-botanical"] .tl-count { color: #3f6a4f; }
 
+    /* =====================================================================
+       THEME 7: BLACK CLOVER • ASTA — Anti-Magic Grimoire Page
+       ===================================================================== */
+    .bc-clover, .yami-rift { display: none; }
+    [data-theme="bc-asta"] .card-shell {
+      padding: 2.5px;
+      background: linear-gradient(135deg, #dc2626 0%, #450a0a 48%, #ef4444 100%);
+      clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+    }
+    [data-theme="bc-asta"] .card {
+      background:
+        repeating-linear-gradient(-32deg, rgba(220, 38, 38, 0.1) 0 2px, transparent 2px 14px),
+        linear-gradient(135deg, var(--fm-card-bg, #141114) 0%, #090608 100%);
+      color: #f5f5f4; border: 0; border-radius: 0; padding-left: 22px;
+      clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px));
+      font-family: var(--fm-font);
+    }
+    [data-theme="bc-asta"] .hud-rail { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #dc2626, #1c1917, #dc2626); }
+    [data-theme="bc-asta"] .bc-clover { display: inline; color: #ef4444; margin-right: 3px; }
+    [data-theme="bc-asta"] .heart-badge { background: #dc2626; border: 2px solid #ef4444; border-radius: 50%; box-shadow: 0 0 12px rgba(220, 38, 38, 0.5); }
+    [data-theme="bc-asta"] .title { color: #ef4444; font-style: italic; letter-spacing: 0.08em; }
+    [data-theme="bc-asta"] .total { color: #ffffff; text-shadow: 0 0 10px rgba(220, 38, 38, 0.35); }
+    [data-theme="bc-asta"] .viewers { background: #dc2626; color: #ffffff; border-radius: 0; transform: skewX(-10deg); }
+    [data-theme="bc-asta"] .bar-track { background: #090708; border: 1.5px solid #dc2626; border-radius: 0; padding: 2px; }
+    [data-theme="bc-asta"] .bar-fill { background: repeating-linear-gradient(-60deg, #dc2626 0 10px, #7f1d1d 10px 15px, #141114 15px 19px); }
+    [data-theme="bc-asta"] .top-likers { border-top: 2px solid #dc2626; }
+    [data-theme="bc-asta"] .tl-row { background: rgba(220, 38, 38, 0.12); border-left: 3px solid #dc2626; border-radius: 0; }
+    [data-theme="bc-asta"] .tl-bar { background: #dc2626; opacity: 0.25; }
+    [data-theme="bc-asta"] .tl-rank { background: #292524; color: #ef4444; border-radius: 0; }
+    [data-theme="bc-asta"] .tl-rank.is-top { background: #dc2626; color: #ffffff; }
+    [data-theme="bc-asta"] .tl-count { color: #fca5a5; }
+
+    /* =====================================================================
+       THEME 8: BLACK CLOVER • YUNO — Golden Dawn Wind Spirit Charter
+       ===================================================================== */
+    [data-theme="bc-yuno"] .card-shell { padding: 2px 3px 4px; }
+    [data-theme="bc-yuno"] .card {
+      background:
+        radial-gradient(circle at 88% 14%, rgba(52, 211, 153, 0.22) 0%, transparent 48%),
+        linear-gradient(155deg, var(--fm-card-bg, #f2fbf7) 0%, #e4f7ee 100%);
+      color: #0f3d32;
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      outline: 1.5px solid #d4af37;
+      outline-offset: -5px;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.22);
+      font-family: var(--fm-font);
+      padding: 16px 20px;
+    }
+    body.tight[data-theme="bc-yuno"] .card { box-shadow: none; }
+    [data-theme="bc-yuno"] .bc-clover { display: inline; color: #b8921f; margin-right: 3px; }
+    [data-theme="bc-yuno"] .heart-badge {
+      background: linear-gradient(135deg, #10b981, #d4af37);
+      border-radius: 4px; transform: rotate(45deg) scale(0.86);
+      border: 2px solid #ffffff; box-shadow: 0 0 0 1.5px #d4af37;
+    }
+    [data-theme="bc-yuno"] .heart-badge svg { transform: rotate(-45deg); }
+    [data-theme="bc-yuno"] .title { color: #047857; font-style: italic; letter-spacing: 0.08em; }
+    [data-theme="bc-yuno"] .viewers { background: #ffffff; color: #047857; border: 1.5px solid #d4af37; border-radius: 999px; }
+    [data-theme="bc-yuno"] .bar-track { background: #d8f3e6; border: 1.5px solid #10b981; border-radius: 999px; padding: 2px; }
+    [data-theme="bc-yuno"] .bar-fill { border-radius: 999px; background: linear-gradient(90deg, #059669 0%, #34d399 55%, #d4af37 100%); }
+    [data-theme="bc-yuno"] .top-likers { border-top: 1.5px solid #d4af37; }
+    [data-theme="bc-yuno"] .tl-row { background: rgba(255, 255, 255, 0.78); border: 1px solid #a7f3d0; border-radius: 999px; }
+    [data-theme="bc-yuno"] .tl-bar { background: linear-gradient(90deg, #10b981, #d4af37); opacity: 0.16; }
+    [data-theme="bc-yuno"] .tl-rank { background: #e6f7ef; color: #047857; border: 1px solid #d4af37; border-radius: 50%; }
+    [data-theme="bc-yuno"] .tl-rank.is-top { background: linear-gradient(135deg, #10b981, #d4af37); color: #ffffff; }
+    [data-theme="bc-yuno"] .tl-count { color: #047857; }
+
+    /* =====================================================================
+       THEME 9: BLACK CLOVER • CAPT. YAMI — Dark Magic Ledger
+       ===================================================================== */
+    [data-theme="bc-yami"] .card {
+      background:
+        radial-gradient(circle at 86% 18%, rgba(168, 85, 247, 0.24) 0%, transparent 55%),
+        var(--fm-card-bg, #08050f);
+      color: #f8f5ff;
+      border-left: 3px solid #eab308;
+      border-right: 3px solid #eab308;
+      border-top: 1px solid #9333ea;
+      border-bottom: 2.5px solid #eab308;
+      border-radius: 2px;
+      padding-top: 18px;
+      box-shadow: 0 0 20px rgba(147, 51, 234, 0.38);
+    }
+    body.tight[data-theme="bc-yami"] .card { box-shadow: none; }
+    [data-theme="bc-yami"] .yami-rift {
+      display: block; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+      background: linear-gradient(90deg, transparent 0%, #9333ea 25%, #f5d0fe 50%, #9333ea 75%, transparent 100%);
+      box-shadow: 0 0 10px #a855f7;
+    }
+    [data-theme="bc-yami"] .hud-prefix { display: inline; color: #c084fc; font-weight: 900; margin-right: 2px; }
+    [data-theme="bc-yami"] .heart-badge { background: #1c122d; border: 2px solid #eab308; border-radius: 50%; box-shadow: 0 0 10px rgba(168, 85, 247, 0.45); }
+    [data-theme="bc-yami"] .heart-badge svg { fill: #eab308; }
+    [data-theme="bc-yami"] .title { color: #eab308; letter-spacing: 0.14em; }
+    [data-theme="bc-yami"] .total { color: #ffffff; text-shadow: 0 0 12px rgba(168, 85, 247, 0.55); }
+    [data-theme="bc-yami"] .viewers { background: rgba(147, 51, 234, 0.28); color: #f5d0fe; border: 1px solid #eab308; border-radius: 2px; }
+    [data-theme="bc-yami"] .bar-track { background: #030206; border: 1px solid #eab308; border-radius: 2px; padding: 2px; }
+    [data-theme="bc-yami"] .bar-fill { background: linear-gradient(90deg, #581c87 0%, #a855f7 52%, #eab308 100%); }
+    [data-theme="bc-yami"] .top-likers { border-top: 1px solid rgba(234, 179, 8, 0.55); }
+    [data-theme="bc-yami"] .tl-row { background: rgba(147, 51, 234, 0.14); border-left: 2.5px solid #eab308; border-radius: 2px; }
+    [data-theme="bc-yami"] .tl-bar { background: linear-gradient(90deg, #9333ea, #eab308); opacity: 0.2; }
+    [data-theme="bc-yami"] .tl-rank { background: #1c122d; color: #eab308; border: 1px solid #9333ea; border-radius: 50%; }
+    [data-theme="bc-yami"] .tl-rank.is-top { background: #eab308; color: #08050f; border-color: #eab308; }
+    [data-theme="bc-yami"] .tl-count { color: #eab308; }
+
     .particle-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .p-heart { position: absolute; width: 22px; height: 22px; animation: floatUp 1.25s ease-out forwards; opacity: 0; }
     @keyframes floatUp {
@@ -402,6 +507,7 @@
   <div id="stage" class="stage">
     <div id="shell" class="card-shell">
       <div id="card" class="card">
+        <span class="yami-rift" aria-hidden="true"></span>
         <span class="eva-tape-top" aria-hidden="true"></span>
         <span class="hud-rail" aria-hidden="true"></span>
         <div class="top-row">
@@ -409,7 +515,7 @@
             <div id="heartBadge" class="heart-badge">
               <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
             </div>
-            <span id="titleWrapText" class="title"><span class="hud-prefix">//</span><span id="titleText">LIKE GOAL</span> <span class="sparkle-tag">✦</span><span class="botanical-mark" aria-hidden="true">❦</span></span>
+            <span id="titleWrapText" class="title"><span class="hud-prefix">//</span><span class="bc-clover" aria-hidden="true">♣</span><span id="titleText">LIKE GOAL</span> <span class="sparkle-tag">✦</span><span class="botanical-mark" aria-hidden="true">❦</span></span>
           </div>
           <span id="viewerText" class="viewers"></span>
         </div>

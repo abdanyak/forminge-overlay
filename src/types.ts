@@ -19,7 +19,10 @@ export type ThemeId =
   | 'pastel-anime'
   | 'manga-shonen'
   | 'eva-mecha'
-  | 'ghibli-botanical';
+  | 'ghibli-botanical'
+  | 'bc-asta'
+  | 'bc-yuno'
+  | 'bc-yami';
 export type ThemeOverride = 'inherit' | ThemeId;
 
 export interface ThemeConfig {

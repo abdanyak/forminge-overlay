@@ -46,7 +46,7 @@ export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.5.0');
+  const [version, setVersion] = useState('0.6.0');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);

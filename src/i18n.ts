@@ -11,7 +11,7 @@ const dict = {
     nav_mlbb: 'MLBB Rank',
     nav_simulator: 'Simulator',
     nav_settings: 'Pengaturan',
-    themes_desc: 'Pilih 6 tema visual dengan model & notifikasi berbeda, terapkan ke seluruh overlay atau satuan per overlay.',
+    themes_desc: 'Pilih 9 tema visual dengan model & notifikasi berbeda (termasuk Anime & Black Clover), terapkan global atau satuan.',
     mlbb_desc: 'Atur overlay rank Mobile Legends, jumlah bintang, serta kontrol cepat Win/Lose.',
 
     status_disconnected: 'Terputus',
@@ -289,7 +289,7 @@ const dict = {
     nav_mlbb: 'MLBB Rank',
     nav_simulator: 'Simulator',
     nav_settings: 'Settings',
-    themes_desc: 'Choose from 6 distinct overlay themes (incl. 3 anime-inspired styles) and apply globally or per overlay.',
+    themes_desc: 'Choose from 9 distinct overlay themes (incl. Anime & Black Clover styles) and apply globally or per overlay.',
     mlbb_desc: 'Configure the Mobile Legends rank overlay, star count, and quick Win/Lose controls.',
 
     status_disconnected: 'Disconnected',

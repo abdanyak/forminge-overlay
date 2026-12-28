@@ -94,6 +94,31 @@
     }
     [data-theme="ghibli-botanical"] .tag-leaf { display: inline; color: #3f6a4f; margin: 0 5px; }
 
+    .tag-asta, .tag-yuno, .tag-yami { display: none; }
+    [data-theme="bc-asta"] .name-tag {
+      padding: 6px 20px; background: #141114; color: #f5f5f4;
+      border: 2.5px solid #dc2626; border-radius: 0;
+      transform: skewX(-8deg); font-family: var(--fm-font); text-transform: uppercase;
+      box-shadow: 0 0 12px rgba(220,38,38,0.4);
+    }
+    [data-theme="bc-asta"] .tag-asta { display: inline; color: #ef4444; margin-right: 5px; }
+
+    [data-theme="bc-yuno"] .name-tag {
+      padding: 6px 24px; background: #f2fbf7; color: #0f3d32;
+      border: 0; border-radius: 0; font-family: var(--fm-font); font-style: italic;
+      clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+      box-shadow: 0 4px 12px rgba(16,185,129,0.28);
+    }
+    [data-theme="bc-yuno"] .tag-yuno { display: inline; color: #b8921f; margin: 0 4px; }
+
+    [data-theme="bc-yami"] .name-tag {
+      padding: 6px 20px; background: #08050f; color: #eab308;
+      border-top: 2px solid #a855f7; border-bottom: 2px solid #eab308;
+      border-left: 3px solid #eab308; border-right: 3px solid #eab308;
+      font-family: var(--fm-font); text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    [data-theme="bc-yami"] .tag-yami { display: inline; color: #c084fc; margin-right: 5px; }
+
     body.tight .stage { padding: 0; gap: 6px; justify-content: flex-end; }
     body.tight .avatar-wrap { flex: 1; width: 100%; min-height: 0; }
     body.tight .avatar-wrap img { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -106,7 +131,7 @@
       <img id="avatarImg" src="/overlay/defaults/avatar-idle.png" alt="Reactive Avatar" />
     </div>
     <div id="nameTag" class="name-tag">
-      <span class="tag-prefix">COMMS //</span><span class="tag-sync">SYNC ●</span><span class="tag-heart">♡</span><span class="tag-leaf">❧</span><span id="nameText"></span><span class="tag-bang">!</span><span class="tag-leaf">❦</span><span class="tag-heart">♡</span>
+      <span class="tag-prefix">COMMS //</span><span class="tag-sync">SYNC ●</span><span class="tag-asta">♣</span><span class="tag-yami">BULLS //</span><span class="tag-yuno">✦</span><span class="tag-heart">♡</span><span class="tag-leaf">❧</span><span id="nameText"></span><span class="tag-bang">!</span><span class="tag-leaf">❦</span><span class="tag-yuno">✦</span><span class="tag-heart">♡</span>
     </div>
   </div>
   <script src="/overlay/shared.js"></script>
