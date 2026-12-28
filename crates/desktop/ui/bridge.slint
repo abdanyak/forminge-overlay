@@ -105,6 +105,7 @@ export global Bridge {
     in-out property <string> avatar-name-tag: "";
 
     // Valorant config & live state
+    in-out property <image> val-badge-img;
     in-out property <string> val-tier-name: "Unranked";
     in-out property <int> val-rr: 0;
     in-out property <string> val-wins: "0";
@@ -128,6 +129,9 @@ export global Bridge {
     in-out property <image> mlbb-badge-img: @image-url("images/9_mythical_immortal.png");
     in-out property <string> mlbb-rank-label: "Mythical Immortal";
     in-out property <int> mlbb-tier-id: 9;
+    in-out property <bool> mlbb-is-mythic: true;
+    in-out property <int> mlbb-max-stars: 0;
+    in-out property <string> mlbb-star-pips: "";
     in-out property <int> mlbb-stars: 0;
     in-out property <int> mlbb-target-stars: 1000;
     in-out property <float> mlbb-star-progress: 0.0;
@@ -284,7 +288,6 @@ export global Bridge {
     callback tiktok-disconnect();
 
     callback apply-theme-global(string);
-    callback apply-theme-mlbb(string);
     callback save-theme-overrides();
 
     callback likes-adjust(int);

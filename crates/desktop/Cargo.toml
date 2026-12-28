@@ -31,7 +31,8 @@ chrono = "0.4"
 slint = { version = "1.19.1", default-features = false, features = [
     "compat-1-2",
     "backend-winit-x11",
-    "renderer-femtovg",
+    "renderer-software",
+    "software-renderer-path",
     "image-default-formats",
     "raw-window-handle-06",
 ] }
@@ -40,7 +41,8 @@ slint = { version = "1.19.1", default-features = false, features = [
 slint = { version = "1.19.1", default-features = false, features = [
     "compat-1-2",
     "backend-winit",
-    "renderer-femtovg",
+    "renderer-software",
+    "software-renderer-path",
     "image-default-formats",
     "raw-window-handle-06",
 ] }

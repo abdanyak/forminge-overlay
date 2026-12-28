@@ -142,18 +142,22 @@
     .peak { opacity: 0.72; font-size: 0.76em; margin-left: auto; font-weight: 700; }
 
     /* =====================================================================
-       THEME 1: FLORK / DEFAULT DARK-GOLD MLBB CARD
+       THEME 1: FLORK MONOCHROME (UNIFORM WITH ALL OVERLAYS)
        ===================================================================== */
-    [data-theme="flork-mono"] .widget-shell { padding: 0; }
+    [data-theme="flork-mono"] .widget-shell { padding: 4px 5px 5px 0; }
     [data-theme="flork-mono"] .sticker-tag { display: none; }
     [data-theme="flork-mono"] .widget {
-      background: var(--fm-card-bg, #0e1526); color: #ffffff;
-      border: 1.8px solid rgba(245, 200, 75, 0.72); border-radius: 18px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      background: var(--fm-card-bg, #ffffff); color: #111111;
+      border: 2.5px solid #111111; border-radius: 10px;
+      box-shadow: 5px 5px 0 #111111;
     }
     [data-theme="flork-mono"] .tier,
     [data-theme="flork-mono"] .star-glyph,
-    [data-theme="flork-mono"] .wl-label { color: #f5c84b; }
+    [data-theme="flork-mono"] .wl-label { color: #111111; }
+    [data-theme="flork-mono"] .star-target,
+    [data-theme="flork-mono"] .wl-sep { color: #52525b; }
+    [data-theme="flork-mono"] .bar-track { background: #ffffff; border: 2px solid #111111; }
+    [data-theme="flork-mono"] .bar-fill { background: repeating-linear-gradient(-45deg, #111111 0 8px, #52525b 8px 14px); box-shadow: none; }
     [data-theme="flork-mono"] .icon-bay { background: transparent; border: 0; }
     [data-theme="flork-mono"] .game-tag { display: none; }
 
@@ -404,9 +408,9 @@
 
       const isTransparent = activeTheme.id === 'transparent-minimal';
       const op = typeof cfg.bg_opacity === 'number' ? Math.max(0.0, cfg.bg_opacity) : 0.96;
-      const defaultBg = activeTheme.id === 'flork-mono' ? '#0e1526' : activeTheme.bg;
-      const defaultTx = activeTheme.id === 'flork-mono' ? '#ffffff' : activeTheme.text;
-      const defaultAc = activeTheme.id === 'flork-mono' ? '#f5c84b' : activeTheme.accent;
+      const defaultBg = activeTheme.bg;
+      const defaultTx = activeTheme.text;
+      const defaultAc = activeTheme.accent;
 
       const bgHex = (cfg.bg_color && /^#[0-9a-f]{3,6}$/i.test(cfg.bg_color)) ? cfg.bg_color : defaultBg;
       const txHex = (cfg.text_color && /^#[0-9a-f]{3,6}$/i.test(cfg.text_color)) ? cfg.text_color : defaultTx;
@@ -417,8 +421,8 @@
       const acResolved = Forminge.resolveColor(acHex, defaultAc, '#111111', activeTheme.id);
 
       document.documentElement.style.setProperty('--fm-card-bg', bgResolved.hex === 'transparent' ? 'transparent' : Forminge.hexToRgba(bgResolved.hex, op));
-      widget.style.background = isTransparent ? 'transparent' : (bgResolved.custom || activeTheme.id === 'flork-mono' ? Forminge.hexToRgba(bgResolved.hex, op) : '');
-      widget.style.borderColor = !isTransparent && (acResolved.custom || activeTheme.id === 'flork-mono') ? acResolved.hex : '';
+      widget.style.background = isTransparent ? 'transparent' : (bgResolved.custom ? Forminge.hexToRgba(bgResolved.hex, op) : '');
+      widget.style.borderColor = !isTransparent && acResolved.custom ? acResolved.hex : '';
       widget.style.color = txResolved.custom ? txResolved.hex : '';
       starCurrent.style.color = txResolved.custom ? txResolved.hex : '';
       starTarget.style.color = txResolved.custom ? txResolved.hex : '';
@@ -427,7 +431,7 @@
       nickEl.style.color = txResolved.custom ? txResolved.hex : '';
       peakText.style.color = txResolved.custom ? txResolved.hex : '';
 
-      const acOut = acResolved.custom || activeTheme.id === 'flork-mono' ? acResolved.hex : '';
+      const acOut = acResolved.custom ? acResolved.hex : '';
       tierEl.style.color = acOut;
       starGlyph.style.color = acOut;
       document.querySelectorAll('.wl-label').forEach((el) => el.style.color = acOut);
@@ -466,18 +470,41 @@
       reportSize();
     }
 
-    function renderMlbb() {
-      const rankLabel = mlbb.tier_id >= 6 || !mlbb.division ? mlbb.tier_name : `${mlbb.tier_name} ${mlbb.division}`;
-      tierEl.textContent = rankLabel || 'Mythical Immortal';
-      const baseIcon = mlbb.icon_url || `/api/mlbb/badge/${mlbb.tier_id ?? 9}`;
-      iconEl.src = baseIcon.includes('?') ? `${baseIcon}&v=2` : `${baseIcon}?v=2`;
+    function maxStarsForTier(tid) {
+      if (tid === 0) return 3;
+      if (tid === 1 || tid === 2) return 4;
+      if (tid >= 3 && tid <= 5) return 5;
+      return null;
+    }
 
+    function renderMlbb() {
+      const tid = Number(mlbb.tier_id ?? 9);
+      const rankLabel = tid >= 6 || !mlbb.division ? mlbb.tier_name : `${mlbb.tier_name} ${mlbb.division}`;
+      tierEl.textContent = rankLabel || 'Mythical Immortal';
+      const baseIcon = mlbb.icon_url || `/api/mlbb/badge/${tid}`;
+      iconEl.src = baseIcon.includes('?') ? `${baseIcon}&v=3` : `${baseIcon}?v=3`;
+
+      const maxS = maxStarsForTier(tid);
       const stars = Math.max(0, Number(mlbb.stars ?? 0));
-      const target = Math.max(1, Number(cfg.target_stars ?? 1000));
-      starCurrent.textContent = String(stars);
-      starTarget.textContent = `/ ${target}`;
-      const pct = Math.max(0, Math.min(100, (stars / target) * 100));
-      barFill.style.width = pct + '%';
+      if (maxS !== null) {
+        const clamped = Math.min(maxS, stars);
+        starGlyph.textContent = '★'.repeat(clamped) + '☆'.repeat(Math.max(0, maxS - clamped));
+        starGlyph.style.letterSpacing = '3px';
+        starCurrent.textContent = '';
+        starTarget.textContent = `(${clamped}/${maxS})`;
+        starTarget.style.display = cfg.show_stars !== false ? 'inline' : 'none';
+        barTrack.style.display = 'none';
+      } else {
+        starGlyph.textContent = '★';
+        starGlyph.style.letterSpacing = '0px';
+        const target = Math.max(1, Number(cfg.target_stars ?? 1000));
+        starCurrent.textContent = String(stars);
+        starTarget.textContent = `/ ${target}`;
+        starTarget.style.display = cfg.show_star_target !== false ? 'inline' : 'none';
+        barTrack.style.display = (cfg.show_star_bar !== false && (cfg.layout || 'card') !== 'pill') ? 'block' : 'none';
+        const pct = Math.max(0, Math.min(100, (stars / target) * 100));
+        barFill.style.width = pct + '%';
+      }
 
       if (cfg.nickname) nickEl.textContent = cfg.server_id ? `${cfg.nickname} (${cfg.server_id})` : cfg.nickname;
 

@@ -83,8 +83,9 @@ export const api = {
   manualValorant: (body: { action: string; rr_delta?: number; tier_id?: number; tier_name?: string; rr?: number }) =>
     req<{ valorant: ValorantState }>('/api/valorant/manual', { method: 'POST', body: JSON.stringify(body) }),
   resetValorantSession: () => req<{ valorant: ValorantState }>('/api/valorant/reset-session', { method: 'POST' }),
-  manualMlbb: (body: { action: string; stars?: number; tier_id?: number; division?: string; peak_tier_name?: string }) =>
+  manualMlbb: (body: { action: string; stars?: number; tier_id?: number; division?: string; peak_tier_name?: string; session_wins?: number; session_losses?: number }) =>
     req<{ mlbb: MlbbState }>('/api/mlbb/manual', { method: 'POST', body: JSON.stringify(body) }),
+  syncMlbb: () => req<{ mlbb: MlbbState }>('/api/mlbb/sync', { method: 'POST' }),
   resetMlbbSession: () => req<{ mlbb: MlbbState }>('/api/mlbb/reset-session', { method: 'POST' }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),

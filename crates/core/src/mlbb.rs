@@ -84,6 +84,26 @@ pub fn is_mythic_plus(tier_id: u32) -> bool {
     tier_id >= 6
 }
 
+/// Returns maximum stars per division for Warrior–Legend, or `None` for Mythic+ (unlimited stars).
+pub fn max_stars_for_tier(tier_id: u32) -> Option<i32> {
+    match tier_id {
+        0 => Some(3),      // Warrior III–I
+        1 | 2 => Some(4),  // Elite & Master IV–I
+        3..=5 => Some(5),  // Grandmaster, Epic, Legend V–I
+        _ => None,         // Mythic+ unlimited
+    }
+}
+
+/// Valid Roman divisions ordered lowest -> highest for a given tier.
+pub fn valid_divisions_for_tier(tier_id: u32) -> &'static [&'static str] {
+    match tier_id {
+        0 => &["III", "II", "I"],
+        1 | 2 => &["IV", "III", "II", "I"],
+        3..=5 => &["V", "IV", "III", "II", "I"],
+        _ => &[],
+    }
+}
+
 pub fn auto_mythic_tier_for_stars(stars: i32) -> u32 {
     if stars >= 100 {
         9
@@ -109,11 +129,57 @@ pub fn apply_match_result(state: &mut MlbbState, win: bool, star_delta: i32) {
     if win {
         state.session_wins = state.session_wins.saturating_add(1);
         state.session_star_delta = state.session_star_delta.saturating_add(magnitude);
-        state.stars = state.stars.saturating_add(magnitude);
+        for _ in 0..magnitude {
+            if let Some(max_s) = max_stars_for_tier(state.tier_id) {
+                if state.stars < max_s {
+                    state.stars += 1;
+                } else {
+                    let divs = valid_divisions_for_tier(state.tier_id);
+                    let pos = divs.iter().position(|&d| d == state.division.trim()).unwrap_or(0);
+                    if pos + 1 < divs.len() {
+                        state.division = divs[pos + 1].to_string();
+                        state.stars = 1;
+                    } else {
+                        let next_tier = (state.tier_id + 1).min(9);
+                        state.tier_id = next_tier;
+                        state.tier_name = tier_name_for_id(next_tier).to_string();
+                        let next_divs = valid_divisions_for_tier(next_tier);
+                        state.division = next_divs.first().copied().unwrap_or("").to_string();
+                        state.stars = 1;
+                        state.icon_url = format!("/api/mlbb/badge/{next_tier}");
+                    }
+                }
+            } else {
+                state.stars = state.stars.saturating_add(1);
+            }
+        }
     } else {
         state.session_losses = state.session_losses.saturating_add(1);
         state.session_star_delta = state.session_star_delta.saturating_sub(magnitude);
-        state.stars = (state.stars - magnitude).max(0);
+        for _ in 0..magnitude {
+            if let Some(_max_s) = max_stars_for_tier(state.tier_id) {
+                if state.stars > 0 {
+                    state.stars -= 1;
+                } else {
+                    let divs = valid_divisions_for_tier(state.tier_id);
+                    let pos = divs.iter().position(|&d| d == state.division.trim()).unwrap_or(0);
+                    if pos > 0 {
+                        state.division = divs[pos - 1].to_string();
+                        state.stars = max_stars_for_tier(state.tier_id).unwrap_or(3).saturating_sub(1);
+                    } else if state.tier_id > 0 {
+                        let prev_tier = state.tier_id - 1;
+                        state.tier_id = prev_tier;
+                        state.tier_name = tier_name_for_id(prev_tier).to_string();
+                        let prev_divs = valid_divisions_for_tier(prev_tier);
+                        state.division = prev_divs.last().copied().unwrap_or("").to_string();
+                        state.stars = max_stars_for_tier(prev_tier).unwrap_or(3).saturating_sub(1);
+                        state.icon_url = format!("/api/mlbb/badge/{prev_tier}");
+                    }
+                }
+            } else {
+                state.stars = (state.stars - 1).max(0);
+            }
+        }
     }
     if is_mythic_plus(state.tier_id) {
         let next_tier = auto_mythic_tier_for_stars(state.stars);
@@ -134,14 +200,20 @@ pub fn set_manual_rank(
     let clamped_tier = tier_id.min(9);
     state.tier_id = clamped_tier;
     state.tier_name = tier_name_for_id(clamped_tier).to_string();
-    state.stars = stars.clamp(0, 9999);
-    if is_mythic_plus(clamped_tier) {
-        state.division = String::new();
-    } else if let Some(d) = division {
-        state.division = match d.trim().to_ascii_uppercase().as_str() {
-            "I" | "II" | "III" | "IV" | "V" => d.trim().to_ascii_uppercase(),
-            _ => "III".to_string(),
+    if let Some(max_s) = max_stars_for_tier(clamped_tier) {
+        state.stars = stars.clamp(0, max_s);
+        let divs = valid_divisions_for_tier(clamped_tier);
+        let req = division
+            .map(|d| d.trim().to_ascii_uppercase())
+            .unwrap_or_else(|| state.division.trim().to_ascii_uppercase());
+        state.division = if divs.contains(&req.as_str()) {
+            req
+        } else {
+            divs.first().copied().unwrap_or("III").to_string()
         };
+    } else {
+        state.stars = stars.clamp(0, 9999);
+        state.division = String::new();
     }
     if let Some(peak) = peak_tier_name {
         let p = peak.trim();
@@ -325,6 +397,7 @@ pub fn embedded_mlbb_badge_png(tier_id: u32) -> Option<&'static [u8]> {
     match tier_id {
         0 => Some(include_bytes!("../assets/mlbb/0_warrior.png")),
         1 => Some(include_bytes!("../assets/mlbb/1_elite.png")),
+        2 => Some(include_bytes!("../assets/mlbb/2_master.png")),
         3 => Some(include_bytes!("../assets/mlbb/3_grandmaster.png")),
         4 => Some(include_bytes!("../assets/mlbb/4_epic.png")),
         5 => Some(include_bytes!("../assets/mlbb/5_legend.png")),
@@ -411,6 +484,32 @@ mod tests {
     }
 
     #[test]
+    fn warrior_to_legend_caps_stars_and_promotes() {
+        let mut s = MlbbState::default();
+        set_manual_rank(&mut s, 2, Some("III".into()), 500, None);
+        assert_eq!(s.tier_id, 2);
+        assert_eq!(s.division, "III");
+        assert_eq!(s.stars, 4, "Master capped at 4 stars");
+
+        apply_match_result(&mut s, true, 1);
+        assert_eq!(s.tier_id, 2);
+        assert_eq!(s.division, "II");
+        assert_eq!(s.stars, 1);
+
+        apply_match_result(&mut s, false, 1);
+        assert_eq!(s.stars, 0);
+        apply_match_result(&mut s, false, 1);
+        assert_eq!(s.division, "III");
+        assert_eq!(s.stars, 3);
+
+        set_manual_rank(&mut s, 5, Some("I".into()), 5, None);
+        apply_match_result(&mut s, true, 1);
+        assert_eq!(s.tier_id, 6);
+        assert_eq!(s.division, "");
+        assert_eq!(s.stars, 1);
+    }
+
+    #[test]
     fn renders_mlbb_badge_svg() {
         let svg = render_mlbb_badge_svg(9);
         assert!(svg.contains("<svg"));
@@ -419,12 +518,11 @@ mod tests {
 
     #[test]
     fn embedded_png_badges_valid() {
-        for tier_id in [0u32, 1, 3, 4, 5, 6, 7, 8, 9] {
+        for tier_id in 0u32..=9 {
             let bytes = embedded_mlbb_badge_png(tier_id).expect("embedded PNG expected");
             assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "invalid PNG for tier {tier_id}");
             assert!(bytes.len() > 20_000, "unexpectedly small PNG for tier {tier_id}");
         }
-        assert!(embedded_mlbb_badge_png(2).is_none(), "Master falls back to SVG");
     }
 
     #[test]

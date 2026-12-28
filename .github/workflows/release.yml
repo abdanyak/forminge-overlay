@@ -1,4 +1,4 @@
-name: Release Windows Installer
+name: Release Windows Installers
 
 on:
   push:
@@ -10,27 +10,32 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get.outputs.version }}
+      tag: ${{ steps.get.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: get
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [[ "$TAG" =~ ^v(.+)$ ]]; then
+            VER="${BASH_REMATCH[1]}"
+          else
+            VER="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER" >> "$GITHUB_OUTPUT"
+
+  build-slint-windows:
+    needs: meta
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Determine version
-        id: meta
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          if ($tag -match '^v(.+)$') {
-            $ver = $Matches[1]
-          } else {
-            $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
-          }
-          "version=$ver" >> $env:GITHUB_OUTPUT
-          "tag=v$ver" >> $env:GITHUB_OUTPUT
-
-      - name: Build pure Rust desktop app (zero WebView2)
+      - name: Build Slint pure Rust desktop app (zero WebView2)
         run: cargo build --release -p forminge-desktop
 
       - name: Ensure NSIS is installed
@@ -43,12 +48,11 @@ jobs:
           if (-not (Test-Path "$nsisDir\makensis.exe")) {
             throw "makensis.exe not found at $nsisDir"
           }
-          $nsisDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Package single Windows NSIS installer
+      - name: Package Slint Windows NSIS installer
         shell: pwsh
         run: |
-          $ver = "${{ steps.meta.outputs.version }}"
+          $ver = "${{ needs.meta.outputs.version }}"
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DVERSION=$ver" installer\forminge.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = "installer\Forminge.Overlay_${ver}_x64-setup.exe"
@@ -62,22 +66,79 @@ jobs:
             url = "https://github.com/abdanyak/forminge-overlay/releases/download/v${ver}/Forminge.Overlay_${ver}_x64-setup.exe"
           } | ConvertTo-Json -Depth 3
           Set-Content -Path "installer\latest.json" -Value $json -Encoding utf8
-          Write-Host "Built $exe ($size bytes, sha256=$hash)"
+          Write-Host "Built Slint $exe ($size bytes, sha256=$hash)"
 
-      - name: Publish GitHub Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slint-release-assets
+          path: |
+            installer/Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe
+            installer/latest.json
+
+  build-webview-windows:
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies & Tauri CLI
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save @tauri-apps/cli@^2
+
+      - name: Build Tauri v2 WebView2 Windows NSIS installer
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.meta.outputs.version }}"
+          npx tauri build --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $found = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $found) { throw "No NSIS setup exe produced by Tauri" }
+          New-Item -ItemType Directory -Force -Path "webview-out" | Out-Null
+          $dest = "webview-out\Forminge.Overlay.WebView_${ver}_x64-setup.exe"
+          Copy-Item -Path $found.FullName -Destination $dest -Force
+          $size = (Get-Item $dest).Length
+          Write-Host "Built WebView2 $dest ($size bytes)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webview-release-assets
+          path: webview-out/Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe
+
+  publish-release:
+    needs: [meta, build-slint-windows, build-webview-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish dual-edition GitHub Release
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: "Forminge Overlay ${{ steps.meta.outputs.tag }}"
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: "Forminge Overlay ${{ needs.meta.outputs.tag }}"
           body: |
-            100% pure Rust native desktop app (`Slint 1.19` / `femtovg` — zero WebView2, zero HTML/CSS/JS inside desktop UI).
-            Single Windows 10/11 installer (`.exe`) + `latest.json` (SHA-256).
-            OBS / TikTok Live Studio Browser Source URLs remain available at `http://127.0.0.1:3847/overlay/*`.
-            Diagnostic logs: `%APPDATA%\FormingeOverlay\logs\` (`app.log` and `crash.log`).
+            Dua edisi Windows 10/11 dalam satu rilis:
+            1. **Pure Rust (`Slint 1.19`)** — `Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe` (tanpa WebView2, ultra-hemat RAM, target < 150 MB).
+            2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
+
+            Pembaruan v${{ needs.meta.outputs.version }}:
+            - Logo **MLBB Master** transparan (`2_master.png`) + aturan bintang realistis **Warrior–Legend** (3/4/5★ per divisi & promosi otomatis).
+            - **26 logo rank Valorant PNG resmi** tertanam offline (`0` Unranked–Radiant).
+            - Hapus tombol `MLBB` pada kartu tema; `Pakai Semua` menyeragamkan seluruh overlay tanpa belang-belang.
+            - Optimasi memori (Slint software renderer, stack Tokio 512 KB, cache emblem terbatas, argumen hemat RAM WebView2).
+            - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
           prerelease: false
           files: |
-            installer/Forminge.Overlay_${{ steps.meta.outputs.version }}_x64-setup.exe
-            installer/latest.json
+            release-assets/Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe
+            release-assets/Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe
+            release-assets/latest.json

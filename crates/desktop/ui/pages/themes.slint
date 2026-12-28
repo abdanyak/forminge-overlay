@@ -135,19 +135,10 @@ component ThemePreviewCard inherits Rectangle {
             height: 34px;
         }
 
-        HorizontalLayout {
-            spacing: 8px;
-            PrimaryBtn {
-                height: 32px;
-                horizontal-stretch: 1;
-                text: Bridge.is-en ? "Apply All" : "Pakai Semua";
-                clicked => { Bridge.apply-theme-global(data.id); }
-            }
-            SecondaryBtn {
-                height: 32px;
-                text: "MLBB";
-                clicked => { Bridge.apply-theme-mlbb(data.id); }
-            }
+        PrimaryBtn {
+            height: 32px;
+            text: Bridge.is-en ? "Apply All" : "Pakai Semua";
+            clicked => { Bridge.apply-theme-global(data.id); }
         }
     }
 }

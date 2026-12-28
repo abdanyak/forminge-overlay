@@ -96,7 +96,27 @@ export component MlbbPage inherits VerticalLayout {
                             color: Bridge.mlbb-preview-accent;
                         }
 
-                        if Bridge.mlbb-show-stars : HorizontalLayout {
+                        if Bridge.mlbb-show-stars && !Bridge.mlbb-is-mythic : HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: Bridge.mlbb-star-pips;
+                                font-size: 24px;
+                                font-weight: 800;
+                                letter-spacing: 3px;
+                                color: Bridge.mlbb-preview-accent;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "(" + Bridge.mlbb-stars + "/" + Bridge.mlbb-max-stars + ")";
+                                font-size: 13.5px;
+                                font-weight: 700;
+                                color: Bridge.mlbb-preview-transparent ? #E2E8F0 : Bridge.mlbb-preview-text;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        if Bridge.mlbb-show-stars && Bridge.mlbb-is-mythic : HorizontalLayout {
                             spacing: 6px;
                             alignment: start;
                             Text {
@@ -122,7 +142,7 @@ export component MlbbPage inherits VerticalLayout {
                             }
                         }
 
-                        if Bridge.mlbb-show-bar : Rectangle {
+                        if Bridge.mlbb-show-bar && Bridge.mlbb-is-mythic : Rectangle {
                             height: 10px;
                             border-radius: 5px;
                             background: #00000099;
@@ -160,7 +180,7 @@ export component MlbbPage inherits VerticalLayout {
             alignment: space-between;
             SectionTitle { text: Bridge.is-en ? "WIN / LOSE Session Counter" : "Counter WIN / LOSE Sesi"; vertical-alignment: center; }
             Text {
-                text: Bridge.mlbb-rank-label + "  •  " + Bridge.mlbb-stars + "/" + Bridge.mlbb-target-stars + " ★  •  Net " + Bridge.mlbb-net-stars + "★";
+                text: Bridge.mlbb-rank-label + "  •  " + Bridge.mlbb-stars + "/" + (Bridge.mlbb-is-mythic ? Bridge.mlbb-target-stars : Bridge.mlbb-max-stars) + " ★  •  Net " + Bridge.mlbb-net-stars + "★";
                 font-size: 12px;
                 font-weight: 600;
                 color: Palette.muted;
@@ -193,16 +213,16 @@ export component MlbbPage inherits VerticalLayout {
                 }
             }
             if Bridge.mlbb-edit-tier-idx < 6 : VerticalLayout {
-                spacing: 4px; width: 82px;
+                spacing: 4px; width: 148px;
                 FieldLabel { text: Bridge.is-en ? "Div" : "Divisi"; }
                 ComboBox { model: ["I", "II", "III", "IV", "V"]; current-index <=> Bridge.mlbb-edit-div-idx; }
             }
             VerticalLayout {
                 spacing: 4px; width: 86px;
-                FieldLabel { text: Bridge.is-en ? "Stars" : "Bintang"; }
+                FieldLabel { text: Bridge.mlbb-edit-tier-idx < 6 ? (Bridge.is-en ? "Stars (cap)" : "Bintang (maks)") : (Bridge.is-en ? "Stars" : "Bintang"); }
                 ModernInput { text <=> Bridge.mlbb-edit-stars; }
             }
-            VerticalLayout {
+            if Bridge.mlbb-edit-tier-idx >= 6 : VerticalLayout {
                 spacing: 4px; width: 96px;
                 FieldLabel { text: "Target (1000+)"; }
                 ModernInput { text <=> Bridge.mlbb-edit-target; }
@@ -217,23 +237,37 @@ export component MlbbPage inherits VerticalLayout {
                 FieldLabel { text: "LOSE"; }
                 ModernInput { text <=> Bridge.mlbb-edit-losses; }
             }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
             VerticalLayout {
-                spacing: 4px; horizontal-stretch: 1;
+                spacing: 4px; width: 240px;
                 FieldLabel { text: "Peak"; }
                 ModernInput { text <=> Bridge.mlbb-edit-peak; }
             }
+            VerticalLayout {
+                alignment: end;
+                HorizontalLayout {
+                    spacing: 8px;
+                    PrimaryBtn {
+                        text: Bridge.is-en ? "Apply Rank & W/L" : "Terapkan Rank & W/L";
+                        clicked => { Bridge.mlbb-apply-manual(); }
+                    }
+                    SecondaryBtn {
+                        text: Bridge.is-en ? "Load Sample (500/1000)" : "Contoh 500/1000";
+                        clicked => { Bridge.mlbb-load-sample(); }
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
         }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            PrimaryBtn {
-                text: Bridge.is-en ? "Apply Rank & W/L" : "Terapkan Rank & W/L";
-                clicked => { Bridge.mlbb-apply-manual(); }
-            }
-            SecondaryBtn {
-                text: Bridge.is-en ? "Load Sample (500/1000)" : "Contoh 500/1000";
-                clicked => { Bridge.mlbb-load-sample(); }
-            }
+        if Bridge.mlbb-edit-tier-idx < 6 : Text {
+            text: Bridge.is-en
+                ? "Warrior uses 3★, Elite/Master 4★, Grandmaster–Legend 5★ per division (auto-promotes on +1 WIN)."
+                : "Warrior maks 3★, Elite/Master 4★, Grandmaster–Legend 5★ per divisi (naik/turun divisi otomatis saat +1 WIN/LOSE).";
+            font-size: 11.5px;
+            color: Palette.muted;
         }
     }
 

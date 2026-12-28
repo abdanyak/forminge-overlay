@@ -9,6 +9,7 @@ component CanvasWidgetBox inherits Rectangle {
     in property <color> box-bg;
     in property <color> box-fg;
     in property <bool> show-mlbb-badge: false;
+    in property <bool> show-val-badge: false;
     in property <float> wx;
     in property <float> wy;
     in property <float> ww;
@@ -37,6 +38,13 @@ component CanvasWidgetBox inherits Rectangle {
         if root.show-mlbb-badge : Image {
             source: Bridge.mlbb-badge-img;
             width: min(44px, max(20px, root.height - 12px));
+            height: self.width;
+            image-fit: contain;
+            y: (parent.height - self.height) / 2;
+        }
+        if root.show-val-badge : Image {
+            source: Bridge.val-badge-img;
+            width: min(42px, max(20px, root.height - 12px));
             height: self.width;
             image-fit: contain;
             y: (parent.height - self.height) / 2;
@@ -185,11 +193,11 @@ export component CanvasPage inherits VerticalLayout {
                 }
                 if Bridge.cv-val-vis : CanvasWidgetBox {
                     key: "valorant"; label: "VALORANT • " + Bridge.val-tier-name + " (" + Bridge.val-rr + " RR)";
-                    box-bg: #18181BE8; box-fg: #FFFFFF;
+                    box-bg: #18181BE8; box-fg: #FFFFFF; show-val-badge: true;
                     wx: Bridge.cv-val-x; wy: Bridge.cv-val-y; ww: Bridge.cv-val-w; wh: Bridge.cv-val-h; ws: Bridge.cv-val-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-mlbb-vis : CanvasWidgetBox {
-                    key: "mlbb"; label: Bridge.mlbb-rank-label + " ★ " + Bridge.mlbb-stars + "/" + Bridge.mlbb-target-stars;
+                    key: "mlbb"; label: Bridge.mlbb-rank-label + " ★ " + Bridge.mlbb-stars + "/" + (Bridge.mlbb-is-mythic ? Bridge.mlbb-target-stars : Bridge.mlbb-max-stars);
                     box-bg: #0C1426EC; box-fg: #FFFFFF; show-mlbb-badge: true;
                     wx: Bridge.cv-mlbb-x; wy: Bridge.cv-mlbb-y; ww: Bridge.cv-mlbb-w; wh: Bridge.cv-mlbb-h; ws: Bridge.cv-mlbb-s; zoom: Bridge.canvas-zoom;
                 }

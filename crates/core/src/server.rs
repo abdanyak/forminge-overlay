@@ -410,6 +410,16 @@ async fn valorant_reset_session(State(ctx): State<AppContext>) -> Json<serde_jso
 }
 
 async fn valorant_badge_svg(Path(tier_id): Path<u32>) -> Response {
+    if let Some(png) = crate::valorant::embedded_valorant_badge_png(tier_id) {
+        return (
+            [
+                (header::CONTENT_TYPE, "image/png"),
+                (header::CACHE_CONTROL, "public, max-age=86400"),
+            ],
+            png,
+        )
+            .into_response();
+    }
     (
         [
             (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),

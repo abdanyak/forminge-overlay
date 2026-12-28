@@ -13,31 +13,29 @@ interface Props {
 }
 
 const MLBB_TIERS = [
-  { id: 0, name: 'Warrior', hasDiv: true },
-  { id: 1, name: 'Elite', hasDiv: true },
-  { id: 2, name: 'Master', hasDiv: true },
-  { id: 3, name: 'Grandmaster', hasDiv: true },
-  { id: 4, name: 'Epic', hasDiv: true },
-  { id: 5, name: 'Legend', hasDiv: true },
-  { id: 6, name: 'Mythic', hasDiv: false },
-  { id: 7, name: 'Mythical Honor', hasDiv: false },
-  { id: 8, name: 'Mythical Glory', hasDiv: false },
-  { id: 9, name: 'Mythical Immortal', hasDiv: false },
+  { id: 0, name: 'Warrior', hasDiv: true, maxStars: 3, divs: ['III', 'II', 'I'] },
+  { id: 1, name: 'Elite', hasDiv: true, maxStars: 4, divs: ['IV', 'III', 'II', 'I'] },
+  { id: 2, name: 'Master', hasDiv: true, maxStars: 4, divs: ['IV', 'III', 'II', 'I'] },
+  { id: 3, name: 'Grandmaster', hasDiv: true, maxStars: 5, divs: ['V', 'IV', 'III', 'II', 'I'] },
+  { id: 4, name: 'Epic', hasDiv: true, maxStars: 5, divs: ['V', 'IV', 'III', 'II', 'I'] },
+  { id: 5, name: 'Legend', hasDiv: true, maxStars: 5, divs: ['V', 'IV', 'III', 'II', 'I'] },
+  { id: 6, name: 'Mythic', hasDiv: false, maxStars: 9999, divs: [] as string[] },
+  { id: 7, name: 'Mythical Honor', hasDiv: false, maxStars: 9999, divs: [] as string[] },
+  { id: 8, name: 'Mythical Glory', hasDiv: false, maxStars: 9999, divs: [] as string[] },
+  { id: 9, name: 'Mythical Immortal', hasDiv: false, maxStars: 9999, divs: [] as string[] },
 ];
-
-const DIVISIONS = ['V', 'IV', 'III', 'II', 'I'];
 
 export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
   const [draft, setDraft] = useState<MlbbOverlayConfig>(config.mlbb);
   const [saving, setSaving] = useState(false);
-  const [manualTier, setManualTier] = useState(mlbb.tier_id ?? 4);
+  const [manualTier, setManualTier] = useState(mlbb.tier_id ?? 9);
   const [manualDiv, setManualDiv] = useState(mlbb.division || 'III');
-  const [manualStars, setManualStars] = useState(mlbb.stars ?? 3);
-  const [manualPeak, setManualPeak] = useState(mlbb.peak_tier_name || 'Mythic');
+  const [manualStars, setManualStars] = useState(mlbb.stars ?? 0);
+  const [manualPeak, setManualPeak] = useState(mlbb.peak_tier_name || 'Mythical Immortal');
   const [starStep, setStarStep] = useState(1);
 
   const patch = (p: Partial<MlbbOverlayConfig>) => setDraft((prev) => ({ ...prev, ...p }));
-  const tierObj = MLBB_TIERS.find((x) => x.id === manualTier) || MLBB_TIERS[4];
+  const tierObj = MLBB_TIERS.find((x) => x.id === manualTier) || MLBB_TIERS[9];
 
   async function save() {
     setSaving(true);
@@ -50,14 +48,32 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
   }
 
   async function applyManual() {
+    const safeStars = tierObj.hasDiv ? Math.min(tierObj.maxStars, Math.max(0, manualStars)) : Math.max(0, manualStars);
+    const safeDiv = tierObj.hasDiv ? (tierObj.divs.includes(manualDiv) ? manualDiv : tierObj.divs[0]) : '';
+    setManualStars(safeStars);
+    setManualDiv(safeDiv);
     await api.manualMlbb({
       action: 'set',
       tier_id: manualTier,
-      division: tierObj.hasDiv ? manualDiv : '',
-      stars: manualStars,
+      division: safeDiv,
+      stars: safeStars,
       peak_tier_name: manualPeak,
     });
     notify(t(lang, 'saved'));
+  }
+
+  async function applyPresetGold() {
+    const nextMlbb: MlbbOverlayConfig = {
+      ...draft,
+      bg_color: '#0e1526',
+      text_color: '#ffffff',
+      accent_color: '#f5c84b',
+      border_radius: 18,
+      bg_opacity: 0.96,
+    };
+    setDraft(nextMlbb);
+    await onSaveConfig({ ...config, mlbb: nextMlbb });
+    notify(lang === 'en' ? 'Applied Dark Gold preset to MLBB' : 'Preset Gelap Emas diterapkan ke MLBB');
   }
 
   return (
@@ -70,22 +86,27 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                 <div className="card-title">{lang === 'en' ? 'Mobile Legends (MLBB) Rank Overlay' : 'Overlay Rank Mobile Legends (MLBB)'}</div>
                 <div className="card-desc">
                   {lang === 'en'
-                    ? 'Customize nickname, Server ID, layout, and visible stats.'
-                    : 'Atur nickname, Server ID, tampilan kartu, dan elemen bintang/Win-Lose.'}
+                    ? 'Customize nickname, Server ID, star target 1000+, font, scale, and visible stats.'
+                    : 'Atur nickname, Server ID, target bintang 1000+, font, skala, dan tampilan kartu.'}
                 </div>
               </div>
-              <button id="mlbb-save-btn" className="btn btn-primary" onClick={save} disabled={saving}>
-                {saving ? t(lang, 'saving') : t(lang, 'save')}
-              </button>
+              <div className="btn-row">
+                <button className="btn btn-sm" onClick={() => void applyPresetGold()}>
+                  {lang === 'en' ? 'Preset: Dark Gold' : 'Preset: Gelap Emas'}
+                </button>
+                <button id="mlbb-save-btn" className="btn btn-primary" onClick={save} disabled={saving}>
+                  {saving ? t(lang, 'saving') : t(lang, 'save')}
+                </button>
+              </div>
             </div>
 
             <div className="notice">
               {lang === 'en'
-                ? 'Note: Mobile Legends does not offer a stable public rank API, so win/lose & star updates use quick buttons on the right panel (zero ban risk & instant).'
-                : 'Catatan: Mobile Legends belum memiliki API rank publik resmi yang stabil, jadi update Win/Lose & bintang memakai tombol cepat di panel kanan (instan & 100% aman).'}
+                ? 'Honest note: Moonton shut down MLBB Academy battlereport/* API on June 30, 2026 (error 10407). Use manual controls or enter a custom JSON sync URL if you run your own bridge.'
+                : 'Info jujur: API resmi MLBB Academy (battlereport/*) ditutup Moonton 30 Juni 2026 (error 10407). Gunakan tombol cepat/edit manual atau isi URL Sync JSON kustom.'}
             </div>
 
-            <div className="field-row">
+            <div className="field-row-3">
               <div className="field">
                 <label className="label">Nickname MLBB</label>
                 <input className="input" value={draft.nickname} placeholder="Forminge" onChange={(e) => patch({ nickname: e.target.value })} />
@@ -93,6 +114,10 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
               <div className="field">
                 <label className="label">Server ID</label>
                 <input className="input input-mono" value={draft.server_id} placeholder="2048" onChange={(e) => patch({ server_id: e.target.value })} />
+              </div>
+              <div className="field">
+                <label className="label">{lang === 'en' ? 'Star Target (Mythic+)' : 'Target Bintang (Mythic+)'}</label>
+                <input className="input input-mono" type="number" min={1} max={100000} value={draft.target_stars ?? 1000} onChange={(e) => patch({ target_stars: Math.max(1, Number(e.target.value) || 1000) })} />
               </div>
             </div>
 
@@ -118,9 +143,15 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
               </div>
             </div>
 
-            <div className="field">
-              <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
-              <input className="range" type="range" min={16} max={36} value={draft.font_size} onChange={(e) => patch({ font_size: Number(e.target.value) })} />
+            <div className="field-row">
+              <div className="field">
+                <label className="label">{t(lang, 'font_size')} ({draft.font_size}px)</label>
+                <input className="range" type="range" min={14} max={48} value={draft.font_size} onChange={(e) => patch({ font_size: Number(e.target.value) })} />
+              </div>
+              <div className="field">
+                <label className="label">{lang === 'en' ? 'Scale' : 'Skala'} ({Math.round((draft.scale ?? 1) * 100)}%)</label>
+                <input className="range" type="range" min={0.5} max={2.5} step={0.05} value={draft.scale ?? 1} onChange={(e) => patch({ scale: Number(e.target.value) })} />
+              </div>
             </div>
 
             <div className="grid-2">
@@ -129,6 +160,7 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                   ['show_rank_icon', lang === 'en' ? 'Show Rank Crest' : 'Tampilkan Logo Rank'],
                   ['show_nickname', lang === 'en' ? 'Show Nickname / ID' : 'Tampilkan Nickname / ID'],
                   ['show_stars', lang === 'en' ? 'Show Stars (★)' : 'Tampilkan Bintang (★)'],
+                  ['show_star_bar', lang === 'en' ? 'Show Star Progress Bar' : 'Tampilkan Bar Bintang'],
                   ['show_wl', lang === 'en' ? 'Show Win / Lose' : 'Tampilkan Win / Lose'],
                   ['show_net_stars', lang === 'en' ? 'Show Net Stars (±★)' : 'Tampilkan Net Bintang (±★)'],
                   ['show_peak', lang === 'en' ? 'Show Peak Rank' : 'Tampilkan Peak Rank'],
@@ -137,7 +169,7 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                 <div className="switch-row" key={k}>
                   <span className="label">{lbl}</span>
                   <label className="switch">
-                    <input type="checkbox" checked={draft[k]} onChange={(e) => patch({ [k]: e.target.checked })} />
+                    <input type="checkbox" checked={Boolean(draft[k] ?? true)} onChange={(e) => patch({ [k]: e.target.checked })} />
                     <span className="switch-track" />
                   </label>
                 </div>
@@ -192,7 +224,15 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
             >
               <div className="field">
                 <label className="label">Rank Tier</label>
-                <select className="select" value={manualTier} onChange={(e) => setManualTier(Number(e.target.value))}>
+                <select className="select" value={manualTier} onChange={(e) => {
+                  const nextId = Number(e.target.value);
+                  const nextTier = MLBB_TIERS.find((x) => x.id === nextId) || MLBB_TIERS[9];
+                  setManualTier(nextId);
+                  if (nextTier.hasDiv) {
+                    if (!nextTier.divs.includes(manualDiv)) setManualDiv(nextTier.divs[0]);
+                    if (manualStars > nextTier.maxStars) setManualStars(nextTier.maxStars);
+                  }
+                }}>
                   {MLBB_TIERS.map((ti) => (
                     <option key={ti.id} value={ti.id}>{ti.name}</option>
                   ))}
@@ -202,17 +242,24 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                 <div className="field">
                   <label className="label">{lang === 'en' ? 'Division' : 'Divisi'}</label>
                   <select className="select" value={manualDiv} onChange={(e) => setManualDiv(e.target.value)}>
-                    {DIVISIONS.map((d) => (
+                    {tierObj.divs.map((d) => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
                 </div>
               )}
               <div className="field">
-                <label className="label">{lang === 'en' ? 'Stars (★)' : 'Bintang (★)'}</label>
-                <input className="input" type="number" min={0} max={9999} value={manualStars} onChange={(e) => setManualStars(Math.max(0, Number(e.target.value) || 0))} />
+                <label className="label">{tierObj.hasDiv ? `${lang === 'en' ? 'Stars' : 'Bintang'} (0-${tierObj.maxStars})` : (lang === 'en' ? 'Stars (★)' : 'Bintang (★)')}</label>
+                <input className="input" type="number" min={0} max={tierObj.maxStars} value={manualStars} onChange={(e) => setManualStars(Math.max(0, Math.min(tierObj.maxStars, Number(e.target.value) || 0)))} />
               </div>
             </div>
+            {tierObj.hasDiv && (
+              <div className="hint">
+                {lang === 'en'
+                  ? `Warrior max 3★, Elite/Master max 4★, Grandmaster–Legend max 5★ per division (auto promotes on +1 Win).`
+                  : `Warrior maks 3★, Elite/Master maks 4★, Grandmaster–Legend maks 5★ per divisi (naik/turun divisi otomatis saat +1 Win/Lose).`}
+              </div>
+            )}
             <div className="field">
               <label className="label">Peak Rank</label>
               <input className="input" value={manualPeak} placeholder="Mythical Glory" onChange={(e) => setManualPeak(e.target.value)} />

@@ -194,16 +194,23 @@ pub fn apply_palette_to_config(cfg: &mut AppConfig, t: &ThemeMeta) {
     cfg.valorant.border_radius = t.radius;
     cfg.valorant.bg_opacity = if t.transparent { 0.0 } else { 0.96 };
 
-    cfg.mlbb.bg_color = if t.id == "flork-mono" { "#0e1526".to_string() } else { t.bg.to_string() };
-    cfg.mlbb.text_color = if t.id == "flork-mono" { "#ffffff".to_string() } else { t.text.to_string() };
-    cfg.mlbb.accent_color = if t.id == "flork-mono" { "#f5c84b".to_string() } else { t.accent.to_string() };
+    cfg.mlbb.bg_color = t.bg.to_string();
+    cfg.mlbb.text_color = t.text.to_string();
+    cfg.mlbb.accent_color = t.accent.to_string();
     cfg.mlbb.border_radius = t.radius;
     cfg.mlbb.bg_opacity = if t.transparent { 0.0 } else { 0.96 };
 }
 
 pub fn load_mlbb_slint_image(tier_id: u32) -> Image {
     let bytes = embedded_mlbb_badge_png(tier_id)
-        .or_else(|| embedded_mlbb_badge_png(9))
+        .or_else(|| embedded_mlbb_badge_png(0))
+        .unwrap_or(&[]);
+    decode_slint_image(bytes)
+}
+
+pub fn load_valorant_slint_image(tier_id: u32) -> Image {
+    let bytes = forminge_core::valorant::embedded_valorant_badge_png(tier_id)
+        .or_else(|| forminge_core::valorant::embedded_valorant_badge_png(0))
         .unwrap_or(&[]);
     decode_slint_image(bytes)
 }

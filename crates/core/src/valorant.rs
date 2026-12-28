@@ -118,9 +118,41 @@ pub fn parse_mmr_v3(raw_json: &str) -> Result<ParsedMmr, String> {
     })
 }
 
+pub fn embedded_valorant_badge_png(tier_id: u32) -> Option<&'static [u8]> {
+    match tier_id {
+        0 => Some(include_bytes!("../assets/valorant/0.png")),
+        3 => Some(include_bytes!("../assets/valorant/3.png")),
+        4 => Some(include_bytes!("../assets/valorant/4.png")),
+        5 => Some(include_bytes!("../assets/valorant/5.png")),
+        6 => Some(include_bytes!("../assets/valorant/6.png")),
+        7 => Some(include_bytes!("../assets/valorant/7.png")),
+        8 => Some(include_bytes!("../assets/valorant/8.png")),
+        9 => Some(include_bytes!("../assets/valorant/9.png")),
+        10 => Some(include_bytes!("../assets/valorant/10.png")),
+        11 => Some(include_bytes!("../assets/valorant/11.png")),
+        12 => Some(include_bytes!("../assets/valorant/12.png")),
+        13 => Some(include_bytes!("../assets/valorant/13.png")),
+        14 => Some(include_bytes!("../assets/valorant/14.png")),
+        15 => Some(include_bytes!("../assets/valorant/15.png")),
+        16 => Some(include_bytes!("../assets/valorant/16.png")),
+        17 => Some(include_bytes!("../assets/valorant/17.png")),
+        18 => Some(include_bytes!("../assets/valorant/18.png")),
+        19 => Some(include_bytes!("../assets/valorant/19.png")),
+        20 => Some(include_bytes!("../assets/valorant/20.png")),
+        21 => Some(include_bytes!("../assets/valorant/21.png")),
+        22 => Some(include_bytes!("../assets/valorant/22.png")),
+        23 => Some(include_bytes!("../assets/valorant/23.png")),
+        24 => Some(include_bytes!("../assets/valorant/24.png")),
+        25 => Some(include_bytes!("../assets/valorant/25.png")),
+        26 => Some(include_bytes!("../assets/valorant/26.png")),
+        27 => Some(include_bytes!("../assets/valorant/27.png")),
+        _ => None,
+    }
+}
+
 async fn resolve_tier_icon_url(client: &reqwest::Client, tier_id: u32) -> String {
-    if tier_id == 0 {
-        return "/api/valorant/badge/0".to_string();
+    if embedded_valorant_badge_png(tier_id).is_some() {
+        return format!("/api/valorant/badge/{tier_id}");
     }
     let cache = icons_cache();
     {
@@ -391,5 +423,14 @@ mod tests {
         let svg = render_rank_svg(18);
         assert!(svg.contains("<svg"));
         assert!(svg.contains("D1"));
+    }
+
+    #[test]
+    fn embedded_valorant_png_badges_valid() {
+        for tier_id in [0u32].into_iter().chain(3..=27) {
+            let bytes = embedded_valorant_badge_png(tier_id).expect("embedded PNG expected");
+            assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "invalid PNG for tier {tier_id}");
+            assert!(bytes.len() > 2_000, "unexpectedly small PNG for tier {tier_id}");
+        }
     }
 }

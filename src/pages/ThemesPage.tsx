@@ -102,6 +102,15 @@ const THEME_LIST: ThemeMeta[] = [
     bgPreview: 'radial-gradient(circle at top right, #3b0764 0%, #06030b 75%)',
     swatches: ['#08050f', '#9333ea', '#eab308'],
   },
+  {
+    id: 'transparent-minimal',
+    nameId: 'Transparan (Tanpa Kotak)',
+    nameEn: 'Transparent (Boxless)',
+    descId: '100% transparan tanpa kotak/border/background — teks dan logo rank mengambang tegas dengan bayangan lembut di atas gameplay.',
+    descEn: '100% boxless transparent overlay — crisp text and rank crests float directly over gameplay with soft shadows.',
+    bgPreview: 'repeating-conic-gradient(#cbd5e1 0% 25%, #e2e8f0 0% 50%) 0 0 / 16px 16px',
+    swatches: ['#0f172a', '#f5c84b', '#ffffff'],
+  },
 ];
 
 const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: string; labelEn: string }> = [
@@ -112,32 +121,33 @@ const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: str
   { key: 'mlbb', labelId: 'Mobile Legends Rank', labelEn: 'Mobile Legends Rank' },
 ];
 
-const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string; radius: number }> = {
-  'flork-mono': { bg: '#ffffff', text: '#111111', accent: '#111111', radius: 10 },
-  'neon-cyber': { bg: '#070b18', text: '#e0f2fe', accent: '#22d3ee', radius: 0 },
-  'pastel-anime': { bg: '#fff4f8', text: '#581c59', accent: '#ec4899', radius: 28 },
-  'manga-shonen': { bg: '#fafafa', text: '#0a0a0a', accent: '#dc2626', radius: 0 },
-  'eva-mecha': { bg: '#110a1f', text: '#f5f3ff', accent: '#f97316', radius: 0 },
-  'ghibli-botanical': { bg: '#fbf6ec', text: '#2f2419', accent: '#3f6a4f', radius: 14 },
-  'bc-asta': { bg: '#141114', text: '#f5f5f4', accent: '#dc2626', radius: 0 },
-  'bc-yuno': { bg: '#f2fbf7', text: '#0f3d32', accent: '#10b981', radius: 12 },
-  'bc-yami': { bg: '#08050f', text: '#f8f5ff', accent: '#eab308', radius: 2 },
+const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string; radius: number; opacity: number }> = {
+  'flork-mono': { bg: '#ffffff', text: '#111111', accent: '#111111', radius: 10, opacity: 0.96 },
+  'neon-cyber': { bg: '#070b18', text: '#e0f2fe', accent: '#22d3ee', radius: 0, opacity: 0.96 },
+  'pastel-anime': { bg: '#fff4f8', text: '#581c59', accent: '#ec4899', radius: 28, opacity: 0.96 },
+  'manga-shonen': { bg: '#fafafa', text: '#0a0a0a', accent: '#dc2626', radius: 0, opacity: 0.96 },
+  'eva-mecha': { bg: '#110a1f', text: '#f5f3ff', accent: '#f97316', radius: 0, opacity: 0.96 },
+  'ghibli-botanical': { bg: '#fbf6ec', text: '#2f2419', accent: '#3f6a4f', radius: 14, opacity: 0.96 },
+  'bc-asta': { bg: '#141114', text: '#f5f5f4', accent: '#dc2626', radius: 0, opacity: 0.96 },
+  'bc-yuno': { bg: '#f2fbf7', text: '#0f3d32', accent: '#10b981', radius: 12, opacity: 0.96 },
+  'bc-yami': { bg: '#08050f', text: '#f8f5ff', accent: '#eab308', radius: 2, opacity: 0.96 },
+  'transparent-minimal': { bg: '#0c1426', text: '#ffffff', accent: '#f5c84b', radius: 0, opacity: 0.0 },
 };
 
 function applyPaletteToConfig(cfg: AppConfig, target: keyof Omit<ThemeConfig, 'global'> | 'all', themeId: ThemeId): AppConfig {
   const p = THEME_PALETTES[themeId];
   const next: AppConfig = { ...cfg };
   if (target === 'all' || target === 'likes') {
-    next.likes = { ...next.likes, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+    next.likes = { ...next.likes, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
   }
   if (target === 'all' || target === 'alerts') {
-    next.alerts = { ...next.alerts, bg_color: p.bg, text_color: p.text, border_radius: p.radius };
+    next.alerts = { ...next.alerts, bg_color: p.bg, text_color: p.text, border_radius: p.radius, bg_opacity: p.opacity };
   }
   if (target === 'all' || target === 'valorant') {
-    next.valorant = { ...next.valorant, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+    next.valorant = { ...next.valorant, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
   }
   if (target === 'all' || target === 'mlbb') {
-    next.mlbb = { ...next.mlbb, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius };
+    next.mlbb = { ...next.mlbb, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
   }
   return next;
 }
@@ -197,11 +207,11 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
     <div className="page-inner">
       <div className="card stack">
         <div>
-          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (9 Distinct Models)' : 'Pilih Tema Keseluruhan (9 Model & CSS Berbeda)'}</div>
+          <div className="card-title">{lang === 'en' ? 'Choose a Global Theme (10 Distinct Models)' : 'Pilih Tema Keseluruhan (10 Model & CSS Berbeda)'}</div>
           <div className="card-desc">
             {lang === 'en'
-              ? 'Includes 3 classic styles, 3 anime genre styles, and 3 Black Clover themes (Asta, Yuno, Capt. Yami). Custom colors always work on top of any theme!'
-              : 'Termasuk 3 tema dasar, 3 tema inspirasi anime, dan 3 tema Black Clover (Asta, Yuno, Capt. Yami). Warna & sudut tetap bisa di-custom!'}
+              ? 'Includes 3 classic styles, 3 anime genre styles, 3 Black Clover themes, and Boxless Transparent. Applying a theme resets all overlays uniformly so colors never mismatch.'
+              : 'Termasuk 3 tema dasar, 3 tema anime, 3 tema Black Clover, dan Transparan Tanpa Kotak. Saat diterapkan ke semua, seluruh overlay otomatis seragam dan tidak belang-belang.'}
           </div>
         </div>
 

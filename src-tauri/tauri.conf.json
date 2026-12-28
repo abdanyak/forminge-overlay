@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Forminge Overlay",
-  "version": "0.6.0",
-  "identifier": "id.abdanyak.formingeoverlay",
+  "productName": "Forminge Overlay WebView",
+  "version": "1.2.0",
+  "identifier": "id.abdanyak.formingeoverlay.webview",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -12,14 +12,14 @@
   "app": {
     "windows": [
       {
-        "title": "Forminge Overlay",
+        "title": "Forminge Overlay (WebView2)",
         "width": 1240,
         "height": 800,
         "minWidth": 900,
         "minHeight": 620,
         "resizable": true,
         "center": true,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --renderer-process-limit=1 --js-flags=--max-old-space-size=96 --autoplay-policy=no-user-gesture-required"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate --disable-extensions --disable-component-update --disable-gpu-shader-disk-cache --renderer-process-limit=1 --js-flags=--max-old-space-size=64 --autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {
@@ -29,12 +29,12 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "publisher": "abdanyak",
     "copyright": "Copyright (c) 2026 abdanyak",
     "category": "Utility",
-    "shortDescription": "Lightweight TikTok Live & Valorant stream overlay studio",
-    "longDescription": "Forminge Overlay provides local TikTok Live like counters, custom gift alerts with AI TTS, private streamer comment reader, Discord-less reactive avatar, Valorant rank tracker, and a visual canvas editor.",
+    "shortDescription": "WebView2 (HTML/CSS/JS) edition of Forminge Overlay studio",
+    "longDescription": "Forminge Overlay WebView2 edition provides local TikTok Live like counters, custom gift alerts with AI TTS, private streamer comment reader, Discord-less reactive avatar, Valorant & MLBB rank trackers, 10 overlay themes, and a visual canvas editor.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

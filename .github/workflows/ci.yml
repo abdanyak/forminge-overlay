@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system deps for cpal (ALSA), rfd (Wayland), & Slint (X11/GL)
+      - name: Install system deps for cpal (ALSA), rfd (Wayland), & Slint (X11)
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
@@ -20,5 +20,17 @@ jobs:
       - name: Rust unit tests (workspace)
         run: cargo test --workspace
 
-      - name: Build pure Rust desktop binary (Slint/femtovg)
+      - name: Build pure Rust desktop binary (Slint low-RAM software renderer)
         run: cargo build --release -p forminge-desktop
+
+  webview-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install & build WebView2 React frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build

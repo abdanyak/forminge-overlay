@@ -20,8 +20,9 @@ use single_instance::SingleInstanceGuard;
 use slint::{Color, ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use slint_state::{
     apply_palette_to_config, decode_slint_image, find_theme_meta, load_app_icon_rgba,
-    load_asset_slint_image, load_mlbb_slint_image, parse_hex_color, with_opacity, DIVISIONS,
-    FONTS, LANG_KEYS, LAYOUTS, REGIONS, THEMES_META, THEME_IDS, VAL_TIERS, VOICE_KEYS,
+    load_asset_slint_image, load_mlbb_slint_image, load_valorant_slint_image, parse_hex_color,
+    with_opacity, DIVISIONS, FONTS, LANG_KEYS, LAYOUTS, REGIONS, THEMES_META, THEME_IDS,
+    VAL_TIERS, VOICE_KEYS,
 };
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -66,6 +67,7 @@ struct AppStore {
     chat_feed: VecDeque<ChatEntry>,
     update_result: Option<UpdateCheckResult>,
     badge_cache: HashMap<u32, Image>,
+    val_badge_cache: HashMap<u32, Image>,
     custom_avatar_cache: HashMap<String, Image>,
     default_idle_img: Image,
     default_talk_img: Image,
@@ -89,8 +91,19 @@ impl AppStore {
         if let Some(im) = self.badge_cache.get(&tier_id) {
             return im.clone();
         }
+        self.badge_cache.clear();
         let im = load_mlbb_slint_image(tier_id);
         self.badge_cache.insert(tier_id, im.clone());
+        im
+    }
+
+    fn val_badge(&mut self, tier_id: u32) -> Image {
+        if let Some(im) = self.val_badge_cache.get(&tier_id) {
+            return im.clone();
+        }
+        self.val_badge_cache.clear();
+        let im = load_valorant_slint_image(tier_id);
+        self.val_badge_cache.insert(tier_id, im.clone());
         im
     }
 
@@ -295,6 +308,9 @@ impl AppStore {
         self.sync_device_models(win);
 
         // Valorant
+        let val_tid = self.state.valorant.tier_id;
+        let val_img = self.val_badge(val_tid);
+        b.set_val_badge_img(val_img);
         b.set_val_tier_name(SharedString::from(self.state.valorant.tier_name.clone()));
         b.set_val_rr(self.state.valorant.rr);
         b.set_val_wins(SharedString::from(self.state.valorant.session_wins.to_string()));
@@ -347,6 +363,18 @@ impl AppStore {
         let mt = find_theme_meta(if self.config.themes.mlbb == "inherit" { &self.config.themes.global } else { &self.config.themes.mlbb });
         b.set_mlbb_badge_img(badge);
         b.set_mlbb_tier_id(m.tier_id as i32);
+        let max_s = forminge_core::mlbb::max_stars_for_tier(m.tier_id);
+        let is_mythic = max_s.is_none();
+        b.set_mlbb_is_mythic(is_mythic);
+        if let Some(cap) = max_s {
+            let filled = m.stars.clamp(0, cap) as usize;
+            let empty = (cap as usize).saturating_sub(filled);
+            b.set_mlbb_max_stars(cap);
+            b.set_mlbb_star_pips(SharedString::from(format!("{}{}", "★".repeat(filled), "☆".repeat(empty))));
+        } else {
+            b.set_mlbb_max_stars(0);
+            b.set_mlbb_star_pips(SharedString::from(""));
+        }
         b.set_mlbb_rank_label(SharedString::from(display_rank_label(m)));
         b.set_mlbb_stars(m.stars);
         b.set_mlbb_target_stars(mc.target_stars.max(1));
@@ -361,9 +389,9 @@ impl AppStore {
 
         let is_trans = mt.transparent;
         b.set_mlbb_preview_transparent(is_trans);
-        let bg_def = if mt.id == "flork-mono" { Color::from_rgb_u8(12, 20, 38) } else { parse_hex_color(mt.bg, Color::from_rgb_u8(12, 20, 38)) };
-        let ac_def = if mt.id == "flork-mono" { Color::from_rgb_u8(245, 200, 75) } else { parse_hex_color(mt.accent, Color::from_rgb_u8(245, 200, 75)) };
-        let tx_def = if mt.id == "flork-mono" { Color::from_rgb_u8(255, 255, 255) } else { parse_hex_color(mt.text, Color::from_rgb_u8(255, 255, 255)) };
+        let bg_def = parse_hex_color(mt.bg, Color::from_rgb_u8(255, 255, 255));
+        let ac_def = parse_hex_color(mt.accent, Color::from_rgb_u8(17, 17, 17));
+        let tx_def = parse_hex_color(mt.text, Color::from_rgb_u8(17, 17, 17));
         b.set_mlbb_preview_bg(with_opacity(parse_hex_color(&mc.bg_color, bg_def), mc.bg_opacity));
         b.set_mlbb_preview_accent(parse_hex_color(&mc.accent_color, ac_def));
         b.set_mlbb_preview_text(parse_hex_color(&mc.text_color, tx_def));
@@ -579,7 +607,12 @@ fn main() {
 
     let config = AppConfig::load_from_dir(&data_dir);
     let port = config.server_port;
-    let rt = match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
+    let rt = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_stack_size(512 * 1024)
+        .enable_all()
+        .build()
+    {
         Ok(r) => r,
         Err(e) => {
             let msg = format!("Failed creating Tokio runtime: {e}");
@@ -641,7 +674,7 @@ fn main() {
         toast_until: None, tiktok_connect_started: None,
         gift_catalog, filtered_gift_names: Vec::new(),
         mic_devices, output_devices, chat_feed: VecDeque::new(),
-        update_result: None, badge_cache: HashMap::new(), custom_avatar_cache: HashMap::new(),
+        update_result: None, badge_cache: HashMap::new(), val_badge_cache: HashMap::new(), custom_avatar_cache: HashMap::new(),
         default_idle_img: decode_slint_image(DEFAULT_IDLE_BYTES),
         default_talk_img: decode_slint_image(DEFAULT_TALK_BYTES),
         clipboard: arboard::Clipboard::new().ok(), tray, allow_quit: false,
@@ -733,7 +766,13 @@ fn main() {
                         b.set_avatar_speaking(speaking);
                         b.set_avatar_preview_img(s.avatar_image(speaking));
                     }
-                    WsMessage::Valorant(v) => { s.state.valorant = v; dirty_stats = true; }
+                    WsMessage::Valorant(v) => {
+                        let tid = v.tier_id;
+                        s.state.valorant = v;
+                        let img = s.val_badge(tid);
+                        win.global::<Bridge>().set_val_badge_img(img);
+                        dirty_stats = true;
+                    }
                     WsMessage::Mlbb(m) => { s.state.mlbb = m; dirty_mlbb = true; }
                     WsMessage::EventLog(e) => {
                         if s.state.recent_events.len() >= 100 { s.state.recent_events.pop_back(); }
@@ -933,26 +972,6 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.themes.valorant = "inherit".to_string();
                 s.config.themes.mlbb = "inherit".to_string();
                 apply_palette_to_config(&mut s.config, t);
-                s.save_config(&w, true);
-            }
-        });
-    }
-    {
-        let st = store.clone(); let ww = win.as_weak();
-        b.on_apply_theme_mlbb(move |id| {
-            if let Some(w) = ww.upgrade() {
-                let mut s = st.borrow_mut();
-                let t = find_theme_meta(&id);
-                s.config.themes.mlbb = t.id.to_string();
-                if t.transparent {
-                    s.config.mlbb.bg_opacity = 0.0;
-                } else {
-                    s.config.mlbb.bg_color = t.bg.to_string();
-                    s.config.mlbb.text_color = t.text.to_string();
-                    s.config.mlbb.accent_color = t.accent.to_string();
-                    s.config.mlbb.border_radius = t.radius;
-                    s.config.mlbb.bg_opacity = 0.96;
-                }
                 s.save_config(&w, true);
             }
         });
@@ -1405,6 +1424,7 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.mlbb.target_stars = target;
                 set_manual_rank(&mut s.state.mlbb, tier, div.clone(), stars, peak.clone());
                 set_manual_wl(&mut s.state.mlbb, Some(wins), Some(losses), None);
+                s.sync_mlbb_to_ui(&w, true);
                 let c = s.ctx_core.clone();
                 s.rt.spawn(async move {
                     let out = {

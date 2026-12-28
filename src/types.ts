@@ -22,7 +22,8 @@ export type ThemeId =
   | 'ghibli-botanical'
   | 'bc-asta'
   | 'bc-yuno'
-  | 'bc-yami';
+  | 'bc-yami'
+  | 'transparent-minimal';
 export type ThemeOverride = 'inherit' | ThemeId;
 
 export interface ThemeConfig {
@@ -168,13 +169,20 @@ export interface ValorantOverlayConfig {
 
 export interface MlbbOverlayConfig {
   nickname: string;
+  role_id?: string;
   server_id: string;
+  sync_url?: string;
+  target_stars?: number;
   show_rank_icon: boolean;
   show_nickname: boolean;
   show_stars: boolean;
+  show_star_target?: boolean;
+  show_star_bar?: boolean;
   show_wl: boolean;
   show_net_stars: boolean;
   show_peak: boolean;
+  font_family?: string;
+  scale?: number;
   layout: string;
   accent_color: string;
   bg_color: string;

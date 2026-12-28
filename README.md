@@ -6,32 +6,35 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/abdanyak/forminge-overlay?style=for-the-badge&color=111111&label=Release)](https://github.com/abdanyak/forminge-overlay/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/abdanyak/forminge-overlay/releases/latest)
-[![100% Pure Rust](https://img.shields.io/badge/Desktop%20UI-100%25%20Pure%20Rust%20(Slint)-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/desktop)
-[![No WebView](https://img.shields.io/badge/Zero-WebView2%20%7C%20HTML%20%7C%20JS-16a34a?style=for-the-badge)](crates/desktop)
+[![100% Pure Rust](https://img.shields.io/badge/Slint%20Edition-Pure%20Rust%20(~42MB%20RAM)-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/desktop)
+[![WebView2 Edition](https://img.shields.io/badge/WebView2%20Edition-Tauri%20v2%20HTML%2FJS-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](src-tauri)
 [![CI](https://img.shields.io/github/actions/workflow/status/abdanyak/forminge-overlay/ci.yml?style=for-the-badge&label=CI)](https://github.com/abdanyak/forminge-overlay/actions)
 
-**Studio overlay stream 100% Pure Rust (`Slint 1.19` / `femtovg`) — tanpa WebView2, tanpa HTML/CSS/JS di aplikasi desktop.**  
-Dirancang dengan tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema overlay** (termasuk Anime, **Black Clover**, dan **Transparan Tanpa Kotak**), **MLBB Rank Card** dengan **progress bar bintang 1000+**, dukungan **ID / EN**, **AI Baca Komentar Privat**, dan **single Windows installer (`.exe`)**.
+**Studio overlay stream tersedia dalam 2 edisi Windows: `Slint 1.19` Pure Rust (~42 MB RSS, tanpa WebView2) & `Tauri v2` WebView2 (HTML/CSS/JS).**  
+Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema seragam** (termasuk Anime, **Black Clover**, dan **Transparan Tanpa Kotak**), **MLBB Rank** (termasuk emblem **Master** & aturan bintang **Warrior–Legend**), **26 emblem PNG Valorant resmi offline**, **ID / EN**, dan **AI Baca Komentar Privat**.
 
-[Download Installer Windows (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
+[Download Dual Installers (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
 
 </div>
 
 ---
 
-## v1.1.0 — Antarmuka Desktop Modern 100% Pure Rust (`Slint 1.19`)
+## v1.2.0 — Dual Edition (`Slint` Ultra-Hemat RAM + `WebView2`)
 
-Mulai **v1.1.0**, antarmuka desktop **Forminge Overlay** (`crates/desktop`) dimigrasikan dari `eframe`/`egui` ke **`Slint 1.19` (`renderer-femtovg`)** dengan font statis **Plus Jakarta Sans** tertanam — menghasilkan tampilan studio modern, tajam, ringan, dan **100% bebas WebView2 / HTML / CSS / JavaScript** di dalam aplikasi desktop.
+| Edisi | Installer Windows | Engine UI | Catatan |
+|---|---|---|---|
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.2.0_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~42 MB RSS** di pengujian Linux headless, nol WebView2/HTML/JS, target `< 150 MB` RAM |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.2.0_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Tampilan HTML/CSS/JS dengan live `iframe` preview + argumen hemat RAM WebView2 |
 
-> *Catatan arsitektur:* Server lokal ringan `127.0.0.1:3847` di `forminge-core` tetap berjalan di background khusus untuk melayani endpoint **Browser Source** (`/overlay/*`) agar OBS Studio dan TikTok Live Studio dapat menampilkan overlay transparan secara real-time.
+> *Catatan arsitektur:* Kedua edisi berbagi engine **`crates/core`** (`127.0.0.1:3847/overlay/*`) untuk melayani **Browser Source** OBS Studio dan TikTok Live Studio.
 
 <p align="center">
-  <img src="docs/images/native-rust-dashboard.png" alt="Forminge Overlay Pure Rust Slint Dashboard" width="49%" />
-  <img src="docs/images/native-rust-themes.png" alt="Galeri 10 Tema Native Slint" width="49%" />
+  <img src="docs/images/native-rust-dashboard.png" alt="Forminge Overlay Slint Dashboard" width="49%" />
+  <img src="docs/images/native-rust-themes.png" alt="Galeri 10 Tema Seragam Slint" width="49%" />
 </p>
 
 <p align="center">
-  <img src="docs/images/likes-studio.png" alt="Like Counter Top N Preview Slint" width="100%" />
+  <img src="docs/images/valorant-studio.png" alt="Valorant Rank Emblem PNG Offline" width="100%" />
 </p>
 
 ---
@@ -39,12 +42,13 @@ Mulai **v1.1.0**, antarmuka desktop **Forminge Overlay** (`crates/desktop`) dimi
 ## Mobile Legends (MLBB) Rank Overlay — Fitur Lengkap
 
 <p align="center">
-  <img src="docs/images/mlbb-rank.png" alt="Halaman MLBB Rank Pure Rust" width="100%" />
+  <img src="docs/images/mlbb-rank.png" alt="Halaman MLBB Rank Master III Slint" width="100%" />
 </p>
 
-- **Progress Bar Bintang 1000+**: Tampilan kartu bersih dengan crest PNG transparan di kiri, judul tier emas, angka **`★ 500 / 1000`**, bar progres emas otomatis, dan baris **`WIN | LOSE`**.
-- **Edit Manual Lengkap**: Atur **Tier**, **Divisi**, **Bintang**, **Target Bintang**, **Peak Tier**, serta angka **WIN** dan **LOSE** secara langsung (plus tombol cepat `+1 WIN`, `+2 WIN`, `+1 LOSE`, `-1`, dan `Reset W/L`).
-- **10 Tema Overlay**: Termasuk mode **Transparan Tanpa Kotak (`transparent-minimal`)** agar teks dan crest mengambang langsung di atas gameplay.
+- **10 Emblem PNG Lengkap (`0..=9`)**: Kini termasuk logo **Master** (`2_master.png`) transparan — tidak lagi fallback ke Immortal!
+- **Aturan Bintang Realistis**: **Warrior (3★)**, **Elite/Master (4★)**, **Grandmaster–Legend (5★)** per divisi dengan promosi/demosi otomatis saat `+1 WIN` / `+1 LOSE`; **Mythic+** tetap memakai counter bintang tak terbatas **`★ 500 / 1000`** dengan progress bar emas.
+- **Edit Manual Lengkap**: Atur **Tier**, **Divisi**, **Bintang**, **Target Bintang (Mythic+)**, **Peak Tier**, serta **WIN** dan **LOSE**.
+- **10 Tema Overlay Seragam**: Tombol `MLBB` satuan pada kartu tema dihapus; **`Pakai Semua`** menerapkan warna/tema secara seragam ke seluruh overlay tanpa belang-belang (preset **Gelap Emas** tetap tersedia di halaman MLBB).
 - **Gaya & Ukuran**: Pilihan `Font Family`, `Layout` (`card`/`compact`/`pill`), warna aksen/background/teks, opasitas, kelengkungan sudut, ukuran font, dan **Skala (`0.5×–2.5×`)** + preset 1-klik **Gelap Emas**.
 - **Posisi Bebas**: Tarik kartu MLBB ke mana saja di **Canvas Studio** dengan **Smart Magnetic Snap Guides** dan tombol panah presisi.
 - **Sinkron Otomatis (Catatan Jujur)**: Endpoint resmi **MLBB Academy (`battlereport/*`)** ditutup Moonton pada **30 Juni 2026 (`error 10407`)** dan belum ada REST API publik resmi untuk rank & bintang. Tersedia kolom **URL Sync JSON Kustom** jika Anda menjalankan bridge sendiri; jika kosong, gunakan Edit Manual / `+1 WIN` / `+1 LOSE`.
@@ -133,8 +137,8 @@ cargo run --release -p forminge-desktop
 Push tag versi (`v*`) untuk memicu `.github/workflows/release.yml` (compile `FormingeOverlay.exe` + paket tunggal NSIS `.exe` + `latest.json`):
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 ---
@@ -142,11 +146,13 @@ git push origin v1.1.0
 ## Struktur Proyek
 
 ```text
-crates/core/             # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
-crates/core/assets/mlbb/ # 9 emblem PNG transparan Mobile Legends yang ditanam ke binary
-crates/core/overlays/    # Browser Source overlay endpoints (10 tema struktural) untuk OBS/TikTok Live Studio
-crates/desktop/          # UI Desktop 100% Pure Rust (Slint 1.19 + femtovg + Plus Jakarta Sans, Single Instance, Win32 Tray)
-installer/forminge.nsi   # Script single-file NSIS installer Windows (tanpa WebView2)
-docs/images/             # Banner & tangkapan layar aplikasi untuk README
-.github/workflows/       # CI (pure Rust test + build) & rilis installer Windows otomatis
+crates/core/                 # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
+crates/core/assets/mlbb/     # 10 emblem PNG transparan Mobile Legends (Warrior–Mythical Immortal, termasuk Master)
+crates/core/assets/valorant/ # 26 emblem PNG resmi Valorant (Unranked, Iron 1–Radiant) tertanam offline
+crates/core/overlays/        # Browser Source overlay endpoints (10 tema seragam) untuk OBS/TikTok Live Studio
+crates/desktop/              # Edisi Slint Pure Rust (~42 MB RSS, renderer-software, zero WebView2/HTML/JS)
+src-tauri/ & src/            # Edisi WebView2 (Tauri v2 + React/TypeScript)
+installer/forminge.nsi       # Script single-file NSIS installer edisi Slint
+docs/images/                 # Banner & tangkapan layar aplikasi untuk README
+.github/workflows/           # CI (Rust + React) & rilis otomatis 2 installer Windows
 ```

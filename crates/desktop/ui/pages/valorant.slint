@@ -23,25 +23,37 @@ export component ValorantPage inherits VerticalLayout {
             border-width: 1px;
             border-color: Palette.border;
             Rectangle {
-                width: 440px; height: 108px;
+                width: 490px; height: 112px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 border-radius: 14px;
                 background: #18181B;
                 border-width: 1.5px;
                 border-color: #FFFFFF30;
-                VerticalLayout {
-                    padding: 18px; spacing: 8px; alignment: center;
-                    HorizontalLayout {
-                        alignment: space-between;
-                        Text { text: Bridge.val-tier-name; font-size: 20px; font-weight: 800; color: #FFFFFF; }
-                        Text { text: Bridge.val-rr + " RR"; font-size: 16px; font-weight: 800; color: #F43F5E; }
+                HorizontalLayout {
+                    padding: 18px; spacing: 16px; alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: Bridge.val-badge-img;
+                            width: 68px;
+                            height: 68px;
+                            image-fit: contain;
+                        }
                     }
-                    Rectangle {
-                        height: 8px; border-radius: 4px; background: #FFFFFF22;
-                        Rectangle { x: 0; width: parent.width * clamp(Bridge.val-rr / 100.0, 0.0, 1.0); height: parent.height; border-radius: 4px; background: #F43F5E; }
+                    VerticalLayout {
+                        horizontal-stretch: 1; spacing: 8px; alignment: center;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: Bridge.val-tier-name; font-size: 20px; font-weight: 800; color: #FFFFFF; horizontal-stretch: 1; }
+                            Text { text: Bridge.val-rr + " RR"; font-size: 16px; font-weight: 800; color: #F43F5E; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: 8px; border-radius: 4px; background: #FFFFFF22;
+                            Rectangle { x: 0; width: parent.width * clamp(Bridge.val-rr / 100.0, 0.0, 1.0); height: parent.height; border-radius: 4px; background: #F43F5E; }
+                        }
+                        Text { text: Bridge.val-wins + "W  ·  " + Bridge.val-losses + "L   (" + Bridge.val-net-rr + " RR)"; font-size: 12.5px; font-weight: 600; color: #CBD5E1; }
                     }
-                    Text { text: Bridge.val-wins + "W  ·  " + Bridge.val-losses + "L   (" + Bridge.val-net-rr + " RR)"; font-size: 12.5px; font-weight: 600; color: #CBD5E1; }
                 }
             }
         }
