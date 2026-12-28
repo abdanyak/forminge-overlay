@@ -1,0 +1,203 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, ModernSlider, ToggleSwitch } from "../components.slint";
+
+export component AlertsPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+
+    PageHeader {
+        title: "Live Alerts";
+        subtitle: Bridge.is-en
+            ? "Join, Follow, Share, and Gift alerts with custom audio uploads, AI voice, and live TikTok gift catalog."
+            : "Alert Join, Follow, Share, dan Gift TikTok dengan upload audio custom, suara AI, dan dropdown daftar gift TikTok live.";
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "General Alert Settings" : "Pengaturan Umum Alert"; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Skip Current" : "Lewati"; clicked => { Bridge.alerts-skip(); } }
+                DangerBtn { height: 30px; text: Bridge.is-en ? "Clear Queue" : "Kosongkan"; clicked => { Bridge.alerts-clear(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            ToggleSwitch { checked <=> Bridge.alerts-enabled; label: Bridge.is-en ? "Enable Alerts" : "Aktifkan Alert"; }
+            ToggleSwitch { checked <=> Bridge.alerts-show-avatar; label: Bridge.is-en ? "Show Avatar" : "Tampilkan Avatar"; }
+            FieldLabel { text: Bridge.is-en ? "Delay (ms)" : "Jeda (ms)"; vertical-alignment: center; }
+            ModernInput { width: 88px; text <=> Bridge.alerts-delay-ms; }
+            FieldLabel { text: "BG"; vertical-alignment: center; }
+            ModernInput { width: 92px; text <=> Bridge.alerts-bg; }
+            FieldLabel { text: Bridge.is-en ? "Text" : "Teks"; vertical-alignment: center; }
+            ModernInput { width: 92px; text <=> Bridge.alerts-text; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Font Size: " : "Ukuran Font: ") + Bridge.alerts-font-size + "px"; }
+                ModernSlider { minimum: 12; maximum: 36; value: Bridge.alerts-font-size; changed(v) => { Bridge.alerts-font-size = Math.round(v); } }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Opacity: " : "Opasitas: ") + Math.round(Bridge.alerts-opacity * 100) + "%"; }
+                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.alerts-opacity; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Radius: " : "Sudut: ") + Bridge.alerts-radius + "px"; }
+                ModernSlider { minimum: 0; maximum: 48; value: Bridge.alerts-radius; changed(v) => { Bridge.alerts-radius = Math.round(v); } }
+            }
+        }
+    }
+
+    // Core Rules (Join, Follow, Share, Gift — Subscribe intentionally removed)
+    for rule in Bridge.alert-rules : Card {
+        HorizontalLayout {
+            alignment: space-between;
+            ToggleSwitch {
+                checked: rule.enabled;
+                label: rule.title;
+                toggled(v) => { Bridge.alert-rule-changed(rule.key, v, rule.template, rule.duration-ms, rule.accent, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if rule.key == "gift" : HorizontalLayout {
+                    spacing: 6px;
+                    FieldLabel { text: Bridge.is-en ? "Min Coin:" : "Min Koin:"; vertical-alignment: center; }
+                    ModernInput {
+                        width: 78px; text: rule.min-diamonds;
+                        edited(s) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, rule.accent, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, rule.tts-template, s); }
+                    }
+                }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Pick Audio..." : "Pilih Audio..."; clicked => { Bridge.alert-pick-sound(rule.key); } }
+                if rule.has-custom-sound : SecondaryBtn { height: 30px; text: "Reset"; clicked => { Bridge.alert-reset-sound(rule.key); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "Alert Message Template" : "Template Pesan Alert"; }
+                ModernInput {
+                    text: rule.template;
+                    edited(s) => { Bridge.alert-rule-changed(rule.key, rule.enabled, s, rule.duration-ms, rule.accent, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 92px;
+                FieldLabel { text: "Durasi (ms)"; }
+                ModernInput {
+                    text: rule.duration-ms;
+                    edited(s) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, s, rule.accent, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 92px;
+                FieldLabel { text: Bridge.is-en ? "Accent" : "Aksen"; }
+                ModernInput {
+                    text: rule.accent;
+                    edited(s) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, s, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: stretch;
+            ToggleSwitch {
+                horizontal-stretch: 0;
+                checked: rule.sound-enabled; label: Bridge.is-en ? "Sound" : "Suara";
+                toggled(v) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, rule.accent, v, rule.sound-volume, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+            }
+            VerticalLayout {
+                alignment: center;
+                width: 130px;
+                ModernSlider {
+                    minimum: 0.0; maximum: 1.0; value: rule.sound-volume;
+                    changed(v) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, rule.accent, rule.sound-enabled, v, rule.tts-enabled, rule.tts-template, rule.min-diamonds); }
+                }
+            }
+            ToggleSwitch {
+                horizontal-stretch: 0;
+                checked: rule.tts-enabled; label: "AI TTS";
+                toggled(v) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, rule.accent, rule.sound-enabled, rule.sound-volume, v, rule.tts-template, rule.min-diamonds); }
+            }
+            ModernInput {
+                horizontal-stretch: 1; text: rule.tts-template; placeholder: "Template bacaan AI...";
+                edited(s) => { Bridge.alert-rule-changed(rule.key, rule.enabled, rule.template, rule.duration-ms, rule.accent, rule.sound-enabled, rule.sound-volume, rule.tts-enabled, s, rule.min-diamonds); }
+            }
+        }
+    }
+
+    // Custom Gift Alerts with Live TikTok Gift Dropdown
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Custom Gift Alerts (Live TikTok Gifts)" : "Gift Khusus (Dropdown Gift TikTok Live)"; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: Bridge.gift-catalog-meta; font-size: 11.5px; color: Palette.muted; vertical-alignment: center; }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.gift-refreshing ? "Updating..." : (Bridge.is-en ? "Update Gift List" : "Update List Gift");
+                    clicked => { Bridge.refresh-gifts(); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; width: 170px;
+                FieldLabel { text: Bridge.is-en ? "Search Gift" : "Cari Gift"; }
+                ModernInput { text <=> Bridge.gift-search; placeholder: "Rose / Galaxy..."; edited(s) => { Bridge.gift-search-changed(s); } }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 230px;
+                FieldLabel { text: Bridge.is-en ? "Select Gift" : "Pilih Gift TikTok"; }
+                ComboBox { model: Bridge.gift-dropdown-items; current-index <=> Bridge.new-cg-gift-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "Alert Text" : "Teks Alert"; }
+                ModernInput { text <=> Bridge.new-cg-template; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "AI Speech Template" : "Template Suara AI"; }
+                ModernInput { text <=> Bridge.new-cg-tts; }
+            }
+            VerticalLayout {
+                alignment: end;
+                PrimaryBtn { text: Bridge.is-en ? "+ Add Gift Rule" : "+ Tambah Gift Khusus"; clicked => { Bridge.add-custom-gift(); } }
+            }
+        }
+
+        for cg in Bridge.custom-gifts : Rectangle {
+            height: 46px;
+            background: Palette.surface-alt;
+            border-radius: 9px;
+            border-width: 1px;
+            border-color: Palette.border;
+            HorizontalLayout {
+                padding-left: 12px; padding-right: 12px; spacing: 10px;
+                ToggleSwitch { checked: cg.enabled; label: cg.gift-name; toggled(v) => { Bridge.toggle-custom-gift(cg.index, v); } }
+                Text { text: cg.template; font-size: 12px; color: Palette.muted; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                SecondaryBtn { height: 28px; text: cg.has-sound ? "Audio OK" : (Bridge.is-en ? "Sound" : "Suara"); clicked => { Bridge.pick-custom-gift-sound(cg.index); } }
+                DangerBtn { height: 28px; text: Bridge.is-en ? "Delete" : "Hapus"; clicked => { Bridge.delete-custom-gift(cg.index); } }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        PrimaryBtn { text: Bridge.is-en ? "Save Alert Settings" : "Simpan Pengaturan Alert"; clicked => { Bridge.save-alerts(); } }
+    }
+}

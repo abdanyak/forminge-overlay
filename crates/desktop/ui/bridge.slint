@@ -1,0 +1,350 @@
+import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData } from "theme.slint";
+
+export global Bridge {
+    // Navigation & global chrome
+    in-out property <int> active-page: 0; // 0..=10
+    in-out property <bool> is-en: false;
+    in-out property <string> app-version: "1.1.0";
+    in-out property <string> toast-text: "";
+    in-out property <bool> toast-is-error: false;
+    in-out property <bool> toast-visible: false;
+
+    // TikTok live status
+    in-out property <string> tiktok-username-input: "";
+    in-out property <string> tiktok-status-key: "disconnected"; // disconnected|connecting|connected|reconnecting|error
+    in-out property <string> tiktok-status-label: "TERPUTUS";
+    in-out property <string> tiktok-active-user: "";
+    in-out property <string> tiktok-room-id: "";
+    in-out property <string> tiktok-elapsed: "";
+    in-out property <string> tiktok-error: "";
+
+    // Session stats
+    in-out property <string> stat-likes: "0";
+    in-out property <string> stat-viewers: "0";
+    in-out property <string> stat-joins: "0";
+    in-out property <string> stat-follows: "0";
+    in-out property <string> stat-shares: "0";
+    in-out property <string> stat-gifts: "0 (0 coin)";
+
+    // Collections
+    in-out property <[ObsUrlData]> obs-urls: [];
+    in-out property <[LogEntryData]> event-logs: [];
+    in-out property <[ThemeCardData]> theme-cards: [];
+    in-out property <[TopLikerData]> top-likers: [];
+    in-out property <[AlertRuleData]> alert-rules: [];
+    in-out property <[CustomGiftData]> custom-gifts: [];
+    in-out property <[ChatLineData]> chat-feed: [];
+    in-out property <[string]> gift-dropdown-items: [];
+    in-out property <[string]> mic-devices: [];
+    in-out property <[string]> output-devices: [];
+    in-out property <[string]> theme-override-names: [];
+
+    // Theme overrides
+    in-out property <int> ov-likes-idx: 0;
+    in-out property <int> ov-alerts-idx: 0;
+    in-out property <int> ov-avatar-idx: 0;
+    in-out property <int> ov-valorant-idx: 0;
+    in-out property <int> ov-mlbb-idx: 0;
+
+    // Likes config
+    in-out property <string> likes-title: "LIKE GOAL";
+    in-out property <string> likes-goal: "10000";
+    in-out property <int> likes-top-n: 5;
+    in-out property <bool> likes-show-bar: true;
+    in-out property <bool> likes-show-viewers: true;
+    in-out property <bool> likes-show-recent: true;
+    in-out property <bool> likes-show-top: true;
+    in-out property <bool> likes-particles: true;
+    in-out property <string> likes-accent: "#111111";
+    in-out property <string> likes-bg: "#ffffff";
+    in-out property <string> likes-text: "#111111";
+    in-out property <float> likes-opacity: 0.96;
+    in-out property <int> likes-font-size: 22;
+    in-out property <int> likes-radius: 18;
+    in-out property <float> likes-progress: 0.0;
+    in-out property <string> likes-recent-user: "";
+    in-out property <color> likes-preview-bg: #FFFFFF;
+    in-out property <color> likes-preview-accent: #09090B;
+    in-out property <color> likes-preview-text: #09090B;
+    in-out property <bool> likes-preview-transparent: false;
+    in-out property <string> multi-like-users: "5";
+    in-out property <string> multi-like-min: "30";
+    in-out property <string> multi-like-max: "350";
+
+    // Alerts config
+    in-out property <bool> alerts-enabled: true;
+    in-out property <bool> alerts-show-avatar: true;
+    in-out property <string> alerts-delay-ms: "450";
+    in-out property <int> alerts-font-size: 20;
+    in-out property <float> alerts-opacity: 0.96;
+    in-out property <int> alerts-radius: 18;
+    in-out property <string> alerts-bg: "#ffffff";
+    in-out property <string> alerts-text: "#111111";
+    in-out property <string> gift-search: "";
+    in-out property <string> gift-catalog-meta: "31 gift (builtin)";
+    in-out property <bool> gift-refreshing: false;
+    in-out property <int> new-cg-gift-idx: 0;
+    in-out property <string> new-cg-gift-name: "Galaxy";
+    in-out property <string> new-cg-template: "WAH! {user} mengirim {count}x {gift}!";
+    in-out property <string> new-cg-tts: "Terima kasih {user} sudah mengirim {count} {gift}!";
+
+    // Avatar config & live state
+    in-out property <image> avatar-preview-img: @image-url("images/avatar-idle.png");
+    in-out property <bool> avatar-speaking: false;
+    in-out property <float> avatar-level: 0.0;
+    in-out property <int> avatar-mic-idx: 0;
+    in-out property <float> avatar-threshold: 0.04;
+    in-out property <float> avatar-gain: 1.5;
+    in-out property <float> avatar-smoothing: 0.35;
+    in-out property <int> avatar-bounce-px: 14;
+    in-out property <bool> avatar-bounce-enabled: true;
+    in-out property <bool> avatar-glow-enabled: true;
+    in-out property <bool> avatar-dim-idle: true;
+    in-out property <bool> avatar-flip-x: false;
+    in-out property <bool> avatar-show-name: false;
+    in-out property <string> avatar-name-tag: "";
+
+    // Valorant config & live state
+    in-out property <string> val-tier-name: "Unranked";
+    in-out property <int> val-rr: 0;
+    in-out property <string> val-wins: "0";
+    in-out property <string> val-losses: "0";
+    in-out property <string> val-net-rr: "0";
+    in-out property <string> val-peak: "";
+    in-out property <string> val-error: "";
+    in-out property <string> val-riot-name: "";
+    in-out property <string> val-riot-tag: "";
+    in-out property <int> val-region-idx: 0;
+    in-out property <string> val-api-key: "";
+    in-out property <bool> val-auto-poll: true;
+    in-out property <int> val-edit-tier-idx: 0;
+    in-out property <string> val-edit-rr: "0";
+    in-out property <string> val-accent: "#111111";
+    in-out property <string> val-bg: "#ffffff";
+    in-out property <string> val-text: "#111111";
+    in-out property <float> val-opacity: 0.96;
+
+    // MLBB config & live state
+    in-out property <image> mlbb-badge-img: @image-url("images/9_mythical_immortal.png");
+    in-out property <string> mlbb-rank-label: "Mythical Immortal";
+    in-out property <int> mlbb-tier-id: 9;
+    in-out property <int> mlbb-stars: 0;
+    in-out property <int> mlbb-target-stars: 1000;
+    in-out property <float> mlbb-star-progress: 0.0;
+    in-out property <int> mlbb-wins: 0;
+    in-out property <int> mlbb-losses: 0;
+    in-out property <string> mlbb-net-stars: "0";
+    in-out property <string> mlbb-peak: "Mythical Immortal";
+    in-out property <string> mlbb-nickname: "";
+    in-out property <string> mlbb-role-id: "";
+    in-out property <string> mlbb-server-id: "";
+    in-out property <string> mlbb-sync-url: "";
+    in-out property <bool> mlbb-syncing: false;
+    in-out property <string> mlbb-sync-note: "Info jujur: API resmi MLBB Academy (battlereport/*) ditutup Moonton pada 30 Juni 2026 (error 10407) dan belum ada REST API publik resmi untuk rank & bintang. Gunakan Edit Manual / +1 Win / +1 Lose, atau isi URL Sync JSON kustom jika Anda menjalankan bridge sendiri.";
+
+    in-out property <int> mlbb-edit-tier-idx: 9;
+    in-out property <int> mlbb-edit-div-idx: 2;
+    in-out property <string> mlbb-edit-stars: "0";
+    in-out property <string> mlbb-edit-target: "1000";
+    in-out property <string> mlbb-edit-wins: "0";
+    in-out property <string> mlbb-edit-losses: "0";
+    in-out property <string> mlbb-edit-peak: "Mythical Immortal";
+
+    in-out property <int> mlbb-font-idx: 0;
+    in-out property <int> mlbb-layout-idx: 0;
+    in-out property <float> mlbb-scale: 1.0;
+    in-out property <int> mlbb-font-size: 20;
+    in-out property <int> mlbb-radius: 18;
+    in-out property <float> mlbb-opacity: 0.96;
+    in-out property <string> mlbb-accent: "#f5c84b";
+    in-out property <string> mlbb-bg: "#0e1526";
+    in-out property <string> mlbb-text: "#ffffff";
+    in-out property <color> mlbb-preview-bg: #0C1426;
+    in-out property <color> mlbb-preview-accent: #F5C84B;
+    in-out property <color> mlbb-preview-text: #FFFFFF;
+    in-out property <bool> mlbb-preview-transparent: false;
+    in-out property <bool> mlbb-show-icon: true;
+    in-out property <bool> mlbb-show-stars: true;
+    in-out property <bool> mlbb-show-target: true;
+    in-out property <bool> mlbb-show-bar: true;
+    in-out property <bool> mlbb-show-wl: true;
+    in-out property <bool> mlbb-show-net: false;
+    in-out property <bool> mlbb-show-peak: false;
+    in-out property <bool> mlbb-show-nick: false;
+    in-out property <bool> mlbb-in-canvas: false;
+
+    // Canvas Studio state
+    in-out property <int> canvas-res-idx: 0;
+    in-out property <float> canvas-w: 1920.0;
+    in-out property <float> canvas-h: 1080.0;
+    in-out property <float> canvas-zoom: 0.44;
+    in-out property <bool> canvas-dirty: false;
+    in-out property <string> canvas-selected: "mlbb";
+    in-out property <bool> canvas-snap-x-active: false;
+    in-out property <bool> canvas-snap-y-active: false;
+    in-out property <float> canvas-snap-x: 0.0;
+    in-out property <float> canvas-snap-y: 0.0;
+
+    in-out property <bool> cv-likes-vis: true;
+    in-out property <float> cv-likes-x: 32;
+    in-out property <float> cv-likes-y: 32;
+    in-out property <float> cv-likes-w: 440;
+    in-out property <float> cv-likes-h: 175;
+    in-out property <float> cv-likes-s: 1.0;
+
+    in-out property <bool> cv-alerts-vis: true;
+    in-out property <float> cv-alerts-x: 1368;
+    in-out property <float> cv-alerts-y: 32;
+    in-out property <float> cv-alerts-w: 520;
+    in-out property <float> cv-alerts-h: 112;
+    in-out property <float> cv-alerts-s: 1.0;
+
+    in-out property <bool> cv-val-vis: true;
+    in-out property <float> cv-val-x: 32;
+    in-out property <float> cv-val-y: 916;
+    in-out property <float> cv-val-w: 440;
+    in-out property <float> cv-val-h: 132;
+    in-out property <float> cv-val-s: 1.0;
+
+    in-out property <bool> cv-mlbb-vis: false;
+    in-out property <float> cv-mlbb-x: 32;
+    in-out property <float> cv-mlbb-y: 744;
+    in-out property <float> cv-mlbb-w: 460;
+    in-out property <float> cv-mlbb-h: 152;
+    in-out property <float> cv-mlbb-s: 1.0;
+
+    in-out property <bool> cv-avatar-vis: true;
+    in-out property <float> cv-avatar-x: 1608;
+    in-out property <float> cv-avatar-y: 768;
+    in-out property <float> cv-avatar-w: 280;
+    in-out property <float> cv-avatar-h: 280;
+    in-out property <float> cv-avatar-s: 1.0;
+
+    in-out property <string> cv-sel-x: "32";
+    in-out property <string> cv-sel-y: "744";
+    in-out property <string> cv-sel-w: "460";
+    in-out property <string> cv-sel-h: "152";
+    in-out property <float> cv-sel-scale: 1.0;
+
+    // Voice & TTS state
+    in-out property <int> tts-out-idx: 0;
+    in-out property <string> tts-test-text: "Halo! Ini tes suara AI Forminge Overlay.";
+    in-out property <string> tts-status-text: "Backend: rust-rodio | Queued: 0 | Playing: false";
+    in-out property <string> tts-error: "";
+    in-out property <bool> tts-paused: false;
+
+    in-out property <bool> tts-alert-enabled: false;
+    in-out property <bool> tts-alert-private: false;
+    in-out property <int> tts-alert-lang-idx: 0;
+    in-out property <int> tts-alert-voice-idx: 0;
+    in-out property <float> tts-alert-vol: 0.85;
+    in-out property <float> tts-alert-rate: 1.0;
+
+    in-out property <bool> tts-comment-enabled: false;
+    in-out property <bool> tts-comment-ignore-cmd: true;
+    in-out property <int> tts-comment-lang-idx: 0;
+    in-out property <int> tts-comment-voice-idx: 0;
+    in-out property <float> tts-comment-vol: 0.9;
+    in-out property <float> tts-comment-rate: 1.05;
+    in-out property <string> tts-comment-template: "{user} bilang: {comment}";
+    in-out property <string> tts-comment-min-len: "2";
+    in-out property <string> tts-comment-cooldown: "1200";
+
+    // Simulator state
+    in-out property <string> sim-user: "RizkyGaming";
+    in-out property <string> sim-gift: "Rose";
+    in-out property <string> sim-gift-count: "1";
+    in-out property <string> sim-gift-diamonds: "1";
+    in-out property <string> sim-chat: "Halo bang, semangat live nya!";
+    in-out property <string> sim-like-burst: "50";
+    in-out property <string> sim-auto-interval: "2400";
+    in-out property <bool> sim-auto-running: false;
+
+    // Settings & updater
+    in-out property <string> server-port: "3847";
+    in-out property <string> github-repo: "abdanyak/forminge-overlay";
+    in-out property <bool> auto-check-updates: true;
+    in-out property <bool> update-checking: false;
+    in-out property <bool> update-downloading: false;
+    in-out property <bool> update-available: false;
+    in-out property <string> update-message: "";
+    in-out property <string> logs-dir-path: "";
+    in-out property <string> logs-tail: "";
+
+    // ===================== CALLBACKS =====================
+    callback set-language(bool);
+    callback copy-text(string, string);
+    callback open-url(string);
+    callback open-logs-folder();
+    callback refresh-logs();
+    callback reset-counters();
+    callback clear-event-log();
+
+    callback tiktok-connect(string);
+    callback tiktok-disconnect();
+
+    callback apply-theme-global(string);
+    callback apply-theme-mlbb(string);
+    callback save-theme-overrides();
+
+    callback likes-adjust(int);
+    callback likes-reset();
+    callback likes-simulate-multi();
+    callback save-likes();
+
+    callback alerts-skip();
+    callback alerts-clear();
+    callback alert-pick-sound(string);
+    callback alert-reset-sound(string);
+    callback alert-rule-changed(string, bool, string, string, string, bool, float, bool, string, string);
+    callback save-alerts();
+    callback gift-search-changed(string);
+    callback refresh-gifts();
+    callback add-custom-gift();
+    callback toggle-custom-gift(int, bool);
+    callback delete-custom-gift(int);
+    callback pick-custom-gift-sound(int);
+
+    callback avatar-test-talk();
+    callback refresh-audio-devices();
+    callback avatar-pick-idle();
+    callback avatar-pick-talking();
+    callback avatar-reset-images();
+    callback save-avatar();
+
+    callback val-match(string);
+    callback val-apply-manual();
+    callback val-refresh-api();
+    callback save-valorant();
+
+    callback mlbb-match(string);
+    callback mlbb-apply-manual();
+    callback mlbb-load-sample();
+    callback mlbb-sync-now();
+    callback mlbb-preset-gold();
+    callback mlbb-preset-transparent();
+    callback mlbb-move-to-canvas();
+    callback save-mlbb();
+
+    callback canvas-set-res(int);
+    callback canvas-fit();
+    callback canvas-select(string);
+    callback canvas-drag-move(string, float, float);
+    callback canvas-drag-end();
+    callback canvas-resize(string, float, float);
+    callback canvas-apply-inspector();
+    callback save-canvas();
+
+    callback tts-test-speak();
+    callback tts-toggle-pause();
+    callback tts-clear-queue();
+    callback save-voice();
+
+    callback sim-fire(string);
+    callback sim-toggle-auto();
+
+    callback save-settings();
+    callback check-updates();
+    callback download-update();
+    callback open-release-page();
+}

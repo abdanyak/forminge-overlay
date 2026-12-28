@@ -1,0 +1,271 @@
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, PillBadge, StatTile } from "../components.slint";
+
+export component DashboardPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+
+    PageHeader {
+        title: Bridge.is-en ? "Studio Dashboard" : "Ringkasan Studio";
+        subtitle: Bridge.is-en
+            ? "100% pure Rust Slint desktop UI — zero WebView2, zero HTML/CSS/JS. OBS Browser Sources stay active locally."
+            : "UI desktop 100% Pure Rust (Slint) — tanpa WebView2, HTML, CSS, atau JavaScript. URL Browser Source tetap aktif untuk OBS / TikTok Live Studio.";
+        badge: "PURE RUST";
+    }
+
+    // TikTok Connection Card
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle {
+                text: Bridge.is-en ? "TikTok Live Connection" : "Koneksi TikTok Live";
+                vertical-alignment: center;
+            }
+            PillBadge {
+                text: Bridge.tiktok-status-label;
+                bg: Bridge.tiktok-status-key == "connected" ? Palette.green-soft
+                    : (Bridge.tiktok-status-key == "connecting" || Bridge.tiktok-status-key == "reconnecting") ? Palette.amber-soft
+                    : Bridge.tiktok-status-key == "error" ? Palette.red-soft
+                    : Palette.surface-hover;
+                fg: Bridge.tiktok-status-key == "connected" ? Palette.green-text
+                    : (Bridge.tiktok-status-key == "connecting" || Bridge.tiktok-status-key == "reconnecting") ? Palette.amber-text
+                    : Bridge.tiktok-status-key == "error" ? Palette.red-text
+                    : Palette.muted;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: "@";
+                font-size: 15px;
+                font-weight: 700;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+            ModernInput {
+                horizontal-stretch: 1;
+                text <=> Bridge.tiktok-username-input;
+                placeholder: Bridge.is-en ? "Enter TikTok username..." : "Masukkan username TikTok...";
+                accepted => { Bridge.tiktok-connect(Bridge.tiktok-username-input); }
+            }
+            if Bridge.tiktok-status-key == "disconnected" || Bridge.tiktok-status-key == "error" : PrimaryBtn {
+                text: Bridge.is-en ? "Connect Live" : "Hubungkan Live";
+                clicked => { Bridge.tiktok-connect(Bridge.tiktok-username-input); }
+            }
+            if Bridge.tiktok-status-key == "connected" || Bridge.tiktok-status-key == "connecting" || Bridge.tiktok-status-key == "reconnecting" : DangerBtn {
+                text: Bridge.is-en ? "Disconnect / Cancel" : "Putus / Batal";
+                clicked => { Bridge.tiktok-disconnect(); }
+            }
+            SecondaryBtn {
+                text: Bridge.is-en ? "Open Logs" : "Buka Log";
+                clicked => { Bridge.open-logs-folder(); }
+            }
+        }
+
+        if Bridge.tiktok-room-id != "" || Bridge.tiktok-elapsed != "" : HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            if Bridge.tiktok-active-user != "" : Text {
+                text: "@" + Bridge.tiktok-active-user;
+                font-size: 12px;
+                font-weight: 600;
+                color: Palette.ink;
+            }
+            if Bridge.tiktok-room-id != "" : Text {
+                text: "Room ID: " + Bridge.tiktok-room-id;
+                font-size: 12px;
+                color: Palette.muted;
+            }
+            if Bridge.tiktok-elapsed != "" : Text {
+                text: Bridge.tiktok-elapsed;
+                font-size: 12px;
+                color: Palette.amber-text;
+            }
+        }
+
+        if Bridge.tiktok-error != "" : Rectangle {
+            background: Palette.red-soft;
+            border-radius: 8px;
+            HorizontalLayout {
+                padding: 10px;
+                Text {
+                    text: Bridge.tiktok-error;
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: Palette.red-text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // Live Session Stats
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle {
+                text: Bridge.is-en ? "Live Session Summary" : "Statistik Sesi Live";
+                vertical-alignment: center;
+            }
+            SecondaryBtn {
+                height: 30px;
+                text: Bridge.is-en ? "Reset Counters" : "Reset Counter";
+                clicked => { Bridge.reset-counters(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            StatTile { label: Bridge.is-en ? "Total Likes" : "Total Tap / Like"; value: Bridge.stat-likes; }
+            StatTile { label: Bridge.is-en ? "Viewers" : "Penonton"; value: Bridge.stat-viewers; }
+            StatTile { label: "Join"; value: Bridge.stat-joins; }
+            StatTile { label: "Follow"; value: Bridge.stat-follows; }
+            StatTile { label: "Share"; value: Bridge.stat-shares; }
+            StatTile { label: "Gift"; value: Bridge.stat-gifts; }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            SecondaryBtn {
+                text: Bridge.is-en ? "Open Canvas Studio" : "Buka Canvas Studio";
+                clicked => { Bridge.active-page = 7; }
+            }
+            SecondaryBtn {
+                text: Bridge.is-en ? "MLBB Rank Card" : "Kartu Rank MLBB";
+                clicked => { Bridge.active-page = 6; }
+            }
+            SecondaryBtn {
+                text: Bridge.is-en ? "Overlay Themes (10)" : "Tema Overlay (10)";
+                clicked => { Bridge.active-page = 1; }
+            }
+        }
+    }
+
+    // OBS Browser Source URLs
+    Card {
+        SectionTitle {
+            text: Bridge.is-en ? "OBS / TikTok Live Studio Browser Sources" : "URL Browser Source (OBS / TikTok Live Studio)";
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            for item in Bridge.obs-urls : HorizontalLayout {
+                spacing: 10px;
+                alignment: stretch;
+                Text {
+                    width: 185px;
+                    text: item.label;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+                ModernInput {
+                    horizontal-stretch: 1;
+                    text: item.url;
+                    read-only: true;
+                }
+                SecondaryBtn {
+                    width: 72px;
+                    text: Bridge.is-en ? "Copy" : "Salin";
+                    clicked => { Bridge.copy-text(item.url, item.label); }
+                }
+                SecondaryBtn {
+                    width: 72px;
+                    text: Bridge.is-en ? "Open" : "Buka";
+                    clicked => { Bridge.open-url(item.url); }
+                }
+            }
+        }
+    }
+
+    // Recent Event Log
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle {
+                text: Bridge.is-en ? "Recent Event Log" : "Log Event Terbaru";
+                vertical-alignment: center;
+            }
+            DangerBtn {
+                height: 30px;
+                text: Bridge.is-en ? "Clear Log" : "Hapus Log";
+                clicked => { Bridge.clear-event-log(); }
+            }
+        }
+
+        if Bridge.event-logs.length == 0 : Rectangle {
+            height: 52px;
+            background: Palette.surface-alt;
+            border-radius: 9px;
+            border-width: 1px;
+            border-color: Palette.border;
+            Text {
+                text: Bridge.is-en
+                    ? "No live events yet. Connect TikTok or fire a test from Simulator."
+                    : "Belum ada event live. Hubungkan TikTok atau uji dari halaman Simulator.";
+                font-size: 12.5px;
+                color: Palette.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            for entry in Bridge.event-logs : Rectangle {
+                height: 32px;
+                border-radius: 8px;
+                background: Palette.surface-alt;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    alignment: start;
+                    Text {
+                        text: entry.time;
+                        font-size: 11px;
+                        font-weight: 500;
+                        color: Palette.subtle;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        height: 20px;
+                        border-radius: 5px;
+                        background: entry.simulated ? Palette.amber-soft : Palette.ink;
+                        y: (parent.height - self.height) / 2;
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                text: entry.tag;
+                                font-size: 10px;
+                                font-weight: 700;
+                                color: entry.simulated ? Palette.amber-text : #FFFFFF;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Text {
+                        text: entry.user;
+                        font-size: 12.5px;
+                        font-weight: 700;
+                        color: Palette.ink;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: entry.detail;
+                        font-size: 12.5px;
+                        color: Palette.muted;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system deps for cpal (ALSA) & eframe (X11/GL)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev pkg-config
+      - name: Install system deps for cpal (ALSA), rfd (Wayland), & Slint (X11/GL)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Rust unit tests (workspace)
         run: cargo test --workspace
 
-      - name: Build pure Rust desktop binary (eframe/egui)
+      - name: Build pure Rust desktop binary (Slint/femtovg)
         run: cargo build --release -p forminge-desktop

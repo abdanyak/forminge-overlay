@@ -1,0 +1,101 @@
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, ModernInput, ToggleSwitch, PillBadge } from "../components.slint";
+
+export component SettingsPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+    alignment: start;
+
+    PageHeader {
+        title: Bridge.is-en ? "Settings & Auto-Update" : "Pengaturan & Pembaruan";
+        subtitle: Bridge.is-en
+            ? "Configure language, local server port, diagnostic logs, and GitHub Releases updates."
+            : "Atur bahasa, port server overlay, log diagnostik, dan pembaruan otomatis dari GitHub Releases.";
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "General" : "Umum"; }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            SecondaryBtn { active: !Bridge.is-en; text: "Bahasa Indonesia"; clicked => { Bridge.set-language(false); } }
+            SecondaryBtn { active: Bridge.is-en; text: "English"; clicked => { Bridge.set-language(true); } }
+            FieldLabel { text: Bridge.is-en ? "Server Port" : "Port Server"; vertical-alignment: center; }
+            ModernInput { width: 92px; text <=> Bridge.server-port; }
+            ToggleSwitch { checked <=> Bridge.auto-check-updates; label: Bridge.is-en ? "Auto check updates" : "Cek update otomatis"; }
+        }
+        VerticalLayout {
+            spacing: 4px;
+            FieldLabel { text: "GitHub Repository"; }
+            ModernInput { width: 380px; text <=> Bridge.github-repo; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryBtn { text: Bridge.is-en ? "Save Settings" : "Simpan Pengaturan"; clicked => { Bridge.save-settings(); } }
+        }
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "App Updates" : "Pembaruan Aplikasi"; vertical-alignment: center; }
+            PillBadge { text: "v" + Bridge.app-version; }
+        }
+        HorizontalLayout {
+            spacing: 10px; alignment: start;
+            SecondaryBtn {
+                text: Bridge.update-checking ? "Mengecek..." : (Bridge.is-en ? "Check for Updates" : "Cek Update Sekarang");
+                clicked => { Bridge.check-updates(); }
+            }
+            if Bridge.update-available : PrimaryBtn {
+                enabled: !Bridge.update-downloading;
+                text: Bridge.update-downloading ? "Mengunduh..." : "Download & Install Update";
+                clicked => { Bridge.download-update(); }
+            }
+            if Bridge.update-available : SecondaryBtn {
+                text: Bridge.is-en ? "Open Release Page" : "Buka Halaman Rilis";
+                clicked => { Bridge.open-release-page(); }
+            }
+        }
+        if Bridge.update-message != "" : Text {
+            text: Bridge.update-message;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: Bridge.update-available ? Palette.green-text : Palette.muted;
+            wrap: word-wrap;
+        }
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Diagnostic Logs" : "Folder Log Diagnostik"; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Refresh" : "Muat Ulang"; clicked => { Bridge.refresh-logs(); } }
+                PrimaryBtn { height: 30px; text: Bridge.is-en ? "Open Folder" : "Buka Folder Log"; clicked => { Bridge.open-logs-folder(); } }
+            }
+        }
+        Text { text: Bridge.logs-dir-path; font-size: 11px; color: Palette.muted; }
+        Rectangle {
+            height: 220px;
+            border-radius: 10px;
+            background: #0F172A;
+            clip: true;
+            Flickable {
+                content-width: parent.width;
+                content-height: log-text.preferred-height + 24px;
+                log-text := Text {
+                    x: 12px;
+                    y: 12px;
+                    text: Bridge.logs-tail == "" ? "(Log kosong)" : Bridge.logs-tail;
+                    font-size: 11px;
+                    color: #E2E8F0;
+                    wrap: word-wrap;
+                    width: parent.width - 24px;
+                }
+            }
+        }
+    }
+}

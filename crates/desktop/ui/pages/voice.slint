@@ -1,0 +1,144 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, ModernSlider, ToggleSwitch, PillBadge } from "../components.slint";
+
+export component VoicePage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+
+    PageHeader {
+        title: Bridge.is-en ? "Voice & Private Comment Reader" : "Suara AI & Baca Komentar Privat";
+        subtitle: Bridge.is-en
+            ? "Pure Rust audio engine (cpal/rodio) — read comments privately into your headset."
+            : "Engine audio 100% Rust (cpal/rodio) — komentar dibacakan hanya untuk headset Anda tanpa bocor ke live.";
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Output Device & Test" : "Perangkat Output & Tes Suara AI"; vertical-alignment: center; }
+            PillBadge { text: Bridge.tts-status-text; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Speaker / Headset"; }
+                ComboBox { model: Bridge.output-devices; current-index <=> Bridge.tts-out-idx; }
+            }
+            VerticalLayout {
+                alignment: end;
+                SecondaryBtn { text: Bridge.is-en ? "Reload Outputs" : "Muat Ulang Output"; clicked => { Bridge.refresh-audio-devices(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            ModernInput { horizontal-stretch: 1; text <=> Bridge.tts-test-text; }
+            PrimaryBtn { text: Bridge.is-en ? "Test Speak" : "Tes Suara AI"; clicked => { Bridge.tts-test-speak(); } }
+            SecondaryBtn { text: Bridge.tts-paused ? "Resume" : "Pause"; clicked => { Bridge.tts-toggle-pause(); } }
+            DangerBtn { text: Bridge.is-en ? "Clear" : "Hapus Antrean"; clicked => { Bridge.tts-clear-queue(); } }
+        }
+        if Bridge.tts-error != "" : Text { text: Bridge.tts-error; font-size: 12px; color: Palette.red; wrap: word-wrap; }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Alert Notification AI Reader" : "Baca Notifikasi Alert oleh AI"; }
+        HorizontalLayout {
+            spacing: 18px; alignment: start;
+            ToggleSwitch { checked <=> Bridge.tts-alert-enabled; label: Bridge.is-en ? "Enable Alert TTS" : "Aktifkan TTS Alert"; }
+            ToggleSwitch { checked <=> Bridge.tts-alert-private; label: Bridge.is-en ? "Private (Headset Only)" : "Privat (Hanya Saya)"; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px; width: 162px;
+                FieldLabel { text: "Bahasa"; }
+                ComboBox { model: ["id", "en", "ja"]; current-index <=> Bridge.tts-alert-lang-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 210px;
+                FieldLabel { text: "Karakter Suara AI"; }
+                ComboBox {
+                    model: ["Standard", "Anime Cute", "Anime JP", "Kawaii Soft", "Energetic Host", "Deep Narrator", "Demon Boss", "Robot Mecha", "Brian (EN AI)"];
+                    current-index <=> Bridge.tts-alert-voice-idx;
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Volume: " + Math.round(Bridge.tts-alert-vol * 100) + "%"; }
+                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.tts-alert-vol; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Rate: " + Math.round(Bridge.tts-alert-rate * 100) + "%"; }
+                ModernSlider { minimum: 0.6; maximum: 1.6; value <=> Bridge.tts-alert-rate; }
+            }
+        }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Private Comment Reader" : "Pembaca Komentar Privat"; }
+        HorizontalLayout {
+            spacing: 18px; alignment: start;
+            ToggleSwitch { checked <=> Bridge.tts-comment-enabled; label: Bridge.is-en ? "Enable Reader" : "Aktifkan Baca Komentar"; }
+            ToggleSwitch { checked <=> Bridge.tts-comment-ignore-cmd; label: Bridge.is-en ? "Ignore !commands" : "Abaikan !perintah"; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px; width: 162px;
+                FieldLabel { text: "Bahasa"; }
+                ComboBox { model: ["id", "en", "ja"]; current-index <=> Bridge.tts-comment-lang-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 210px;
+                FieldLabel { text: "Karakter Suara AI"; }
+                ComboBox {
+                    model: ["Standard", "Anime Cute", "Anime JP", "Kawaii Soft", "Energetic Host", "Deep Narrator", "Demon Boss", "Robot Mecha", "Brian (EN AI)"];
+                    current-index <=> Bridge.tts-comment-voice-idx;
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Volume: " + Math.round(Bridge.tts-comment-vol * 100) + "%"; }
+                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.tts-comment-vol; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Rate: " + Math.round(Bridge.tts-comment-rate * 100) + "%"; }
+                ModernSlider { minimum: 0.6; maximum: 1.6; value <=> Bridge.tts-comment-rate; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "Template"; } ModernInput { text <=> Bridge.tts-comment-template; } }
+            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "Min len"; } ModernInput { text <=> Bridge.tts-comment-min-len; } }
+            VerticalLayout { spacing: 4px; width: 108px; FieldLabel { text: "Cooldown (ms)"; } ModernInput { text <=> Bridge.tts-comment-cooldown; } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryBtn { text: Bridge.is-en ? "Save Voice Settings" : "Simpan Pengaturan Suara"; clicked => { Bridge.save-voice(); } }
+        }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Live Comments Feed" : "Komentar Masuk Terbaru"; }
+        if Bridge.chat-feed.length == 0 : Text {
+            text: Bridge.is-en ? "Waiting for live comments..." : "Menunggu komentar live...";
+            font-size: 12.5px; color: Palette.muted;
+        }
+        VerticalLayout {
+            spacing: 6px;
+            for msg in Bridge.chat-feed : Rectangle {
+                height: 30px; border-radius: 7px; background: Palette.surface-alt;
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 10px; spacing: 10px;
+                    Text { text: msg.time; font-size: 11px; color: Palette.subtle; vertical-alignment: center; }
+                    Text { text: msg.user; font-size: 12px; font-weight: 700; color: Palette.ink; vertical-alignment: center; }
+                    Text { text: msg.comment; font-size: 12px; color: Palette.text; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                }
+            }
+        }
+    }
+}

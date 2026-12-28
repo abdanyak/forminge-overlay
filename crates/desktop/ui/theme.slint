@@ -1,0 +1,99 @@
+export struct ThemeCardData {
+    id: string,
+    name: string,
+    tag: string,
+    desc: string,
+    bg: color,
+    text-col: color,
+    accent: color,
+    accent2: color,
+    border-col: color,
+    radius: length,
+    is-transparent: bool,
+    is-active: bool,
+    style-kind: int, // 0=flork, 1=cyber, 2=pastel, 3=manga, 4=eva, 5=ghibli, 6=asta, 7=yuno, 8=yami, 9=transparent
+}
+
+export struct ObsUrlData {
+    label: string,
+    url: string,
+}
+
+export struct LogEntryData {
+    time: string,
+    tag: string,
+    user: string,
+    detail: string,
+    simulated: bool,
+}
+
+export struct TopLikerData {
+    rank: int,
+    user: string,
+    likes: string,
+    ratio: float,
+}
+
+export struct CustomGiftData {
+    index: int,
+    enabled: bool,
+    gift-name: string,
+    template: string,
+    tts-template: string,
+    tts-enabled: bool,
+    has-sound: bool,
+}
+
+export struct ChatLineData {
+    time: string,
+    user: string,
+    comment: string,
+    simulated: bool,
+}
+
+export struct AlertRuleData {
+    key: string,
+    title: string,
+    enabled: bool,
+    template: string,
+    duration-ms: string,
+    accent: string,
+    sound-enabled: bool,
+    sound-volume: float,
+    has-custom-sound: bool,
+    tts-enabled: bool,
+    tts-template: string,
+    min-diamonds: string,
+}
+
+export global Palette {
+    out property <color> bg: #F5F5F7;
+    out property <color> surface: #FFFFFF;
+    out property <color> surface-alt: #FAFAFA;
+    out property <color> surface-hover: #F4F4F5;
+    out property <color> border: #E4E4E7;
+    out property <color> border-strong: #D4D4D8;
+    out property <color> ink: #09090B;
+    out property <color> ink-soft: #18181B;
+    out property <color> text: #27272A;
+    out property <color> muted: #71717A;
+    out property <color> subtle: #A1A1AA;
+    out property <color> shadow: #0000000C;
+    out property <color> shadow-md: #00000018;
+
+    out property <color> green: #16A34A;
+    out property <color> green-soft: #DCFCE7;
+    out property <color> green-text: #166534;
+
+    out property <color> amber: #D97706;
+    out property <color> amber-soft: #FEF3C7;
+    out property <color> amber-text: #92400E;
+
+    out property <color> red: #DC2626;
+    out property <color> red-soft: #FEE2E2;
+    out property <color> red-text: #991B1B;
+
+    out property <color> mlbb-bg: #0C1426;
+    out property <color> mlbb-gold: #F5C84B;
+    out property <color> mlbb-gold-deep: #D9A11E;
+}

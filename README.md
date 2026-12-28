@@ -6,12 +6,12 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/abdanyak/forminge-overlay?style=for-the-badge&color=111111&label=Release)](https://github.com/abdanyak/forminge-overlay/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/abdanyak/forminge-overlay/releases/latest)
-[![100% Pure Rust](https://img.shields.io/badge/Desktop%20UI-100%25%20Pure%20Rust%20(egui)-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/desktop)
+[![100% Pure Rust](https://img.shields.io/badge/Desktop%20UI-100%25%20Pure%20Rust%20(Slint)-000000?style=for-the-badge&logo=rust&logoColor=white)](crates/desktop)
 [![No WebView](https://img.shields.io/badge/Zero-WebView2%20%7C%20HTML%20%7C%20JS-16a34a?style=for-the-badge)](crates/desktop)
 [![CI](https://img.shields.io/github/actions/workflow/status/abdanyak/forminge-overlay/ci.yml?style=for-the-badge&label=CI)](https://github.com/abdanyak/forminge-overlay/actions)
 
-**Studio overlay stream 100% Pure Rust (`eframe`/`egui`) — tanpa WebView2, tanpa HTML/CSS/JS di aplikasi desktop.**  
-Dirancang dengan gaya monokrom **Flork**, **10 tema overlay** (termasuk Anime, **Black Clover**, dan **Transparan Tanpa Kotak**), **MLBB Rank Card** dengan **progress bar bintang 1000+**, dukungan **ID / EN**, **AI Baca Komentar Privat**, dan **single Windows installer (`.exe`)**.
+**Studio overlay stream 100% Pure Rust (`Slint 1.19` / `femtovg`) — tanpa WebView2, tanpa HTML/CSS/JS di aplikasi desktop.**  
+Dirancang dengan tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema overlay** (termasuk Anime, **Black Clover**, dan **Transparan Tanpa Kotak**), **MLBB Rank Card** dengan **progress bar bintang 1000+**, dukungan **ID / EN**, **AI Baca Komentar Privat**, dan **single Windows installer (`.exe`)**.
 
 [Download Installer Windows (.exe)](https://github.com/abdanyak/forminge-overlay/releases/latest) · [Laporkan Bug](https://github.com/abdanyak/forminge-overlay/issues) · [Struktur Proyek](#struktur-proyek)
 
@@ -19,15 +19,19 @@ Dirancang dengan gaya monokrom **Flork**, **10 tema overlay** (termasuk Anime, *
 
 ---
 
-## v1.0.0 — Antarmuka Desktop 100% Pure Rust (Tanpa WebView2)
+## v1.1.0 — Antarmuka Desktop Modern 100% Pure Rust (`Slint 1.19`)
 
-Mulai **v1.0.0**, aplikasi desktop **Forminge Overlay** (`crates/desktop`) dibangun ulang sepenuhnya memakai **`eframe` + `egui` + `glow`** (native Rust OpenGL) tanpa Tauri, tanpa Edge WebView2, dan tanpa HTML/CSS/JavaScript di antarmuka desktop — menghemat RAM secara signifikan dan membuka jendela secara instan.
+Mulai **v1.1.0**, antarmuka desktop **Forminge Overlay** (`crates/desktop`) dimigrasikan dari `eframe`/`egui` ke **`Slint 1.19` (`renderer-femtovg`)** dengan font statis **Plus Jakarta Sans** tertanam — menghasilkan tampilan studio modern, tajam, ringan, dan **100% bebas WebView2 / HTML / CSS / JavaScript** di dalam aplikasi desktop.
 
 > *Catatan arsitektur:* Server lokal ringan `127.0.0.1:3847` di `forminge-core` tetap berjalan di background khusus untuk melayani endpoint **Browser Source** (`/overlay/*`) agar OBS Studio dan TikTok Live Studio dapat menampilkan overlay transparan secara real-time.
 
 <p align="center">
-  <img src="docs/images/native-rust-dashboard.png" alt="Forminge Overlay Pure Rust Dashboard" width="49%" />
-  <img src="docs/images/native-rust-themes.png" alt="Galeri 10 Tema Native egui" width="49%" />
+  <img src="docs/images/native-rust-dashboard.png" alt="Forminge Overlay Pure Rust Slint Dashboard" width="49%" />
+  <img src="docs/images/native-rust-themes.png" alt="Galeri 10 Tema Native Slint" width="49%" />
+</p>
+
+<p align="center">
+  <img src="docs/images/likes-studio.png" alt="Like Counter Top N Preview Slint" width="100%" />
 </p>
 
 ---
@@ -129,8 +133,8 @@ cargo run --release -p forminge-desktop
 Push tag versi (`v*`) untuk memicu `.github/workflows/release.yml` (compile `FormingeOverlay.exe` + paket tunggal NSIS `.exe` + `latest.json`):
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ---
@@ -141,7 +145,7 @@ git push origin v1.0.0
 crates/core/             # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
 crates/core/assets/mlbb/ # 9 emblem PNG transparan Mobile Legends yang ditanam ke binary
 crates/core/overlays/    # Browser Source overlay endpoints (10 tema struktural) untuk OBS/TikTok Live Studio
-crates/desktop/          # UI Desktop 100% Pure Rust (eframe/egui, zero WebView/HTML/CSS/JS, Single Instance, Win32 Tray)
+crates/desktop/          # UI Desktop 100% Pure Rust (Slint 1.19 + femtovg + Plus Jakarta Sans, Single Instance, Win32 Tray)
 installer/forminge.nsi   # Script single-file NSIS installer Windows (tanpa WebView2)
 docs/images/             # Banner & tangkapan layar aplikasi untuk README
 .github/workflows/       # CI (pure Rust test + build) & rilis installer Windows otomatis

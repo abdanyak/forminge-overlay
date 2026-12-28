@@ -1,0 +1,377 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, SuccessBtn, ModernInput, ModernSlider, ToggleSwitch, CheckerStage } from "../components.slint";
+
+export component MlbbPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+
+    PageHeader {
+        title: "Mobile Legends Rank";
+        subtitle: Bridge.is-en
+            ? "Star progress bar 1000+, direct WIN/LOSE editing, 10 themes (including transparent boxless), font/color/scale, and free positioning."
+            : "Progress bar bintang 1000+, edit manual Tier/Bintang/WIN/LOSE, 10 tema (termasuk transparan tanpa kotak), font/warna/skala, dan posisi bebas.";
+        badge: "MLBB";
+    }
+
+    // 1. Live Card Preview (exact image.png style!)
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle {
+                text: Bridge.is-en ? "Live Overlay Preview" : "Preview Kartu MLBB";
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                SecondaryBtn {
+                    height: 32px;
+                    text: Bridge.is-en ? "Copy /overlay/mlbb" : "Salin URL MLBB";
+                    clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/mlbb", "MLBB Overlay"); }
+                }
+                PrimaryBtn {
+                    height: 32px;
+                    text: Bridge.is-en ? "Drag in Canvas" : "Tarik di Canvas";
+                    clicked => { Bridge.mlbb-move-to-canvas(); }
+                }
+            }
+        }
+
+        CheckerStage {
+            height: 196px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Palette.border;
+
+            // Optional dark backdrop hint when boxless transparent theme is active
+            if Bridge.mlbb-preview-transparent : Rectangle {
+                width: 480px;
+                height: 152px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 12px;
+                background: #0F172AB8;
+            }
+
+            // MLBB Card
+            Rectangle {
+                width: 468px;
+                height: 146px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: Bridge.mlbb-preview-transparent ? 0px : Bridge.mlbb-radius * 1px;
+                background: Bridge.mlbb-preview-transparent ? transparent : Bridge.mlbb-preview-bg;
+                border-width: Bridge.mlbb-preview-transparent ? 0px : 2px;
+                border-color: Bridge.mlbb-preview-accent;
+                drop-shadow-blur: Bridge.mlbb-preview-transparent ? 0px : 18px;
+                drop-shadow-offset-y: 6px;
+                drop-shadow-color: #00000040;
+
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 22px;
+                    padding-top: 14px;
+                    padding-bottom: 14px;
+                    spacing: 18px;
+                    alignment: start;
+
+                    if Bridge.mlbb-show-icon : Image {
+                        source: Bridge.mlbb-badge-img;
+                        width: 102px;
+                        height: 102px;
+                        image-fit: contain;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+
+                        Text {
+                            text: Bridge.mlbb-rank-label;
+                            font-size: 20px;
+                            font-weight: 800;
+                            color: Bridge.mlbb-preview-accent;
+                        }
+
+                        if Bridge.mlbb-show-stars : HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Text {
+                                text: "★";
+                                font-size: 26px;
+                                font-weight: 800;
+                                color: Bridge.mlbb-preview-accent;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: Bridge.mlbb-stars;
+                                font-size: 34px;
+                                font-weight: 800;
+                                color: Bridge.mlbb-preview-transparent ? #FFFFFF : Bridge.mlbb-preview-text;
+                                vertical-alignment: center;
+                            }
+                            if Bridge.mlbb-show-target : Text {
+                                text: "/ " + Bridge.mlbb-target-stars;
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: Bridge.mlbb-preview-transparent ? #E2E8F0 : #CBD5E1;
+                                vertical-alignment: bottom;
+                            }
+                        }
+
+                        if Bridge.mlbb-show-bar : Rectangle {
+                            height: 10px;
+                            border-radius: 5px;
+                            background: #00000099;
+                            border-width: 1px;
+                            border-color: #F5C84B55;
+                            Rectangle {
+                                x: 0;
+                                y: 0;
+                                width: parent.width * clamp(Bridge.mlbb-star-progress, 0.0, 1.0);
+                                height: parent.height;
+                                border-radius: 5px;
+                                background: @linear-gradient(90deg, #EAB308 0%, #FDE047 100%);
+                            }
+                        }
+
+                        if Bridge.mlbb-show-wl : HorizontalLayout {
+                            padding-top: 4px;
+                            spacing: 8px;
+                            alignment: start;
+                            Text { text: "WIN"; font-size: 13.5px; font-weight: 800; color: Bridge.mlbb-preview-accent; vertical-alignment: center; }
+                            Text { text: Bridge.mlbb-wins; font-size: 15px; font-weight: 800; color: Bridge.mlbb-preview-transparent ? #FFFFFF : Bridge.mlbb-preview-text; vertical-alignment: center; }
+                            Text { text: "|"; font-size: 13px; color: #94A3B8; vertical-alignment: center; }
+                            Text { text: "LOSE"; font-size: 13.5px; font-weight: 800; color: Bridge.mlbb-preview-accent; vertical-alignment: center; }
+                            Text { text: Bridge.mlbb-losses; font-size: 15px; font-weight: 800; color: Bridge.mlbb-preview-transparent ? #FFFFFF : Bridge.mlbb-preview-text; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. WIN / LOSE Counter
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "WIN / LOSE Session Counter" : "Counter WIN / LOSE Sesi"; vertical-alignment: center; }
+            Text {
+                text: Bridge.mlbb-rank-label + "  •  " + Bridge.mlbb-stars + "/" + Bridge.mlbb-target-stars + " ★  •  Net " + Bridge.mlbb-net-stars + "★";
+                font-size: 12px;
+                font-weight: 600;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            SuccessBtn { text: "+1 WIN (+1★)"; clicked => { Bridge.mlbb-match("win1"); } }
+            PrimaryBtn { text: "+2 WIN (+2★)"; clicked => { Bridge.mlbb-match("win2"); } }
+            DangerBtn { text: "+1 LOSE (-1★)"; clicked => { Bridge.mlbb-match("loss1"); } }
+            SecondaryBtn { text: "-1 Win"; clicked => { Bridge.mlbb-match("undo_win"); } }
+            SecondaryBtn { text: "-1 Lose"; clicked => { Bridge.mlbb-match("undo_loss"); } }
+            SecondaryBtn { text: "Reset W/L"; clicked => { Bridge.mlbb-match("reset"); } }
+        }
+    }
+
+    // 3. Edit Manual
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Manual Edit (Tier, Stars, Target, WIN/LOSE)" : "Edit Manual (Tier, Bintang, Target, WIN/LOSE)"; }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; width: 175px;
+                FieldLabel { text: "Tier"; }
+                ComboBox {
+                    model: ["Warrior", "Elite", "Master", "Grandmaster", "Epic", "Legend", "Mythic", "Mythical Honor", "Mythical Glory", "Mythical Immortal"];
+                    current-index <=> Bridge.mlbb-edit-tier-idx;
+                }
+            }
+            if Bridge.mlbb-edit-tier-idx < 6 : VerticalLayout {
+                spacing: 4px; width: 82px;
+                FieldLabel { text: Bridge.is-en ? "Div" : "Divisi"; }
+                ComboBox { model: ["I", "II", "III", "IV", "V"]; current-index <=> Bridge.mlbb-edit-div-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 86px;
+                FieldLabel { text: Bridge.is-en ? "Stars" : "Bintang"; }
+                ModernInput { text <=> Bridge.mlbb-edit-stars; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 96px;
+                FieldLabel { text: "Target (1000+)"; }
+                ModernInput { text <=> Bridge.mlbb-edit-target; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 78px;
+                FieldLabel { text: "WIN"; }
+                ModernInput { text <=> Bridge.mlbb-edit-wins; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 78px;
+                FieldLabel { text: "LOSE"; }
+                ModernInput { text <=> Bridge.mlbb-edit-losses; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Peak"; }
+                ModernInput { text <=> Bridge.mlbb-edit-peak; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            PrimaryBtn {
+                text: Bridge.is-en ? "Apply Rank & W/L" : "Terapkan Rank & W/L";
+                clicked => { Bridge.mlbb-apply-manual(); }
+            }
+            SecondaryBtn {
+                text: Bridge.is-en ? "Load Sample (500/1000)" : "Contoh 500/1000";
+                clicked => { Bridge.mlbb-load-sample(); }
+            }
+        }
+    }
+
+    // 4. Style, Font, Color & Scale
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Style, Font, Colors & Scale" : "Gaya, Font, Warna & Skala"; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Preset: Dark Gold" : "Preset: Gelap Emas"; clicked => { Bridge.mlbb-preset-gold(); } }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Preset: Boxless" : "Preset: Transparan"; clicked => { Bridge.mlbb-preset-transparent(); } }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1; min-width: 170px;
+                FieldLabel { text: "Font"; }
+                ComboBox { model: ["Default Tema", "Modern Sans", "Tech Mono", "Classic Serif", "Bold Display", "Rounded"]; current-index <=> Bridge.mlbb-font-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 150px;
+                FieldLabel { text: "Layout"; }
+                ComboBox { model: ["card", "compact", "pill"]; current-index <=> Bridge.mlbb-layout-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Scale: " : "Skala: ") + Math.round(Bridge.mlbb-scale * 100) + "%"; }
+                ModernSlider { minimum: 0.5; maximum: 2.5; value <=> Bridge.mlbb-scale; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px; width: 128px;
+                FieldLabel { text: Bridge.is-en ? "Accent" : "Aksen"; }
+                ModernInput { text <=> Bridge.mlbb-accent; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 128px;
+                FieldLabel { text: "BG"; }
+                ModernInput { text <=> Bridge.mlbb-bg; }
+            }
+            VerticalLayout {
+                spacing: 4px; width: 128px;
+                FieldLabel { text: Bridge.is-en ? "Text" : "Teks"; }
+                ModernInput { text <=> Bridge.mlbb-text; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Opacity: " : "Opasitas: ") + Math.round(Bridge.mlbb-opacity * 100) + "%"; }
+                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.mlbb-opacity; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Font Size: " : "Ukuran Font: ") + Bridge.mlbb-font-size + "px"; }
+                ModernSlider {
+                    minimum: 12.0; maximum: 48.0;
+                    value: Bridge.mlbb-font-size;
+                    changed(v) => { Bridge.mlbb-font-size = Math.round(v); }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: (Bridge.is-en ? "Radius: " : "Sudut: ") + Bridge.mlbb-radius + "px"; }
+                ModernSlider {
+                    minimum: 0.0; maximum: 48.0;
+                    value: Bridge.mlbb-radius;
+                    changed(v) => { Bridge.mlbb-radius = Math.round(v); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            ToggleSwitch { checked <=> Bridge.mlbb-show-icon; label: Bridge.is-en ? "Rank Crest" : "Logo Rank"; }
+            ToggleSwitch { checked <=> Bridge.mlbb-show-stars; label: Bridge.is-en ? "Stars" : "Bintang"; }
+            ToggleSwitch { checked <=> Bridge.mlbb-show-target; label: "Target"; }
+            ToggleSwitch { checked <=> Bridge.mlbb-show-bar; label: "Progress Bar"; }
+            ToggleSwitch { checked <=> Bridge.mlbb-show-wl; label: "WIN / LOSE"; }
+            ToggleSwitch { checked <=> Bridge.mlbb-in-canvas; label: Bridge.is-en ? "Show in Canvas" : "Tampil di Canvas"; }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            PrimaryBtn {
+                text: Bridge.is-en ? "Save MLBB Settings" : "Simpan Pengaturan MLBB";
+                clicked => { Bridge.save-mlbb(); }
+            }
+        }
+    }
+
+    // 5. Auto-Sync (Honest note + optional custom JSON bridge)
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Account Auto-Sync (Optional JSON Bridge)" : "Sinkron Otomatis Akun MLBB"; }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { spacing: 4px; width: 160px; FieldLabel { text: "Nickname"; } ModernInput { text <=> Bridge.mlbb-nickname; } }
+            VerticalLayout { spacing: 4px; width: 120px; FieldLabel { text: "Role ID"; } ModernInput { text <=> Bridge.mlbb-role-id; } }
+            VerticalLayout { spacing: 4px; width: 96px; FieldLabel { text: "Server ID"; } ModernInput { text <=> Bridge.mlbb-server-id; } }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "Custom JSON Endpoint (optional)" : "URL Sync JSON Kustom (opsional)"; }
+                ModernInput { text <=> Bridge.mlbb-sync-url; placeholder: "https://.../mlbb?id={role_id}&server={server_id}"; }
+            }
+            VerticalLayout {
+                alignment: end;
+                PrimaryBtn {
+                    enabled: !Bridge.mlbb-syncing;
+                    text: Bridge.mlbb-syncing ? "Syncing..." : (Bridge.is-en ? "Sync Now" : "Cek / Sinkron");
+                    clicked => { Bridge.mlbb-sync-now(); }
+                }
+            }
+        }
+        Rectangle {
+            background: Palette.amber-soft;
+            border-radius: 9px;
+            border-width: 1px;
+            border-color: #FCD34D;
+            HorizontalLayout {
+                padding: 10px;
+                Text {
+                    text: Bridge.mlbb-sync-note;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    color: Palette.amber-text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

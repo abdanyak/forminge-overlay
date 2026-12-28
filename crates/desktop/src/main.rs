@@ -1,47 +1,585 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod app;
-mod assets_ui;
-mod pages;
 mod single_instance;
-mod theme_defs;
+mod slint_state;
 mod tray;
 
-use app::FormingeApp;
-use assets_ui::load_app_icon_rgba;
-use egui::{IconData, ViewportBuilder};
-use forminge_core::{
-    active_logs_dir, default_data_dir, init_context, init_logging, run_server, show_error_dialog,
-    write_crash_report, AppConfig,
-};
+slint::include_modules!();
+
+use chrono::{DateTime, Utc};
+use forminge_core::assets::{validate_and_save_asset, AssetKind};
+use forminge_core::config::{AppConfig, CanvasItem, CustomGiftRule, Language};
+use forminge_core::gifts::{self, GiftCatalog};
+use forminge_core::logging::{active_logs_dir, open_folder_in_os, read_recent_logs};
+use forminge_core::mlbb::{apply_match_result, display_rank_label, set_manual_rank, set_manual_wl};
+use forminge_core::state::{AlertQueueCommand, AppContext, RuntimeState, TikTokStatus, WsMessage, APP_VERSION};
+use forminge_core::tts_player::TtsSpeakJob;
+use forminge_core::updater::UpdateCheckResult;
+use forminge_core::{default_data_dir, init_context, init_logging, run_server, show_error_dialog, write_crash_report};
 use single_instance::SingleInstanceGuard;
-use std::sync::Arc;
-use tray::DesktopTray;
+use slint::{Color, ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use slint_state::{
+    apply_palette_to_config, decode_slint_image, find_theme_meta, load_app_icon_rgba,
+    load_asset_slint_image, load_mlbb_slint_image, parse_hex_color, with_opacity, DIVISIONS,
+    FONTS, LANG_KEYS, LAYOUTS, REGIONS, THEMES_META, THEME_IDS, VAL_TIERS, VOICE_KEYS,
+};
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use tokio::runtime::Runtime;
+use tray::{DesktopTray, TrayAction};
+
+const DEFAULT_IDLE_BYTES: &[u8] = include_bytes!("../ui/images/avatar-idle.png");
+const DEFAULT_TALK_BYTES: &[u8] = include_bytes!("../ui/images/avatar-talking.png");
+
+struct ChatEntry {
+    user: String,
+    comment: String,
+    simulated: bool,
+    timestamp: DateTime<Utc>,
+}
+
+enum UiEvent {
+    GiftsRefreshed(Result<GiftCatalog, String>),
+    MlbbSynced(forminge_core::mlbb::MlbbState),
+    UpdateChecked(UpdateCheckResult),
+    UpdateDownloaded(Result<PathBuf, String>),
+}
+
+struct AppStore {
+    rt: Runtime,
+    ctx_core: AppContext,
+    data_dir: PathBuf,
+    config: AppConfig,
+    state: RuntimeState,
+    ws_rx: tokio::sync::broadcast::Receiver<WsMessage>,
+    ui_tx: tokio::sync::mpsc::UnboundedSender<UiEvent>,
+    ui_rx: tokio::sync::mpsc::UnboundedReceiver<UiEvent>,
+    toast_until: Option<Instant>,
+    tiktok_connect_started: Option<Instant>,
+    gift_catalog: GiftCatalog,
+    filtered_gift_names: Vec<String>,
+    mic_devices: Vec<String>,
+    output_devices: Vec<String>,
+    chat_feed: VecDeque<ChatEntry>,
+    update_result: Option<UpdateCheckResult>,
+    badge_cache: HashMap<u32, Image>,
+    custom_avatar_cache: HashMap<String, Image>,
+    default_idle_img: Image,
+    default_talk_img: Image,
+    clipboard: Option<arboard::Clipboard>,
+    tray: Option<DesktopTray>,
+    allow_quit: bool,
+    snap_x: Option<f32>,
+    snap_y: Option<f32>,
+}
+
+impl AppStore {
+    fn is_en(&self) -> bool {
+        self.config.language == Language::En
+    }
+
+    fn tr<'a>(&self, id_txt: &'a str, en_txt: &'a str) -> &'a str {
+        if self.is_en() { en_txt } else { id_txt }
+    }
+
+    fn mlbb_badge(&mut self, tier_id: u32) -> Image {
+        if let Some(im) = self.badge_cache.get(&tier_id) {
+            return im.clone();
+        }
+        let im = load_mlbb_slint_image(tier_id);
+        self.badge_cache.insert(tier_id, im.clone());
+        im
+    }
+
+    fn avatar_image(&mut self, speaking: bool) -> Image {
+        let pick = if speaking {
+            self.config.avatar.talking_image.clone().or_else(|| self.config.avatar.idle_image.clone())
+        } else {
+            self.config.avatar.idle_image.clone()
+        };
+        if let Some(fname) = pick {
+            if let Some(im) = self.custom_avatar_cache.get(&fname) {
+                return im.clone();
+            }
+            if let Some(im) = load_asset_slint_image(&self.data_dir, &fname) {
+                self.custom_avatar_cache.insert(fname, im.clone());
+                return im;
+            }
+        }
+        if speaking {
+            self.default_talk_img.clone()
+        } else {
+            self.default_idle_img.clone()
+        }
+    }
+
+    fn notify(&mut self, win: &AppWindow, text: impl Into<String>, is_err: bool) {
+        let b = win.global::<Bridge>();
+        b.set_toast_text(SharedString::from(text.into()));
+        b.set_toast_is_error(is_err);
+        b.set_toast_visible(true);
+        self.toast_until = Some(Instant::now() + Duration::from_secs(4));
+    }
+
+    fn save_config(&mut self, win: &AppWindow, show_toast: bool) {
+        self.config.sanitized();
+        let next = self.config.clone();
+        let c = self.ctx_core.clone();
+        self.rt.spawn(async move {
+            let prev_mic = c.config.read().await.avatar.mic_device.clone();
+            let mic_changed = prev_mic != next.avatar.mic_device;
+            if let Err(e) = next.save_to_dir(&c.data_dir) {
+                tracing::error!("Failed saving config: {e}");
+                return;
+            }
+            let pub_json = next.to_public_overlay_json();
+            let new_goal = next.likes.goal;
+            {
+                let mut w = c.config.write().await;
+                *w = next;
+            }
+            c.broadcast(WsMessage::ConfigUpdated(pub_json));
+            let (total, recent_liker, viewers, top_likers) = {
+                let s = c.state.read().await;
+                (s.like_count, s.recent_liker.clone(), s.viewer_count, s.top_likers.clone())
+            };
+            c.broadcast(WsMessage::Likes { total, delta: 0, goal: new_goal, recent_liker, top_likers, viewer_count: viewers });
+            if mic_changed {
+                let v = *c.audio_reload_tx.borrow();
+                let _ = c.audio_reload_tx.send(v.wrapping_add(1));
+            }
+        });
+        if show_toast {
+            self.notify(win, self.tr("Pengaturan disimpan!", "Settings saved!").to_string(), false);
+        }
+        self.sync_all_to_ui(win);
+    }
+
+    fn sync_all_to_ui(&mut self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let en = self.is_en();
+        b.set_is_en(en);
+        b.set_app_version(SharedString::from(APP_VERSION));
+        b.set_server_port(SharedString::from(self.config.server_port.to_string()));
+        b.set_github_repo(SharedString::from(self.config.updater.github_repo.clone()));
+        b.set_auto_check_updates(self.config.updater.auto_check);
+        b.set_logs_dir_path(SharedString::from(active_logs_dir(&self.data_dir).display().to_string()));
+
+        // TikTok status
+        let (sk, sl) = match self.state.tiktok_status {
+            TikTokStatus::Connected => ("connected", if en { "CONNECTED" } else { "TERHUBUNG" }),
+            TikTokStatus::Connecting => ("connecting", if en { "CONNECTING..." } else { "MENGHUBUNGKAN..." }),
+            TikTokStatus::Reconnecting => ("reconnecting", if en { "RECONNECTING..." } else { "MENYAMBUNG ULANG..." }),
+            TikTokStatus::Error => ("error", "ERROR"),
+            TikTokStatus::Disconnected => ("disconnected", if en { "DISCONNECTED" } else { "TERPUTUS" }),
+        };
+        b.set_tiktok_status_key(SharedString::from(sk));
+        b.set_tiktok_status_label(SharedString::from(sl));
+        b.set_tiktok_active_user(SharedString::from(self.state.tiktok_username.clone().unwrap_or_default()));
+        b.set_tiktok_room_id(SharedString::from(self.state.tiktok_room_id.clone().unwrap_or_default()));
+        b.set_tiktok_error(SharedString::from(self.state.tiktok_error.clone().unwrap_or_default()));
+        b.set_tiktok_elapsed(SharedString::from(
+            self.tiktok_connect_started.map(|t| format!("{}s", t.elapsed().as_secs())).unwrap_or_default(),
+        ));
+
+        // Stats
+        b.set_stat_likes(SharedString::from(self.state.like_count.to_string()));
+        b.set_stat_viewers(SharedString::from(self.state.viewer_count.to_string()));
+        b.set_stat_joins(SharedString::from(self.state.counters.joins.to_string()));
+        b.set_stat_follows(SharedString::from(self.state.counters.follows.to_string()));
+        b.set_stat_shares(SharedString::from(self.state.counters.shares.to_string()));
+        b.set_stat_gifts(SharedString::from(format!("{} ({} coin)", self.state.counters.gifts, self.state.counters.diamonds)));
+
+        // OBS URLs
+        let port = self.config.server_port;
+        let urls = vec![
+            ObsUrlData { label: SharedString::from(if en { "All Overlays (Canvas)" } else { "Semua Overlay (Canvas)" }), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/all")) },
+            ObsUrlData { label: SharedString::from("Like Counter"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/likes")) },
+            ObsUrlData { label: SharedString::from("Live Alerts"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/alerts")) },
+            ObsUrlData { label: SharedString::from("Reactive Avatar"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/avatar")) },
+            ObsUrlData { label: SharedString::from("Valorant Rank"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/valorant")) },
+            ObsUrlData { label: SharedString::from("MLBB Rank"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/mlbb")) },
+        ];
+        b.set_obs_urls(ModelRc::new(VecModel::from(urls)));
+
+        // Theme cards & overrides
+        let tcards: Vec<ThemeCardData> = THEMES_META.iter().map(|t| ThemeCardData {
+            id: SharedString::from(t.id),
+            name: SharedString::from(if en { t.name_en } else { t.name_id }),
+            tag: SharedString::from(if en { t.tag_en } else { t.tag_id }),
+            desc: SharedString::from(if en { t.desc_en } else { t.desc_id }),
+            bg: parse_hex_color(t.bg, Color::from_rgb_u8(255, 255, 255)),
+            text_col: parse_hex_color(t.text, Color::from_rgb_u8(17, 17, 17)),
+            accent: parse_hex_color(t.accent, Color::from_rgb_u8(17, 17, 17)),
+            accent2: parse_hex_color(t.accent2, Color::from_rgb_u8(63, 63, 70)),
+            border_col: parse_hex_color(t.border, Color::from_rgb_u8(17, 17, 17)),
+            radius: t.radius as f32,
+            is_transparent: t.transparent,
+            is_active: self.config.themes.global == t.id,
+            style_kind: t.style_kind,
+        }).collect();
+        b.set_theme_cards(ModelRc::new(VecModel::from(tcards)));
+
+        let mut ov_names = vec![SharedString::from(if en { "Follow Global" } else { "Ikut Global" })];
+        for t in THEMES_META {
+            ov_names.push(SharedString::from(if en { t.name_en } else { t.name_id }));
+        }
+        b.set_theme_override_names(ModelRc::new(VecModel::from(ov_names)));
+        let ov_idx = |v: &str| -> i32 {
+            THEME_IDS.iter().position(|id| *id == v).map(|i| i as i32 + 1).unwrap_or(0)
+        };
+        b.set_ov_likes_idx(ov_idx(&self.config.themes.likes));
+        b.set_ov_alerts_idx(ov_idx(&self.config.themes.alerts));
+        b.set_ov_avatar_idx(ov_idx(&self.config.themes.avatar));
+        b.set_ov_valorant_idx(ov_idx(&self.config.themes.valorant));
+        b.set_ov_mlbb_idx(ov_idx(&self.config.themes.mlbb));
+
+        // Logs
+        self.sync_logs_model(win);
+        self.sync_top_likers(win);
+        self.sync_alert_rules(win);
+        self.sync_custom_gifts(win);
+        self.sync_gift_dropdown(win);
+        self.sync_chat_feed(win);
+
+        // Likes preview & config
+        let lt = find_theme_meta(if self.config.themes.likes == "inherit" { &self.config.themes.global } else { &self.config.themes.likes });
+        b.set_likes_title(SharedString::from(self.config.likes.title.clone()));
+        b.set_likes_goal(SharedString::from(self.config.likes.goal.to_string()));
+        b.set_likes_top_n(self.config.likes.top_likers_count as i32);
+        b.set_likes_show_bar(self.config.likes.show_goal_bar);
+        b.set_likes_show_viewers(self.config.likes.show_viewer_count);
+        b.set_likes_show_recent(self.config.likes.show_recent_liker);
+        b.set_likes_show_top(self.config.likes.show_top_likers);
+        b.set_likes_particles(self.config.likes.heart_particles);
+        b.set_likes_accent(SharedString::from(self.config.likes.accent_color.clone()));
+        b.set_likes_bg(SharedString::from(self.config.likes.bg_color.clone()));
+        b.set_likes_text(SharedString::from(self.config.likes.text_color.clone()));
+        b.set_likes_opacity(self.config.likes.bg_opacity);
+        b.set_likes_font_size(self.config.likes.font_size as i32);
+        b.set_likes_radius(self.config.likes.border_radius as i32);
+        b.set_likes_progress((self.state.like_count as f32 / self.config.likes.goal.max(1) as f32).clamp(0.0, 1.0));
+        b.set_likes_preview_transparent(lt.transparent);
+        b.set_likes_preview_bg(with_opacity(parse_hex_color(&self.config.likes.bg_color, Color::from_rgb_u8(255, 255, 255)), self.config.likes.bg_opacity));
+        b.set_likes_preview_accent(parse_hex_color(&self.config.likes.accent_color, Color::from_rgb_u8(9, 9, 11)));
+        b.set_likes_preview_text(parse_hex_color(&self.config.likes.text_color, Color::from_rgb_u8(9, 9, 11)));
+
+        // Alerts general
+        b.set_alerts_enabled(self.config.alerts.enabled);
+        b.set_alerts_show_avatar(self.config.alerts.show_avatar);
+        b.set_alerts_delay_ms(SharedString::from(self.config.alerts.delay_between_ms.to_string()));
+        b.set_alerts_font_size(self.config.alerts.font_size as i32);
+        b.set_alerts_opacity(self.config.alerts.bg_opacity);
+        b.set_alerts_radius(self.config.alerts.border_radius as i32);
+        b.set_alerts_bg(SharedString::from(self.config.alerts.bg_color.clone()));
+        b.set_alerts_text(SharedString::from(self.config.alerts.text_color.clone()));
+        b.set_gift_catalog_meta(SharedString::from(format!("{} gift ({})", self.gift_catalog.gifts.len(), self.gift_catalog.source)));
+
+        // Avatar
+        b.set_avatar_speaking(self.state.audio.speaking);
+        b.set_avatar_level(self.state.audio.level);
+        b.set_avatar_preview_img(self.avatar_image(self.state.audio.speaking));
+        b.set_avatar_threshold(self.config.avatar.threshold);
+        b.set_avatar_gain(self.config.avatar.gain);
+        b.set_avatar_smoothing(self.config.avatar.smoothing);
+        b.set_avatar_bounce_px(self.config.avatar.bounce_px as i32);
+        b.set_avatar_bounce_enabled(self.config.avatar.bounce_enabled);
+        b.set_avatar_glow_enabled(self.config.avatar.glow_enabled);
+        b.set_avatar_dim_idle(self.config.avatar.dim_when_idle);
+        b.set_avatar_flip_x(self.config.avatar.flip_x);
+        b.set_avatar_show_name(self.config.avatar.show_name_tag);
+        b.set_avatar_name_tag(SharedString::from(self.config.avatar.name_tag.clone()));
+        self.sync_device_models(win);
+
+        // Valorant
+        b.set_val_tier_name(SharedString::from(self.state.valorant.tier_name.clone()));
+        b.set_val_rr(self.state.valorant.rr);
+        b.set_val_wins(SharedString::from(self.state.valorant.session_wins.to_string()));
+        b.set_val_losses(SharedString::from(self.state.valorant.session_losses.to_string()));
+        b.set_val_net_rr(SharedString::from(format!("{:+}", self.state.valorant.session_rr_delta)));
+        b.set_val_peak(SharedString::from(self.state.valorant.peak_tier_name.clone()));
+        b.set_val_error(SharedString::from(self.state.valorant.last_error.clone().unwrap_or_default()));
+        b.set_val_riot_name(SharedString::from(self.config.valorant.riot_name.clone()));
+        b.set_val_riot_tag(SharedString::from(self.config.valorant.riot_tag.clone()));
+        b.set_val_region_idx(REGIONS.iter().position(|r| *r == self.config.valorant.region).unwrap_or(0) as i32);
+        b.set_val_api_key(SharedString::from(self.config.valorant.api_key.clone()));
+        b.set_val_auto_poll(self.config.valorant.auto_poll);
+        b.set_val_accent(SharedString::from(self.config.valorant.accent_color.clone()));
+        b.set_val_bg(SharedString::from(self.config.valorant.bg_color.clone()));
+        b.set_val_text(SharedString::from(self.config.valorant.text_color.clone()));
+        b.set_val_opacity(self.config.valorant.bg_opacity);
+
+        // MLBB
+        self.sync_mlbb_to_ui(win, true);
+
+        // Canvas
+        self.sync_canvas_to_ui(win);
+
+        // Voice
+        b.set_tts_alert_enabled(self.config.tts.alert_tts_enabled);
+        b.set_tts_alert_private(self.config.tts.alert_tts_private);
+        b.set_tts_alert_lang_idx(LANG_KEYS.iter().position(|l| *l == self.config.tts.alert_tts_lang).unwrap_or(0) as i32);
+        b.set_tts_alert_voice_idx(VOICE_KEYS.iter().position(|v| *v == self.config.tts.alert_tts_voice).unwrap_or(0) as i32);
+        b.set_tts_alert_vol(self.config.tts.alert_tts_volume);
+        b.set_tts_alert_rate(self.config.tts.alert_tts_rate);
+        b.set_tts_comment_enabled(self.config.tts.comment_tts_enabled);
+        b.set_tts_comment_ignore_cmd(self.config.tts.comment_tts_ignore_commands);
+        b.set_tts_comment_lang_idx(LANG_KEYS.iter().position(|l| *l == self.config.tts.comment_tts_lang).unwrap_or(0) as i32);
+        b.set_tts_comment_voice_idx(VOICE_KEYS.iter().position(|v| *v == self.config.tts.comment_tts_voice).unwrap_or(0) as i32);
+        b.set_tts_comment_vol(self.config.tts.comment_tts_volume);
+        b.set_tts_comment_rate(self.config.tts.comment_tts_rate);
+        b.set_tts_comment_template(SharedString::from(self.config.tts.comment_tts_template.clone()));
+        b.set_tts_comment_min_len(SharedString::from(self.config.tts.comment_tts_min_len.to_string()));
+        b.set_tts_comment_cooldown(SharedString::from(self.config.tts.comment_tts_cooldown_ms.to_string()));
+
+        b.set_sim_auto_running(self.state.auto_sim_running);
+    }
+
+    fn sync_mlbb_to_ui(&mut self, win: &AppWindow, sync_editors: bool) {
+        let b = win.global::<Bridge>();
+        let tier_id = self.state.mlbb.tier_id;
+        let badge = self.mlbb_badge(tier_id);
+        let m = &self.state.mlbb;
+        let mc = &self.config.mlbb;
+        let mt = find_theme_meta(if self.config.themes.mlbb == "inherit" { &self.config.themes.global } else { &self.config.themes.mlbb });
+        b.set_mlbb_badge_img(badge);
+        b.set_mlbb_tier_id(m.tier_id as i32);
+        b.set_mlbb_rank_label(SharedString::from(display_rank_label(m)));
+        b.set_mlbb_stars(m.stars);
+        b.set_mlbb_target_stars(mc.target_stars.max(1));
+        b.set_mlbb_star_progress((m.stars.max(0) as f32 / mc.target_stars.max(1) as f32).clamp(0.0, 1.0));
+        b.set_mlbb_wins(m.session_wins as i32);
+        b.set_mlbb_losses(m.session_losses as i32);
+        b.set_mlbb_net_stars(SharedString::from(format!("{:+}", m.session_star_delta)));
+        b.set_mlbb_peak(SharedString::from(m.peak_tier_name.clone()));
+        if let Some(ref msg) = m.sync_message {
+            b.set_mlbb_sync_note(SharedString::from(msg.clone()));
+        }
+
+        let is_trans = mt.transparent;
+        b.set_mlbb_preview_transparent(is_trans);
+        let bg_def = if mt.id == "flork-mono" { Color::from_rgb_u8(12, 20, 38) } else { parse_hex_color(mt.bg, Color::from_rgb_u8(12, 20, 38)) };
+        let ac_def = if mt.id == "flork-mono" { Color::from_rgb_u8(245, 200, 75) } else { parse_hex_color(mt.accent, Color::from_rgb_u8(245, 200, 75)) };
+        let tx_def = if mt.id == "flork-mono" { Color::from_rgb_u8(255, 255, 255) } else { parse_hex_color(mt.text, Color::from_rgb_u8(255, 255, 255)) };
+        b.set_mlbb_preview_bg(with_opacity(parse_hex_color(&mc.bg_color, bg_def), mc.bg_opacity));
+        b.set_mlbb_preview_accent(parse_hex_color(&mc.accent_color, ac_def));
+        b.set_mlbb_preview_text(parse_hex_color(&mc.text_color, tx_def));
+
+        if sync_editors {
+            b.set_mlbb_nickname(SharedString::from(mc.nickname.clone()));
+            b.set_mlbb_role_id(SharedString::from(mc.role_id.clone()));
+            b.set_mlbb_server_id(SharedString::from(mc.server_id.clone()));
+            b.set_mlbb_sync_url(SharedString::from(mc.sync_url.clone()));
+            b.set_mlbb_edit_tier_idx(m.tier_id as i32);
+            b.set_mlbb_edit_div_idx(DIVISIONS.iter().position(|d| *d == m.division).unwrap_or(2) as i32);
+            b.set_mlbb_edit_stars(SharedString::from(m.stars.to_string()));
+            b.set_mlbb_edit_target(SharedString::from(mc.target_stars.to_string()));
+            b.set_mlbb_edit_wins(SharedString::from(m.session_wins.to_string()));
+            b.set_mlbb_edit_losses(SharedString::from(m.session_losses.to_string()));
+            b.set_mlbb_edit_peak(SharedString::from(m.peak_tier_name.clone()));
+            b.set_mlbb_font_idx(FONTS.iter().position(|f| *f == mc.font_family).unwrap_or(0) as i32);
+            b.set_mlbb_layout_idx(LAYOUTS.iter().position(|l| *l == mc.layout).unwrap_or(0) as i32);
+            b.set_mlbb_scale(mc.scale);
+            b.set_mlbb_font_size(mc.font_size as i32);
+            b.set_mlbb_radius(mc.border_radius as i32);
+            b.set_mlbb_opacity(mc.bg_opacity);
+            b.set_mlbb_accent(SharedString::from(mc.accent_color.clone()));
+            b.set_mlbb_bg(SharedString::from(mc.bg_color.clone()));
+            b.set_mlbb_text(SharedString::from(mc.text_color.clone()));
+            b.set_mlbb_show_icon(mc.show_rank_icon);
+            b.set_mlbb_show_stars(mc.show_stars);
+            b.set_mlbb_show_target(mc.show_star_target);
+            b.set_mlbb_show_bar(mc.show_star_bar);
+            b.set_mlbb_show_wl(mc.show_wl);
+            b.set_mlbb_show_net(mc.show_net_stars);
+            b.set_mlbb_show_peak(mc.show_peak);
+            b.set_mlbb_show_nick(mc.show_nickname);
+            b.set_mlbb_in_canvas(self.config.canvas.mlbb.visible);
+        }
+    }
+
+    fn sync_canvas_to_ui(&self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let c = &self.config.canvas;
+        b.set_canvas_w(c.width as f32);
+        b.set_canvas_h(c.height as f32);
+        let ridx = match (c.width, c.height) {
+            (1920, 1080) => 0,
+            (1280, 720) => 1,
+            (1080, 1920) => 2,
+            (720, 1280) => 3,
+            _ => 0,
+        };
+        b.set_canvas_res_idx(ridx);
+        b.set_cv_likes_vis(c.likes.visible); b.set_cv_likes_x(c.likes.x); b.set_cv_likes_y(c.likes.y); b.set_cv_likes_w(c.likes.w); b.set_cv_likes_h(c.likes.h); b.set_cv_likes_s(c.likes.scale);
+        b.set_cv_alerts_vis(c.alerts.visible); b.set_cv_alerts_x(c.alerts.x); b.set_cv_alerts_y(c.alerts.y); b.set_cv_alerts_w(c.alerts.w); b.set_cv_alerts_h(c.alerts.h); b.set_cv_alerts_s(c.alerts.scale);
+        b.set_cv_val_vis(c.valorant.visible); b.set_cv_val_x(c.valorant.x); b.set_cv_val_y(c.valorant.y); b.set_cv_val_w(c.valorant.w); b.set_cv_val_h(c.valorant.h); b.set_cv_val_s(c.valorant.scale);
+        b.set_cv_mlbb_vis(c.mlbb.visible); b.set_cv_mlbb_x(c.mlbb.x); b.set_cv_mlbb_y(c.mlbb.y); b.set_cv_mlbb_w(c.mlbb.w); b.set_cv_mlbb_h(c.mlbb.h); b.set_cv_mlbb_s(c.mlbb.scale);
+        b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale);
+        let sel = b.get_canvas_selected().to_string();
+        let it = canvas_item_ref(c, &sel);
+        b.set_cv_sel_x(SharedString::from(format!("{}", it.x.round() as i32)));
+        b.set_cv_sel_y(SharedString::from(format!("{}", it.y.round() as i32)));
+        b.set_cv_sel_w(SharedString::from(format!("{}", it.w.round() as i32)));
+        b.set_cv_sel_h(SharedString::from(format!("{}", it.h.round() as i32)));
+        b.set_cv_sel_scale(it.scale);
+        b.set_canvas_snap_x_active(self.snap_x.is_some());
+        b.set_canvas_snap_y_active(self.snap_y.is_some());
+        b.set_canvas_snap_x(self.snap_x.unwrap_or(0.0));
+        b.set_canvas_snap_y(self.snap_y.unwrap_or(0.0));
+    }
+
+    fn sync_logs_model(&self, win: &AppWindow) {
+        let items: Vec<LogEntryData> = self.state.recent_events.iter().take(25).map(|e| LogEntryData {
+            time: SharedString::from(e.timestamp.format("%H:%M:%S").to_string()),
+            tag: SharedString::from(if e.simulated { format!("SIM:{}", e.kind.to_uppercase()) } else { e.kind.to_uppercase() }),
+            user: SharedString::from(e.user.clone()),
+            detail: SharedString::from(e.detail.clone()),
+            simulated: e.simulated,
+        }).collect();
+        win.global::<Bridge>().set_event_logs(ModelRc::new(VecModel::from(items)));
+    }
+
+    fn sync_top_likers(&self, win: &AppWindow) {
+        let lim = self.config.likes.top_likers_count as usize;
+        let max_v = self.state.top_likers.first().map(|x| x.likes.max(1)).unwrap_or(1);
+        let items: Vec<TopLikerData> = self.state.top_likers.iter().take(lim).enumerate().map(|(i, l)| TopLikerData {
+            rank: (i + 1) as i32,
+            user: SharedString::from(l.user.clone()),
+            likes: SharedString::from(l.likes.to_string()),
+            ratio: (l.likes as f32 / max_v as f32).clamp(0.04, 1.0),
+        }).collect();
+        win.global::<Bridge>().set_top_likers(ModelRc::new(VecModel::from(items)));
+    }
+
+    fn sync_alert_rules(&self, win: &AppWindow) {
+        let en = self.is_en();
+        let make = |key: &str, title: &str, r: &forminge_core::config::AlertEventRule| AlertRuleData {
+            key: SharedString::from(key),
+            title: SharedString::from(title),
+            enabled: r.enabled,
+            template: SharedString::from(r.template.clone()),
+            duration_ms: SharedString::from(r.duration_ms.to_string()),
+            accent: SharedString::from(r.accent_color.clone()),
+            sound_enabled: r.sound_enabled,
+            sound_volume: r.sound_volume,
+            has_custom_sound: r.sound_file.is_some(),
+            tts_enabled: r.tts_enabled,
+            tts_template: SharedString::from(r.tts_template.clone()),
+            min_diamonds: SharedString::from(r.min_diamonds.to_string()),
+        };
+        let list = vec![
+            make("join", if en { "Joined Live" } else { "Bergabung (Join)" }, &self.config.alerts.join),
+            make("follow", if en { "New Follow" } else { "Follow Baru" }, &self.config.alerts.follow),
+            make("share", "Share Live", &self.config.alerts.share),
+            make("gift", if en { "General Gift" } else { "Gift Umum" }, &self.config.alerts.gift),
+        ];
+        win.global::<Bridge>().set_alert_rules(ModelRc::new(VecModel::from(list)));
+    }
+
+    fn sync_custom_gifts(&self, win: &AppWindow) {
+        let list: Vec<CustomGiftData> = self.config.alerts.custom_gifts.iter().enumerate().map(|(i, cg)| CustomGiftData {
+            index: i as i32,
+            enabled: cg.enabled,
+            gift_name: SharedString::from(cg.gift_name.clone()),
+            template: SharedString::from(cg.template.clone()),
+            tts_template: SharedString::from(cg.tts_template.clone()),
+            tts_enabled: cg.tts_enabled,
+            has_sound: cg.sound_file.is_some(),
+        }).collect();
+        win.global::<Bridge>().set_custom_gifts(ModelRc::new(VecModel::from(list)));
+    }
+
+    fn sync_gift_dropdown(&mut self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let q = b.get_gift_search().trim().to_ascii_lowercase();
+        let mut names = Vec::new();
+        let mut labels = Vec::new();
+        for g in self.gift_catalog.gifts.iter().filter(|g| q.is_empty() || g.name.to_ascii_lowercase().contains(&q)).take(120) {
+            names.push(g.name.clone());
+            labels.push(SharedString::from(format!("{} ({} coin)", g.name, g.diamond_count)));
+        }
+        self.filtered_gift_names = names;
+        b.set_gift_dropdown_items(ModelRc::new(VecModel::from(labels)));
+        b.set_new_cg_gift_idx(0);
+    }
+
+    fn sync_chat_feed(&self, win: &AppWindow) {
+        let list: Vec<ChatLineData> = self.chat_feed.iter().take(25).map(|c| ChatLineData {
+            time: SharedString::from(c.timestamp.format("%H:%M:%S").to_string()),
+            user: SharedString::from(c.user.clone()),
+            comment: SharedString::from(c.comment.clone()),
+            simulated: c.simulated,
+        }).collect();
+        win.global::<Bridge>().set_chat_feed(ModelRc::new(VecModel::from(list)));
+    }
+
+    fn sync_device_models(&self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let mut ins = vec![SharedString::from("Default System")];
+        for d in &self.mic_devices { ins.push(SharedString::from(d.clone())); }
+        b.set_mic_devices(ModelRc::new(VecModel::from(ins)));
+        let mi = self.config.avatar.mic_device.as_deref()
+            .and_then(|sel| self.mic_devices.iter().position(|d| d == sel).map(|i| i as i32 + 1))
+            .unwrap_or(0);
+        b.set_avatar_mic_idx(mi);
+
+        let mut outs = vec![SharedString::from("Default System")];
+        for d in &self.output_devices { outs.push(SharedString::from(d.clone())); }
+        b.set_output_devices(ModelRc::new(VecModel::from(outs)));
+        let oi = if self.config.tts.comment_tts_output_device.is_empty() {
+            0
+        } else {
+            self.output_devices.iter().position(|d| d == &self.config.tts.comment_tts_output_device).map(|i| i as i32 + 1).unwrap_or(0)
+        };
+        b.set_tts_out_idx(oi);
+    }
+
+    fn refresh_logs_tail(&self, win: &AppWindow) {
+        let val = read_recent_logs(&self.data_dir, 120);
+        let tail = val.get("app_log").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        win.global::<Bridge>().set_logs_tail(SharedString::from(tail));
+    }
+}
+
+fn canvas_item_ref<'a>(c: &'a forminge_core::config::CanvasConfig, key: &str) -> &'a CanvasItem {
+    match key {
+        "likes" => &c.likes,
+        "alerts" => &c.alerts,
+        "valorant" => &c.valorant,
+        "mlbb" => &c.mlbb,
+        _ => &c.avatar,
+    }
+}
+
+fn canvas_item_mut<'a>(c: &'a mut forminge_core::config::CanvasConfig, key: &str) -> &'a mut CanvasItem {
+    match key {
+        "likes" => &mut c.likes,
+        "alerts" => &mut c.alerts,
+        "valorant" => &mut c.valorant,
+        "mlbb" => &mut c.mlbb,
+        _ => &mut c.avatar,
+    }
+}
 
 fn main() {
     let data_dir = default_data_dir();
-    let logs_dir = init_logging(&data_dir, "Forminge Overlay (Pure Rust Desktop)");
+    let logs_dir = init_logging(&data_dir, "Forminge Overlay (Slint Pure Rust)");
 
-    let _guard = match SingleInstanceGuard::acquire(
-        "Global\\FormingeOverlaySingleInstance",
-        "Forminge Overlay",
-    ) {
+    let _guard = match SingleInstanceGuard::acquire("Global\\FormingeOverlaySingleInstance", "Forminge Overlay") {
         Some(g) => g,
         None => {
-            tracing::info!("Another instance of Forminge Overlay is already running; exiting cleanly");
+            tracing::info!("Another instance already running; exiting cleanly");
             return;
         }
     };
 
     let config = AppConfig::load_from_dir(&data_dir);
     let port = config.server_port;
-    tracing::info!("Starting pure Rust Forminge Overlay desktop UI (server_port={port})");
-
-    let rt = match tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-    {
+    let rt = match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
         Ok(r) => r,
         Err(e) => {
             let msg = format!("Failed creating Tokio runtime: {e}");
@@ -57,81 +595,1207 @@ fn main() {
     let bg_logs_dir = active_logs_dir(&data_dir);
     rt.spawn(async move {
         if let Err(e) = run_server(server_ctx, port, None).await {
-            tracing::error!("Local overlay server failed on port {port}: {e}");
+            tracing::error!("Overlay server failed on port {port}: {e}");
             show_error_dialog(
                 "Forminge Overlay - Server Error",
-                &format!(
-                    "Gagal menjalankan server overlay di port {port}: {e}\n\nCek log di:\n{}",
-                    bg_logs_dir.display()
-                ),
+                &format!("Gagal menjalankan server overlay di port {port}: {e}\n\nLog: {}", bg_logs_dir.display()),
             );
         }
     });
 
-    let icon_rgba = load_app_icon_rgba();
-    let viewport_icon = icon_rgba
-        .as_ref()
-        .map(|(rgba, w, h)| Arc::new(IconData { rgba: rgba.clone(), width: *w, height: *h }));
-    let tray = icon_rgba
-        .as_ref()
-        .and_then(|(rgba, w, h)| DesktopTray::new(rgba.clone(), *w, *h));
+    let initial_state = rt.block_on(async { ctx_core.state.read().await.clone() });
+    let ws_rx = ctx_core.ws_tx.subscribe();
+    let gift_catalog = gifts::load_catalog(&data_dir);
+    let mic_devices = forminge_core::audio::list_input_devices();
+    let (output_devices, _) = forminge_core::audio::list_output_devices();
+    let tray = load_app_icon_rgba().and_then(|(rgba, w, h)| DesktopTray::new(rgba, w, h));
 
-    let mut viewport = ViewportBuilder::default()
-        .with_title("Forminge Overlay")
-        .with_inner_size([1280.0, 800.0])
-        .with_min_inner_size([960.0, 620.0])
-        .with_visible(true);
-    if let Some(ic) = viewport_icon {
-        viewport = viewport.with_icon(ic);
-    }
-
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
+    let win = match AppWindow::new() {
+        Ok(w) => w,
+        Err(e) => {
+            let msg = format!("Failed creating Slint window: {e}");
+            write_crash_report(&logs_dir, &msg, &format!("{e:?}"));
+            show_error_dialog("Forminge Overlay - UI Error", &msg);
+            return;
+        }
     };
 
-    let initial_page = {
-        let mut args = std::env::args().skip(1);
-        let mut picked = None;
-        while let Some(a) = args.next() {
-            if a == "--page" {
-                picked = args.next();
+    // Optional --page <name> CLI shortcut for testing/screenshots
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--page" {
+            if let Some(p) = args.next() {
+                let idx = match p.to_ascii_lowercase().as_str() {
+                    "themes" => 1, "likes" => 2, "alerts" => 3, "avatar" => 4,
+                    "valorant" => 5, "mlbb" => 6, "canvas" => 7, "voice" => 8,
+                    "simulator" => 9, "settings" => 10, _ => 0,
+                };
+                win.global::<Bridge>().set_active_page(idx);
             }
         }
-        picked
-    };
+    }
 
-    let run_res = eframe::run_native(
-        "Forminge Overlay",
-        options,
-        Box::new(move |cc| {
-            let mut app = FormingeApp::new(cc, rt, ctx_core, data_dir, config, tray);
-            if let Some(p) = initial_page.as_deref() {
-                app.active_page = match p.to_ascii_lowercase().as_str() {
-                    "themes" => app::Page::Themes,
-                    "likes" => app::Page::Likes,
-                    "alerts" => app::Page::Alerts,
-                    "avatar" => app::Page::Avatar,
-                    "valorant" => app::Page::Valorant,
-                    "mlbb" => app::Page::Mlbb,
-                    "canvas" => app::Page::Canvas,
-                    "voice" => app::Page::Voice,
-                    "simulator" => app::Page::Simulator,
-                    "settings" => app::Page::Settings,
-                    _ => app::Page::Dashboard,
-                };
+    let (ui_tx, ui_rx) = tokio::sync::mpsc::unbounded_channel();
+    let store = Rc::new(RefCell::new(AppStore {
+        rt, ctx_core, data_dir, config, state: initial_state, ws_rx, ui_tx, ui_rx,
+        toast_until: None, tiktok_connect_started: None,
+        gift_catalog, filtered_gift_names: Vec::new(),
+        mic_devices, output_devices, chat_feed: VecDeque::new(),
+        update_result: None, badge_cache: HashMap::new(), custom_avatar_cache: HashMap::new(),
+        default_idle_img: decode_slint_image(DEFAULT_IDLE_BYTES),
+        default_talk_img: decode_slint_image(DEFAULT_TALK_BYTES),
+        clipboard: arboard::Clipboard::new().ok(), tray, allow_quit: false,
+        snap_x: None, snap_y: None,
+    }));
+
+    {
+        let mut s = store.borrow_mut();
+        win.global::<Bridge>().set_tiktok_username_input(SharedString::from(s.config.tiktok.username.clone()));
+        s.sync_all_to_ui(&win);
+        s.refresh_logs_tail(&win);
+    }
+
+    // Close-to-tray on Windows
+    {
+        let st = store.clone();
+        win.window().on_close_requested(move || {
+            #[cfg(windows)]
+            {
+                if !st.borrow().allow_quit {
+                    return slint::CloseRequestResponse::HideWindow;
+                }
             }
-            Ok(Box::new(app))
-        }),
-    );
+            let _ = &st;
+            let _ = slint::quit_event_loop();
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
 
-    if let Err(e) = run_res {
-        let msg = format!("Native Rust GUI failed to start: {e}");
+    wire_callbacks(&win, store.clone());
+
+    // Background polling timer (WS updates, tray events, toast expiry, TTS status)
+    let timer = Timer::default();
+    let win_weak = win.as_weak();
+    let st_timer = store.clone();
+    timer.start(TimerMode::Repeated, Duration::from_millis(80), move || {
+        let Some(win) = win_weak.upgrade() else { return; };
+        let mut s = st_timer.borrow_mut();
+
+        // Tray events
+        let mut tray_actions = Vec::new();
+        if let Some(ref tray) = s.tray { tray_actions = tray.poll(); }
+        for act in tray_actions {
+            match act {
+                TrayAction::Show => { let _ = win.show(); }
+                TrayAction::OpenLogs => { let _ = open_folder_in_os(&active_logs_dir(&s.data_dir)); }
+                TrayAction::Quit => { s.allow_quit = true; let _ = slint::quit_event_loop(); }
+            }
+        }
+
+        // Toast expiry
+        if let Some(until) = s.toast_until {
+            if Instant::now() >= until {
+                s.toast_until = None;
+                win.global::<Bridge>().set_toast_visible(false);
+            }
+        }
+
+        // Drain WS messages
+        let mut dirty_stats = false;
+        let mut dirty_mlbb = false;
+        let mut dirty_chat = false;
+        let mut dirty_logs = false;
+        loop {
+            match s.ws_rx.try_recv() {
+                Ok(msg) => match msg {
+                    WsMessage::TikTokStatus { status, username, room_id, error } => {
+                        if matches!(status, TikTokStatus::Connected | TikTokStatus::Disconnected | TikTokStatus::Error) {
+                            s.tiktok_connect_started = None;
+                        }
+                        s.state.tiktok_status = status;
+                        s.state.tiktok_username = username;
+                        s.state.tiktok_room_id = room_id;
+                        s.state.tiktok_error = error;
+                        dirty_stats = true;
+                    }
+                    WsMessage::Likes { total, recent_liker, top_likers, viewer_count, .. } => {
+                        s.state.like_count = total;
+                        s.state.recent_liker = recent_liker;
+                        s.state.top_likers = top_likers;
+                        s.state.viewer_count = viewer_count;
+                        dirty_stats = true;
+                    }
+                    WsMessage::Avatar { level, speaking } => {
+                        s.state.audio.level = level;
+                        s.state.audio.speaking = speaking;
+                        let b = win.global::<Bridge>();
+                        b.set_avatar_level(level);
+                        b.set_avatar_speaking(speaking);
+                        b.set_avatar_preview_img(s.avatar_image(speaking));
+                    }
+                    WsMessage::Valorant(v) => { s.state.valorant = v; dirty_stats = true; }
+                    WsMessage::Mlbb(m) => { s.state.mlbb = m; dirty_mlbb = true; }
+                    WsMessage::EventLog(e) => {
+                        if s.state.recent_events.len() >= 100 { s.state.recent_events.pop_back(); }
+                        s.state.recent_events.push_front(e);
+                        dirty_logs = true;
+                    }
+                    WsMessage::EventsCleared => { s.state.recent_events.clear(); dirty_logs = true; }
+                    WsMessage::Chat { user, comment, simulated, timestamp, .. } => {
+                        if s.chat_feed.len() >= 80 { s.chat_feed.pop_back(); }
+                        s.chat_feed.push_front(ChatEntry { user, comment, simulated, timestamp });
+                        dirty_chat = true;
+                    }
+                    WsMessage::Counters(c) => { s.state.counters = c; dirty_stats = true; }
+                    WsMessage::SimStatus { running } => {
+                        s.state.auto_sim_running = running;
+                        win.global::<Bridge>().set_sim_auto_running(running);
+                    }
+                    _ => {}
+                },
+                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => break,
+                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => break,
+            }
+        }
+        if dirty_stats { s.sync_all_to_ui(&win); }
+        if dirty_mlbb { s.sync_mlbb_to_ui(&win, false); }
+        if dirty_logs { s.sync_logs_model(&win); }
+        if dirty_chat { s.sync_chat_feed(&win); }
+
+        let tts_st = s.ctx_core.tts_player.status();
+        // Drain async UI events from background Tokio tasks
+        loop {
+            match s.ui_rx.try_recv() {
+                Ok(UiEvent::GiftsRefreshed(res)) => {
+                    win.global::<Bridge>().set_gift_refreshing(false);
+                    match res {
+                        Ok(cat) => {
+                            let cnt = cat.gifts.len();
+                            s.gift_catalog = cat;
+                            s.sync_gift_dropdown(&win);
+                            win.global::<Bridge>().set_gift_catalog_meta(SharedString::from(format!("{cnt} gift (live)")));
+                            s.notify(&win, format!("List gift diperbarui ({cnt} gift)"), false);
+                        }
+                        Err(e) => s.notify(&win, format!("Gagal update gift: {e}"), true),
+                    }
+                }
+                Ok(UiEvent::MlbbSynced(out)) => {
+                    win.global::<Bridge>().set_mlbb_syncing(false);
+                    s.state.mlbb = out.clone();
+                    s.sync_mlbb_to_ui(&win, true);
+                    if let Some(msg) = out.sync_message {
+                        s.notify(&win, msg, out.sync_status == "error");
+                    }
+                }
+                Ok(UiEvent::UpdateChecked(res)) => {
+                    let br = win.global::<Bridge>();
+                    br.set_update_checking(false);
+                    br.set_update_available(res.update_available);
+                    let msg = if let Some(ref e) = res.error {
+                        e.clone()
+                    } else if res.update_available {
+                        format!("Versi baru tersedia: v{}", res.latest_version.as_deref().unwrap_or(""))
+                    } else {
+                        "Aplikasi sudah versi terbaru!".to_string()
+                    };
+                    br.set_update_message(SharedString::from(msg));
+                    s.update_result = Some(res);
+                }
+                Ok(UiEvent::UpdateDownloaded(res)) => {
+                    win.global::<Bridge>().set_update_downloading(false);
+                    match res {
+                        Ok(path) => {
+                            s.allow_quit = true;
+                            let _ = std::process::Command::new(&path).spawn();
+                            let _ = slint::quit_event_loop();
+                        }
+                        Err(e) => s.notify(&win, e, true),
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+
+        let b = win.global::<Bridge>();
+        b.set_tts_status_text(SharedString::from(format!("{} | Queue: {} | {}", tts_st.backend, tts_st.queued, if tts_st.playing { "Playing" } else { "Idle" })));
+        b.set_tts_paused(tts_st.paused);
+        b.set_tts_error(SharedString::from(tts_st.last_error.unwrap_or_default()));
+    });
+
+    if let Err(e) = win.show().and_then(|_| slint::run_event_loop_until_quit()) {
+        let msg = format!("Slint event loop error: {e}");
         tracing::error!("{msg}");
         write_crash_report(&logs_dir, &msg, &format!("{e:?}"));
-        show_error_dialog(
-            "Forminge Overlay - UI Error",
-            &format!("{msg}\n\nLog: {}", logs_dir.display()),
-        );
+    }
+}
+
+fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
+    let b = win.global::<Bridge>();
+
+    // Language
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_set_language(move |en| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.language = if en { Language::En } else { Language::Id };
+                s.save_config(&w, false);
+            }
+        });
+    }
+    // Copy & Open URL & Logs
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_copy_text(move |txt, lbl| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                if let Some(ref mut cb) = s.clipboard {
+                    if cb.set_text(txt.to_string()).is_ok() {
+                        let p = s.tr("Disalin:", "Copied:").to_string();
+                        s.notify(&w, format!("{p} {lbl}"), false);
+                        return;
+                    }
+                }
+                s.notify(&w, "Clipboard error".to_string(), true);
+            }
+        });
+    }
+    {
+        b.on_open_url(move |url| { let _ = open::that(url.to_string()); });
+    }
+    {
+        let st = store.clone();
+        b.on_open_logs_folder(move || { let _ = open_folder_in_os(&active_logs_dir(&st.borrow().data_dir)); });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_refresh_logs(move || { if let Some(w) = ww.upgrade() { st.borrow().refresh_logs_tail(&w); } });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_reset_counters(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let counters = { let mut rs = c.state.write().await; rs.counters = Default::default(); rs.counters.clone() };
+                c.broadcast(WsMessage::Counters(counters));
+                c.persist_session().await;
+            });
+            if let Some(w) = ww.upgrade() { st.borrow_mut().notify(&w, "Counter direset", false); }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_clear_event_log(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                { let mut rs = c.state.write().await; rs.recent_events.clear(); }
+                c.broadcast(WsMessage::EventsCleared);
+            });
+        });
+    }
+    // TikTok
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_tiktok_connect(move |user| {
+            let username = user.trim().to_string();
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                if username.is_empty() { s.notify(&w, "Masukkan @username TikTok", true); return; }
+                s.config.tiktok.username = username.clone();
+                s.tiktok_connect_started = Some(Instant::now());
+                s.save_config(&w, false);
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move { let _ = forminge_core::tiktok::connect(c, username).await; });
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_tiktok_disconnect(move || {
+            let mut s = st.borrow_mut();
+            s.tiktok_connect_started = None;
+            let c = s.ctx_core.clone();
+            s.rt.spawn(async move { forminge_core::tiktok::disconnect(&c).await; });
+        });
+    }
+    // Themes
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_apply_theme_global(move |id| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let t = find_theme_meta(&id);
+                s.config.themes.global = t.id.to_string();
+                s.config.themes.likes = "inherit".to_string();
+                s.config.themes.alerts = "inherit".to_string();
+                s.config.themes.avatar = "inherit".to_string();
+                s.config.themes.valorant = "inherit".to_string();
+                s.config.themes.mlbb = "inherit".to_string();
+                apply_palette_to_config(&mut s.config, t);
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_apply_theme_mlbb(move |id| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let t = find_theme_meta(&id);
+                s.config.themes.mlbb = t.id.to_string();
+                if t.transparent {
+                    s.config.mlbb.bg_opacity = 0.0;
+                } else {
+                    s.config.mlbb.bg_color = t.bg.to_string();
+                    s.config.mlbb.text_color = t.text.to_string();
+                    s.config.mlbb.accent_color = t.accent.to_string();
+                    s.config.mlbb.border_radius = t.radius;
+                    s.config.mlbb.bg_opacity = 0.96;
+                }
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_theme_overrides(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let pick = |idx: i32| if idx <= 0 { "inherit".to_string() } else { THEME_IDS.get((idx - 1) as usize).copied().unwrap_or("flork-mono").to_string() };
+                let mut s = st.borrow_mut();
+                s.config.themes.likes = pick(br.get_ov_likes_idx());
+                s.config.themes.alerts = pick(br.get_ov_alerts_idx());
+                s.config.themes.avatar = pick(br.get_ov_avatar_idx());
+                s.config.themes.valorant = pick(br.get_ov_valorant_idx());
+                s.config.themes.mlbb = pick(br.get_ov_mlbb_idx());
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Likes
+    {
+        let st = store.clone();
+        b.on_likes_adjust(move |delta| {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (total, goal, recent_liker, viewers, top_likers) = {
+                    let cfg = c.config.read().await;
+                    let mut rs = c.state.write().await;
+                    rs.like_count = (rs.like_count as i64 + delta as i64).max(0) as u64;
+                    (rs.like_count, cfg.likes.goal, rs.recent_liker.clone(), rs.viewer_count, rs.top_likers.clone())
+                };
+                c.broadcast(WsMessage::Likes { total, delta: delta.max(0) as u64, goal, recent_liker, top_likers, viewer_count: viewers });
+                c.persist_session().await;
+            });
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_likes_reset(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (goal, viewers) = { let cfg = c.config.read().await; let mut rs = c.state.write().await; rs.like_count = 0; rs.last_tiktok_total_likes = 0; rs.clear_all_likers(); (cfg.likes.goal, rs.viewer_count) };
+                c.broadcast(WsMessage::Likes { total: 0, delta: 0, goal, recent_liker: None, top_likers: Vec::new(), viewer_count: viewers });
+                c.persist_session().await;
+            });
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_likes_simulate_multi(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let n = br.get_multi_like_users().parse::<usize>().unwrap_or(5);
+                let lo = br.get_multi_like_min().parse::<u64>().unwrap_or(30);
+                let hi = br.get_multi_like_max().parse::<u64>().unwrap_or(350).max(lo);
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move { let _ = forminge_core::simulator::simulate_multi_likes(&c, n, lo, hi).await; });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_likes(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.likes.title = br.get_likes_title().to_string();
+                s.config.likes.goal = br.get_likes_goal().parse().unwrap_or(10_000);
+                s.config.likes.top_likers_count = br.get_likes_top_n() as u32;
+                s.config.likes.show_goal_bar = br.get_likes_show_bar();
+                s.config.likes.show_viewer_count = br.get_likes_show_viewers();
+                s.config.likes.show_recent_liker = br.get_likes_show_recent();
+                s.config.likes.show_top_likers = br.get_likes_show_top();
+                s.config.likes.heart_particles = br.get_likes_particles();
+                s.config.likes.accent_color = br.get_likes_accent().to_string();
+                s.config.likes.bg_color = br.get_likes_bg().to_string();
+                s.config.likes.text_color = br.get_likes_text().to_string();
+                s.config.likes.bg_opacity = br.get_likes_opacity();
+                s.config.likes.font_size = br.get_likes_font_size() as u32;
+                s.config.likes.border_radius = br.get_likes_radius() as u32;
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Alerts
+    {
+        let st = store.clone();
+        b.on_alerts_skip(move || { let tx = st.borrow().ctx_core.alert_tx.clone(); st.borrow().rt.spawn(async move { let _ = tx.send(AlertQueueCommand::SkipCurrent).await; }); });
+    }
+    {
+        let st = store.clone();
+        b.on_alerts_clear(move || { let tx = st.borrow().ctx_core.alert_tx.clone(); st.borrow().rt.spawn(async move { let _ = tx.send(AlertQueueCommand::ClearAll).await; }); });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_alert_rule_changed(move |key, enabled, tpl, dur, acc, snd, vol, tts, tts_tpl, min_d| {
+            let mut s = st.borrow_mut();
+            let en = s.is_en();
+            let (row_idx, title) = match key.as_str() {
+                "join" => (0usize, if en { "Joined Live" } else { "Bergabung (Join)" }),
+                "follow" => (1usize, if en { "New Follow" } else { "Follow Baru" }),
+                "share" => (2usize, "Share Live"),
+                _ => (3usize, if en { "General Gift" } else { "Gift Umum" }),
+            };
+            let rule = match key.as_str() {
+                "join" => &mut s.config.alerts.join,
+                "follow" => &mut s.config.alerts.follow,
+                "share" => &mut s.config.alerts.share,
+                _ => &mut s.config.alerts.gift,
+            };
+            rule.enabled = enabled;
+            rule.template = tpl.to_string();
+            rule.duration_ms = dur.parse().unwrap_or(4200);
+            rule.accent_color = acc.to_string();
+            rule.sound_enabled = snd;
+            rule.sound_volume = vol;
+            rule.tts_enabled = tts;
+            rule.tts_template = tts_tpl.to_string();
+            rule.min_diamonds = min_d.parse().unwrap_or(0);
+            let has_custom_sound = rule.sound_file.is_some();
+            if let Some(w) = ww.upgrade() {
+                let model = w.global::<Bridge>().get_alert_rules();
+                if row_idx < model.row_count() {
+                    model.set_row_data(row_idx, AlertRuleData {
+                        key: key.clone(),
+                        title: SharedString::from(title),
+                        enabled,
+                        template: tpl,
+                        duration_ms: dur,
+                        accent: acc,
+                        sound_enabled: snd,
+                        sound_volume: vol,
+                        has_custom_sound,
+                        tts_enabled: tts,
+                        tts_template: tts_tpl,
+                        min_diamonds: min_d,
+                    });
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_alert_pick_sound(move |key| {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Audio", &["mp3", "wav", "ogg", "m4a"]).pick_file() {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    let fname = path.file_name().and_then(|x| x.to_str()).unwrap_or("sound.mp3");
+                    let mut s = st.borrow_mut();
+                    match validate_and_save_asset(&s.data_dir, AssetKind::Sound, fname, &bytes) {
+                        Ok(saved) => {
+                            match key.as_str() {
+                                "join" => s.config.alerts.join.sound_file = Some(saved),
+                                "follow" => s.config.alerts.follow.sound_file = Some(saved),
+                                "share" => s.config.alerts.share.sound_file = Some(saved),
+                                _ => s.config.alerts.gift.sound_file = Some(saved),
+                            }
+                            if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+                        }
+                        Err(e) => if let Some(w) = ww.upgrade() { s.notify(&w, e, true); },
+                    }
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_alert_reset_sound(move |key| {
+            let mut s = st.borrow_mut();
+            match key.as_str() {
+                "join" => s.config.alerts.join.sound_file = None,
+                "follow" => s.config.alerts.follow.sound_file = None,
+                "share" => s.config.alerts.share.sound_file = None,
+                _ => s.config.alerts.gift.sound_file = None,
+            }
+            if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_alerts(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.alerts.enabled = br.get_alerts_enabled();
+                s.config.alerts.show_avatar = br.get_alerts_show_avatar();
+                s.config.alerts.delay_between_ms = br.get_alerts_delay_ms().parse().unwrap_or(450);
+                s.config.alerts.font_size = br.get_alerts_font_size() as u32;
+                s.config.alerts.bg_opacity = br.get_alerts_opacity();
+                s.config.alerts.border_radius = br.get_alerts_radius() as u32;
+                s.config.alerts.bg_color = br.get_alerts_bg().to_string();
+                s.config.alerts.text_color = br.get_alerts_text().to_string();
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_gift_search_changed(move |_| { if let Some(w) = ww.upgrade() { st.borrow_mut().sync_gift_dropdown(&w); } });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_refresh_gifts(move || {
+            let (c, rt, tx) = { let s = st.borrow(); (s.ctx_core.clone(), s.rt.handle().clone(), s.ui_tx.clone()) };
+            if let Some(w) = ww.upgrade() { w.global::<Bridge>().set_gift_refreshing(true); }
+            rt.spawn(async move {
+                let room_id = c.state.read().await.tiktok_room_id.clone();
+                let res = gifts::refresh_catalog(&c.http_client, &c.data_dir, room_id.as_deref()).await;
+                let _ = tx.send(UiEvent::GiftsRefreshed(res.map_err(|e| e.to_string())));
+            });
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_add_custom_gift(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                let idx = br.get_new_cg_gift_idx().max(0) as usize;
+                let gname = s.filtered_gift_names.get(idx).cloned().unwrap_or_else(|| br.get_new_cg_gift_name().to_string());
+                if gname.trim().is_empty() { return; }
+                s.config.alerts.custom_gifts.push(CustomGiftRule {
+                    gift_name: gname,
+                    template: br.get_new_cg_template().to_string(),
+                    tts_template: br.get_new_cg_tts().to_string(),
+                    ..Default::default()
+                });
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_toggle_custom_gift(move |idx, en| {
+            let mut s = st.borrow_mut();
+            if let Some(cg) = s.config.alerts.custom_gifts.get_mut(idx as usize) { cg.enabled = en; }
+            if let Some(w) = ww.upgrade() { s.save_config(&w, false); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_delete_custom_gift(move |idx| {
+            let mut s = st.borrow_mut();
+            if (idx as usize) < s.config.alerts.custom_gifts.len() {
+                s.config.alerts.custom_gifts.remove(idx as usize);
+            }
+            if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pick_custom_gift_sound(move |idx| {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Audio", &["mp3", "wav", "ogg", "m4a"]).pick_file() {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    let fname = path.file_name().and_then(|x| x.to_str()).unwrap_or("gift.mp3");
+                    let mut s = st.borrow_mut();
+                    if let Ok(saved) = validate_and_save_asset(&s.data_dir, AssetKind::Sound, fname, &bytes) {
+                        if let Some(cg) = s.config.alerts.custom_gifts.get_mut(idx as usize) { cg.sound_file = Some(saved); }
+                        if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+                    }
+                }
+            }
+        });
+    }
+    // Avatar
+    {
+        let st = store.clone();
+        b.on_avatar_test_talk(move || { let c = st.borrow().ctx_core.clone(); st.borrow().rt.spawn(async move { forminge_core::audio::trigger_test_talk(c, 2000).await; }); });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_refresh_audio_devices(move || {
+            let mut s = st.borrow_mut();
+            s.mic_devices = forminge_core::audio::list_input_devices();
+            let (outs, _) = forminge_core::audio::list_output_devices();
+            s.output_devices = outs;
+            if let Some(w) = ww.upgrade() { s.sync_device_models(&w); s.notify(&w, "Perangkat audio diperbarui", false); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_avatar_pick_idle(move || {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif"]).pick_file() {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    let fname = path.file_name().and_then(|x| x.to_str()).unwrap_or("idle.png");
+                    let mut s = st.borrow_mut();
+                    if let Ok(saved) = validate_and_save_asset(&s.data_dir, AssetKind::Image, fname, &bytes) {
+                        s.custom_avatar_cache.remove(&saved);
+                        s.config.avatar.idle_image = Some(saved);
+                        if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+                    }
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_avatar_pick_talking(move || {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif"]).pick_file() {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    let fname = path.file_name().and_then(|x| x.to_str()).unwrap_or("talk.png");
+                    let mut s = st.borrow_mut();
+                    if let Ok(saved) = validate_and_save_asset(&s.data_dir, AssetKind::Image, fname, &bytes) {
+                        s.custom_avatar_cache.remove(&saved);
+                        s.config.avatar.talking_image = Some(saved);
+                        if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+                    }
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_avatar_reset_images(move || {
+            let mut s = st.borrow_mut();
+            s.config.avatar.idle_image = None;
+            s.config.avatar.talking_image = None;
+            if let Some(w) = ww.upgrade() { s.save_config(&w, true); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_avatar(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                let mi = br.get_avatar_mic_idx();
+                s.config.avatar.mic_device = if mi <= 0 { None } else { s.mic_devices.get((mi - 1) as usize).cloned() };
+                s.config.avatar.threshold = br.get_avatar_threshold();
+                s.config.avatar.gain = br.get_avatar_gain();
+                s.config.avatar.bounce_px = br.get_avatar_bounce_px() as u32;
+                s.config.avatar.bounce_enabled = br.get_avatar_bounce_enabled();
+                s.config.avatar.glow_enabled = br.get_avatar_glow_enabled();
+                s.config.avatar.dim_when_idle = br.get_avatar_dim_idle();
+                s.config.avatar.flip_x = br.get_avatar_flip_x();
+                s.config.avatar.show_name_tag = br.get_avatar_show_name();
+                s.config.avatar.name_tag = br.get_avatar_name_tag().to_string();
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Valorant
+    {
+        let st = store.clone();
+        b.on_val_match(move |act| {
+            let c = st.borrow().ctx_core.clone();
+            let a = act.to_string();
+            st.borrow().rt.spawn(async move {
+                let out = {
+                    let mut rs = c.state.write().await;
+                    match a.as_str() {
+                        "win" => { rs.valorant.session_wins += 1; rs.valorant.session_rr_delta += 18; rs.valorant.rr = (rs.valorant.rr + 18).clamp(0, 999); rs.valorant.status = "ok".into(); }
+                        "loss" => { rs.valorant.session_losses += 1; rs.valorant.session_rr_delta -= 16; rs.valorant.rr = (rs.valorant.rr - 16).max(0); rs.valorant.status = "ok".into(); }
+                        _ => { rs.valorant.session_wins = 0; rs.valorant.session_losses = 0; rs.valorant.session_rr_delta = 0; }
+                    }
+                    rs.valorant.clone()
+                };
+                c.broadcast(WsMessage::Valorant(out));
+                c.persist_session().await;
+            });
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_val_apply_manual(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let (tid, tname) = VAL_TIERS.get(br.get_val_edit_tier_idx().max(0) as usize).copied().unwrap_or((0, "Unranked"));
+                let rr = br.get_val_edit_rr().parse().unwrap_or(0);
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move {
+                    let out = {
+                        let mut rs = c.state.write().await;
+                        rs.valorant.tier_id = tid; rs.valorant.tier_name = tname.to_string(); rs.valorant.rr = rr;
+                        rs.valorant.icon_url = format!("/api/valorant/badge/{tid}"); rs.valorant.status = "ok".into();
+                        rs.valorant.clone()
+                    };
+                    c.broadcast(WsMessage::Valorant(out));
+                    c.persist_session().await;
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_val_refresh_api(move || {
+            if let Some(w) = ww.upgrade() {
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move { let _ = forminge_core::valorant::fetch_and_update_valorant(&c).await; });
+                st.borrow_mut().notify(&w, "Menyinkronkan rank Valorant...", false);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_valorant(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.valorant.riot_name = br.get_val_riot_name().to_string();
+                s.config.valorant.riot_tag = br.get_val_riot_tag().to_string();
+                s.config.valorant.region = REGIONS.get(br.get_val_region_idx().max(0) as usize).copied().unwrap_or("ap").to_string();
+                s.config.valorant.api_key = br.get_val_api_key().to_string();
+                s.config.valorant.auto_poll = br.get_val_auto_poll();
+                s.config.valorant.accent_color = br.get_val_accent().to_string();
+                s.config.valorant.bg_color = br.get_val_bg().to_string();
+                s.config.valorant.text_color = br.get_val_text().to_string();
+                s.config.valorant.bg_opacity = br.get_val_opacity();
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // MLBB
+    {
+        let st = store.clone();
+        b.on_mlbb_match(move |act| {
+            let c = st.borrow().ctx_core.clone();
+            let a = act.to_string();
+            st.borrow().rt.spawn(async move {
+                let out = {
+                    let mut rs = c.state.write().await;
+                    match a.as_str() {
+                        "win1" => apply_match_result(&mut rs.mlbb, true, 1),
+                        "win2" => apply_match_result(&mut rs.mlbb, true, 2),
+                        "loss1" => apply_match_result(&mut rs.mlbb, false, 1),
+                        "undo_win" => rs.mlbb.session_wins = rs.mlbb.session_wins.saturating_sub(1),
+                        "undo_loss" => rs.mlbb.session_losses = rs.mlbb.session_losses.saturating_sub(1),
+                        _ => { rs.mlbb.session_wins = 0; rs.mlbb.session_losses = 0; rs.mlbb.session_star_delta = 0; }
+                    }
+                    rs.mlbb.clone()
+                };
+                c.broadcast(WsMessage::Mlbb(out));
+                c.persist_session().await;
+            });
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_apply_manual(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let tier = br.get_mlbb_edit_tier_idx().clamp(0, 9) as u32;
+                let div = if tier >= 6 { None } else { DIVISIONS.get(br.get_mlbb_edit_div_idx().max(0) as usize).map(|d| (*d).to_string()) };
+                let stars: i32 = br.get_mlbb_edit_stars().parse().unwrap_or(0);
+                let target: i32 = br.get_mlbb_edit_target().parse().unwrap_or(1000).clamp(1, 100_000);
+                let wins: u32 = br.get_mlbb_edit_wins().parse().unwrap_or(0);
+                let losses: u32 = br.get_mlbb_edit_losses().parse().unwrap_or(0);
+                let peak = Some(br.get_mlbb_edit_peak().to_string());
+                let mut s = st.borrow_mut();
+                s.config.mlbb.target_stars = target;
+                set_manual_rank(&mut s.state.mlbb, tier, div.clone(), stars, peak.clone());
+                set_manual_wl(&mut s.state.mlbb, Some(wins), Some(losses), None);
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let out = {
+                        let mut rs = c.state.write().await;
+                        set_manual_rank(&mut rs.mlbb, tier, div, stars, peak);
+                        set_manual_wl(&mut rs.mlbb, Some(wins), Some(losses), None);
+                        rs.mlbb.clone()
+                    };
+                    c.broadcast(WsMessage::Mlbb(out));
+                    c.persist_session().await;
+                });
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_load_sample(move || {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.mlbb.target_stars = 1000;
+                set_manual_rank(&mut s.state.mlbb, 9, None, 500, Some("Mythical Immortal".into()));
+                set_manual_wl(&mut s.state.mlbb, Some(128), Some(72), Some(56));
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let out = {
+                        let mut rs = c.state.write().await;
+                        set_manual_rank(&mut rs.mlbb, 9, None, 500, Some("Mythical Immortal".into()));
+                        set_manual_wl(&mut rs.mlbb, Some(128), Some(72), Some(56));
+                        rs.mlbb.clone()
+                    };
+                    c.broadcast(WsMessage::Mlbb(out));
+                    c.persist_session().await;
+                });
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_preset_gold(move || {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.themes.mlbb = "flork-mono".into();
+                s.config.mlbb.bg_color = "#0e1526".into();
+                s.config.mlbb.accent_color = "#f5c84b".into();
+                s.config.mlbb.text_color = "#ffffff".into();
+                s.config.mlbb.bg_opacity = 0.96;
+                s.config.mlbb.border_radius = 18;
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_preset_transparent(move || {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.themes.mlbb = "transparent-minimal".into();
+                s.config.mlbb.bg_opacity = 0.0;
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_move_to_canvas(move || {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.canvas.mlbb.visible = true;
+                w.global::<Bridge>().set_canvas_selected(SharedString::from("mlbb"));
+                w.global::<Bridge>().set_active_page(7);
+                s.save_config(&w, false);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_sync_now(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                br.set_mlbb_syncing(true);
+                let mut s = st.borrow_mut();
+                s.config.mlbb.nickname = br.get_mlbb_nickname().to_string();
+                s.config.mlbb.role_id = br.get_mlbb_role_id().to_string();
+                s.config.mlbb.server_id = br.get_mlbb_server_id().to_string();
+                s.config.mlbb.sync_url = br.get_mlbb_sync_url().to_string();
+                s.save_config(&w, false);
+                let c = s.ctx_core.clone();
+                let tx = s.ui_tx.clone();
+                s.rt.spawn(async move {
+                    let out = forminge_core::mlbb::sync_mlbb(&c).await;
+                    let _ = tx.send(UiEvent::MlbbSynced(out));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_mlbb(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.mlbb.nickname = br.get_mlbb_nickname().to_string();
+                s.config.mlbb.role_id = br.get_mlbb_role_id().to_string();
+                s.config.mlbb.server_id = br.get_mlbb_server_id().to_string();
+                s.config.mlbb.sync_url = br.get_mlbb_sync_url().to_string();
+                s.config.mlbb.target_stars = br.get_mlbb_edit_target().parse().unwrap_or(1000);
+                s.config.mlbb.font_family = FONTS.get(br.get_mlbb_font_idx().max(0) as usize).copied().unwrap_or("default").to_string();
+                s.config.mlbb.layout = LAYOUTS.get(br.get_mlbb_layout_idx().max(0) as usize).copied().unwrap_or("card").to_string();
+                s.config.mlbb.scale = br.get_mlbb_scale();
+                s.config.mlbb.font_size = br.get_mlbb_font_size() as u32;
+                s.config.mlbb.border_radius = br.get_mlbb_radius() as u32;
+                s.config.mlbb.bg_opacity = br.get_mlbb_opacity();
+                s.config.mlbb.accent_color = br.get_mlbb_accent().to_string();
+                s.config.mlbb.bg_color = br.get_mlbb_bg().to_string();
+                s.config.mlbb.text_color = br.get_mlbb_text().to_string();
+                s.config.mlbb.show_rank_icon = br.get_mlbb_show_icon();
+                s.config.mlbb.show_stars = br.get_mlbb_show_stars();
+                s.config.mlbb.show_star_target = br.get_mlbb_show_target();
+                s.config.mlbb.show_star_bar = br.get_mlbb_show_bar();
+                s.config.mlbb.show_wl = br.get_mlbb_show_wl();
+                s.config.canvas.mlbb.visible = br.get_mlbb_in_canvas();
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Canvas Studio
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_set_res(move |idx| {
+            if let Some(w) = ww.upgrade() {
+                let (cw, ch, ori) = match idx {
+                    1 => (1280, 720, "landscape"), 2 => (1080, 1920, "portrait"),
+                    3 => (720, 1280, "portrait"), _ => (1920, 1080, "landscape"),
+                };
+                let mut s = st.borrow_mut();
+                s.config.canvas.width = cw; s.config.canvas.height = ch; s.config.canvas.orientation = ori.into();
+                w.global::<Bridge>().set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_fit(move || {
+            if let Some(w) = ww.upgrade() {
+                let s = st.borrow();
+                let z = (960.0 / s.config.canvas.width.max(320) as f32).min(470.0 / s.config.canvas.height.max(320) as f32).clamp(0.2, 0.75);
+                w.global::<Bridge>().set_canvas_zoom(z);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_select(move |key| {
+            if let Some(w) = ww.upgrade() {
+                w.global::<Bridge>().set_canvas_selected(key);
+                st.borrow().sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_drag_move(move |key, nx_raw, ny_raw| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let cw = s.config.canvas.width as f32;
+                let ch = s.config.canvas.height as f32;
+                let it = canvas_item_ref(&s.config.canvas, &key).clone();
+                let ww_px = it.w * it.scale;
+                let wh_px = it.h * it.scale;
+                let mut nx = nx_raw.clamp(-cw * 0.25, cw);
+                let mut ny = ny_raw.clamp(-ch * 0.25, ch);
+                let mut sx = None; let mut sy = None;
+                for (cand, off) in [(cw * 0.5, ww_px * 0.5), (0.0, 0.0), (cw, ww_px), (32.0, 0.0), (cw - 32.0, ww_px)] {
+                    if ((nx + off) - cand).abs() <= 14.0 { nx = cand - off; sx = Some(cand); break; }
+                }
+                for (cand, off) in [(ch * 0.5, wh_px * 0.5), (0.0, 0.0), (ch, wh_px), (32.0, 0.0), (ch - 32.0, wh_px)] {
+                    if ((ny + off) - cand).abs() <= 14.0 { ny = cand - off; sy = Some(cand); break; }
+                }
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.x = nx.round(); m.y = ny.round();
+                s.snap_x = sx; s.snap_y = sy;
+                w.global::<Bridge>().set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_drag_end(move || {
+            let mut s = st.borrow_mut();
+            s.snap_x = None; s.snap_y = None;
+            if let Some(w) = ww.upgrade() { s.sync_canvas_to_ui(&w); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_resize(move |key, nw, nh| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let cw = s.config.canvas.width as f32; let ch = s.config.canvas.height as f32;
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.w = nw.clamp(120.0, cw).round(); m.h = nh.clamp(60.0, ch).round();
+                w.global::<Bridge>().set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_apply_inspector(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.x = br.get_cv_sel_x().parse().unwrap_or(m.x);
+                m.y = br.get_cv_sel_y().parse().unwrap_or(m.y);
+                m.w = br.get_cv_sel_w().parse().unwrap_or(m.w);
+                m.h = br.get_cv_sel_h().parse().unwrap_or(m.h);
+                m.scale = br.get_cv_sel_scale();
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_canvas(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.canvas.likes.visible = br.get_cv_likes_vis();
+                s.config.canvas.alerts.visible = br.get_cv_alerts_vis();
+                s.config.canvas.valorant.visible = br.get_cv_val_vis();
+                s.config.canvas.mlbb.visible = br.get_cv_mlbb_vis();
+                s.config.canvas.avatar.visible = br.get_cv_avatar_vis();
+                br.set_canvas_dirty(false);
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Voice / TTS
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_tts_test_speak(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let s = st.borrow();
+                let out_idx = br.get_tts_out_idx();
+                let out_dev = if out_idx <= 0 { String::new() } else { s.output_devices.get((out_idx - 1) as usize).cloned().unwrap_or_default() };
+                let job = TtsSpeakJob {
+                    text: br.get_tts_test_text().to_string(),
+                    lang: LANG_KEYS.get(br.get_tts_comment_lang_idx().max(0) as usize).copied().unwrap_or("id").into(),
+                    voice: VOICE_KEYS.get(br.get_tts_comment_voice_idx().max(0) as usize).copied().unwrap_or("default").into(),
+                    volume: br.get_tts_comment_vol(),
+                    rate: br.get_tts_comment_rate(),
+                    output_device: Some(out_dev),
+                    bypass_pause: true,
+                };
+                let _ = s.ctx_core.tts_player.enqueue(job, 0);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_tts_toggle_pause(move || {
+            if let Some(w) = ww.upgrade() {
+                let p = w.global::<Bridge>().get_tts_paused();
+                st.borrow().ctx_core.tts_player.set_paused(!p);
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_tts_clear_queue(move || { st.borrow().ctx_core.tts_player.clear(); });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_voice(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                let oi = br.get_tts_out_idx();
+                s.config.tts.comment_tts_output_device = if oi <= 0 { String::new() } else { s.output_devices.get((oi - 1) as usize).cloned().unwrap_or_default() };
+                s.config.tts.alert_tts_enabled = br.get_tts_alert_enabled();
+                s.config.tts.alert_tts_private = br.get_tts_alert_private();
+                s.config.tts.alert_tts_lang = LANG_KEYS.get(br.get_tts_alert_lang_idx().max(0) as usize).copied().unwrap_or("id").into();
+                s.config.tts.alert_tts_voice = VOICE_KEYS.get(br.get_tts_alert_voice_idx().max(0) as usize).copied().unwrap_or("default").into();
+                s.config.tts.alert_tts_volume = br.get_tts_alert_vol();
+                s.config.tts.alert_tts_rate = br.get_tts_alert_rate();
+                s.config.tts.comment_tts_enabled = br.get_tts_comment_enabled();
+                s.config.tts.comment_tts_ignore_commands = br.get_tts_comment_ignore_cmd();
+                s.config.tts.comment_tts_lang = LANG_KEYS.get(br.get_tts_comment_lang_idx().max(0) as usize).copied().unwrap_or("id").into();
+                s.config.tts.comment_tts_voice = VOICE_KEYS.get(br.get_tts_comment_voice_idx().max(0) as usize).copied().unwrap_or("default").into();
+                s.config.tts.comment_tts_volume = br.get_tts_comment_vol();
+                s.config.tts.comment_tts_rate = br.get_tts_comment_rate();
+                s.config.tts.comment_tts_template = br.get_tts_comment_template().to_string();
+                s.config.tts.comment_tts_min_len = br.get_tts_comment_min_len().parse().unwrap_or(2);
+                s.config.tts.comment_tts_cooldown_ms = br.get_tts_comment_cooldown().parse().unwrap_or(1200);
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Simulator
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_sim_fire(move |ev| {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let ev_s = ev.to_string();
+                let user = Some(br.get_sim_user().to_string());
+                let (goc, cnt, dia) = match ev_s.as_str() {
+                    "gift" => (Some(br.get_sim_gift().to_string()), br.get_sim_gift_count().parse().ok(), br.get_sim_gift_diamonds().parse().ok()),
+                    "like" => (None, br.get_sim_like_burst().parse().ok(), None),
+                    "chat" => (Some(br.get_sim_chat().to_string()), None, None),
+                    _ => (None, None, None),
+                };
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move { let _ = forminge_core::simulator::trigger_simulated_event(&c, &ev_s, user, goc, cnt, dia, None).await; });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_sim_toggle_auto(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let running = br.get_sim_auto_running();
+                let iv = br.get_sim_auto_interval().parse().unwrap_or(2400);
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move {
+                    if running { forminge_core::simulator::stop_auto_sim(&c).await; }
+                    else { forminge_core::simulator::start_auto_sim(c, iv).await; }
+                });
+            }
+        });
+    }
+    // Settings & Updater
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_settings(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                s.config.server_port = br.get_server_port().parse().unwrap_or(3847);
+                s.config.updater.github_repo = br.get_github_repo().to_string();
+                s.config.updater.auto_check = br.get_auto_check_updates();
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_check_updates(move || {
+            if let Some(w) = ww.upgrade() {
+                w.global::<Bridge>().set_update_checking(true);
+                let (c, tx) = { let s = st.borrow(); (s.ctx_core.clone(), s.ui_tx.clone()) };
+                st.borrow().rt.spawn(async move {
+                    let res = forminge_core::updater::check_github_release(&c).await;
+                    let _ = tx.send(UiEvent::UpdateChecked(res));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_download_update(move || {
+            if let Some(w) = ww.upgrade() {
+                let (url, name, client, rt, tx) = {
+                    let s = st.borrow();
+                    let Some(ref r) = s.update_result else { return; };
+                    let (Some(u), Some(n)) = (r.installer_url.clone(), r.installer_name.clone()) else { return; };
+                    (u, n, s.ctx_core.http_client.clone(), s.rt.handle().clone(), s.ui_tx.clone())
+                };
+                w.global::<Bridge>().set_update_downloading(true);
+                rt.spawn(async move {
+                    let res = forminge_core::updater::download_installer(&client, &url, &name).await;
+                    let _ = tx.send(UiEvent::UpdateDownloaded(res));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_open_release_page(move || {
+            if let Some(ref r) = st.borrow().update_result {
+                if let Some(ref u) = r.release_url { let _ = open::that(u); }
+            }
+        });
     }
 }

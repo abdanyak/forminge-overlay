@@ -1,0 +1,136 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, ModernInput, ModernSlider, ToggleSwitch, PillBadge, CheckerStage } from "../components.slint";
+
+export component AvatarPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+    alignment: start;
+
+    PageHeader {
+        title: "Reactive Avatar";
+        subtitle: Bridge.is-en
+            ? "Discord Reactive-style avatar driven directly by your microphone — no Discord required."
+            : "Avatar gerak seperti Discord Reactive Images langsung dari mikrofon — tidak perlu join Discord.";
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Live Preview & Mic Meter" : "Preview Avatar & Meter Mic"; vertical-alignment: center; }
+            PillBadge {
+                text: Bridge.avatar-speaking ? "SPEAKING ●" : "IDLE ○";
+                bg: Bridge.avatar-speaking ? Palette.green-soft : Palette.surface-hover;
+                fg: Bridge.avatar-speaking ? Palette.green-text : Palette.muted;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 22px;
+            CheckerStage {
+                width: 220px;
+                height: 220px;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                Image {
+                    source: Bridge.avatar-preview-img;
+                    width: 168px;
+                    height: 168px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 - (Bridge.avatar-speaking && Bridge.avatar-bounce-enabled ? Bridge.avatar-bounce-px * 0.6 * Bridge.avatar-level * 1px : 0px);
+                    opacity: !Bridge.avatar-speaking && Bridge.avatar-dim-idle ? 0.72 : 1.0;
+                    image-fit: contain;
+                    animate y { duration: 60ms; }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 12px;
+
+                FieldLabel { text: Bridge.is-en ? "Microphone Input Level" : "Level Suara Mikrofon"; }
+                Rectangle {
+                    height: 18px;
+                    border-radius: 9px;
+                    background: Palette.border;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(Bridge.avatar-level, 0.0, 1.0);
+                        height: parent.height;
+                        border-radius: 9px;
+                        background: Bridge.avatar-speaking ? Palette.green : Palette.ink;
+                    }
+                    // Red threshold line
+                    Rectangle {
+                        x: parent.width * clamp(Bridge.avatar-threshold, 0.0, 1.0);
+                        y: 0; width: 2.5px; height: parent.height;
+                        background: Palette.red;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    PrimaryBtn { text: Bridge.is-en ? "Test Bounce (2s)" : "Tes Bicara (2d)"; clicked => { Bridge.avatar-test-talk(); } }
+                    SecondaryBtn { text: Bridge.is-en ? "Upload Idle" : "Pilih Gambar Diam"; clicked => { Bridge.avatar-pick-idle(); } }
+                    SecondaryBtn { text: Bridge.is-en ? "Upload Talking" : "Pilih Gambar Bicara"; clicked => { Bridge.avatar-pick-talking(); } }
+                    SecondaryBtn { text: "Reset Flork"; clicked => { Bridge.avatar-reset-images(); } }
+                }
+            }
+        }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Microphone & Motion" : "Mikrofon & Animasi"; }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "Input Device" : "Perangkat Mikrofon"; }
+                ComboBox { model: Bridge.mic-devices; current-index <=> Bridge.avatar-mic-idx; }
+            }
+            VerticalLayout {
+                alignment: end;
+                SecondaryBtn { text: Bridge.is-en ? "Refresh Mics" : "Muat Ulang Mic"; clicked => { Bridge.refresh-audio-devices(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Threshold: " + Math.round(Bridge.avatar-threshold * 100) + "%"; }
+                ModernSlider { minimum: 0.005; maximum: 0.5; value <=> Bridge.avatar-threshold; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Gain: " + Math.round(Bridge.avatar-gain * 10) / 10 + "x"; }
+                ModernSlider { minimum: 0.2; maximum: 6.0; value <=> Bridge.avatar-gain; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Bounce: " + Bridge.avatar-bounce-px + "px"; }
+                ModernSlider { minimum: 0; maximum: 60; value: Bridge.avatar-bounce-px; changed(v) => { Bridge.avatar-bounce-px = Math.round(v); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            ToggleSwitch { checked <=> Bridge.avatar-bounce-enabled; label: "Bounce"; }
+            ToggleSwitch { checked <=> Bridge.avatar-glow-enabled; label: "Glow"; }
+            ToggleSwitch { checked <=> Bridge.avatar-dim-idle; label: Bridge.is-en ? "Dim idle" : "Redup diam"; }
+            ToggleSwitch { checked <=> Bridge.avatar-flip-x; label: "Flip X"; }
+            ToggleSwitch { checked <=> Bridge.avatar-show-name; label: Bridge.is-en ? "Name Tag" : "Label Nama"; }
+            ModernInput { width: 160px; text <=> Bridge.avatar-name-tag; placeholder: "Nama..."; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryBtn { text: Bridge.is-en ? "Save Avatar Settings" : "Simpan Pengaturan Avatar"; clicked => { Bridge.save-avatar(); } }
+        }
+    }
+}

@@ -1,0 +1,301 @@
+import "./fonts/PlusJakartaSans-Regular.ttf";
+import "./fonts/PlusJakartaSans-Medium.ttf";
+import "./fonts/PlusJakartaSans-SemiBold.ttf";
+import "./fonts/PlusJakartaSans-Bold.ttf";
+import "./fonts/PlusJakartaSans-ExtraBold.ttf";
+
+import { Palette } from "theme.slint";
+import { Bridge } from "bridge.slint";
+import { NavItem } from "components.slint";
+
+import { DashboardPage } from "pages/dashboard.slint";
+import { ThemesPage } from "pages/themes.slint";
+import { LikesPage } from "pages/likes.slint";
+import { AlertsPage } from "pages/alerts.slint";
+import { AvatarPage } from "pages/avatar.slint";
+import { ValorantPage } from "pages/valorant.slint";
+import { MlbbPage } from "pages/mlbb.slint";
+import { CanvasPage } from "pages/canvas.slint";
+import { VoicePage } from "pages/voice.slint";
+import { SimulatorPage } from "pages/simulator.slint";
+import { SettingsPage } from "pages/settings.slint";
+
+export { Bridge, Palette }
+
+export component AppWindow inherits Window {
+    title: "Forminge Overlay";
+    icon: @image-url("images/logo.png");
+    default-font-family: "Plus Jakarta Sans";
+    preferred-width: 1320px;
+    preferred-height: 840px;
+    min-width: 1020px;
+    min-height: 660px;
+    background: Palette.bg;
+
+    HorizontalLayout {
+        // Modern Monochrome Flork Sidebar
+        Rectangle {
+            width: 244px;
+            background: Palette.surface;
+            border-width: 0px;
+
+            // Crisp 1px right divider
+            Rectangle {
+                x: parent.width - 1px;
+                y: 0;
+                width: 1px;
+                height: parent.height;
+                background: Palette.border;
+            }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
+
+                // Brand header with Flork "For" logo
+                HorizontalLayout {
+                    spacing: 11px;
+                    padding-bottom: 12px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 10px;
+                        clip: true;
+                        border-width: 1px;
+                        border-color: Palette.border;
+                        Image {
+                            source: @image-url("images/logo.png");
+                            width: 40px;
+                            height: 40px;
+                            image-fit: cover;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 1px;
+                        Text {
+                            text: "FORMINGE";
+                            font-size: 14.5px;
+                            font-weight: 800;
+                            color: Palette.ink;
+                        }
+                        Text {
+                            text: "SLINT • v" + Bridge.app-version;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            color: Palette.muted;
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Palette.border; }
+                Rectangle { height: 6px; }
+
+                NavItem {
+                    text: Bridge.is-en ? "Dashboard" : "Ringkasan";
+                    active: Bridge.active-page == 0;
+                    icon-commands: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z";
+                    clicked => { Bridge.active-page = 0; }
+                }
+                NavItem {
+                    text: Bridge.is-en ? "Themes (10)" : "Tema Overlay (10)";
+                    active: Bridge.active-page == 1;
+                    icon-commands: "M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A3.6 3.6 0 0 0 21 10.8C21 6.5 17 3 12 3z";
+                    clicked => { Bridge.active-page = 1; }
+                }
+                NavItem {
+                    text: "Like Counter";
+                    active: Bridge.active-page == 2;
+                    icon-commands: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
+                    clicked => { Bridge.active-page = 2; }
+                }
+                NavItem {
+                    text: "Live Alerts";
+                    active: Bridge.active-page == 3;
+                    icon-commands: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0";
+                    clicked => { Bridge.active-page = 3; }
+                }
+                NavItem {
+                    text: "Reactive Avatar";
+                    active: Bridge.active-page == 4;
+                    icon-commands: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8";
+                    clicked => { Bridge.active-page = 4; }
+                }
+                NavItem {
+                    text: "Valorant Rank";
+                    active: Bridge.active-page == 5;
+                    icon-commands: "M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z";
+                    clicked => { Bridge.active-page = 5; }
+                }
+                NavItem {
+                    text: "MLBB Rank";
+                    active: Bridge.active-page == 6;
+                    icon-commands: "M12 2l2.9 6.3L22 9.2l-5 4.8 1.2 7L12 17.8 5.8 21 7 14l-5-4.8 7.1-.9L12 2z";
+                    clicked => { Bridge.active-page = 6; }
+                }
+                NavItem {
+                    text: "Canvas Studio";
+                    active: Bridge.active-page == 7;
+                    icon-commands: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z";
+                    clicked => { Bridge.active-page = 7; }
+                }
+                NavItem {
+                    text: Bridge.is-en ? "Voice & Chat" : "Suara & Chat";
+                    active: Bridge.active-page == 8;
+                    icon-commands: "M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
+                    clicked => { Bridge.active-page = 8; }
+                }
+                NavItem {
+                    text: "Simulator";
+                    active: Bridge.active-page == 9;
+                    icon-commands: "M5 3l14 9-14 9V3z";
+                    clicked => { Bridge.active-page = 9; }
+                }
+                NavItem {
+                    text: Bridge.is-en ? "Settings" : "Pengaturan";
+                    active: Bridge.active-page == 10;
+                    icon-commands: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z";
+                    clicked => { Bridge.active-page = 10; }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+                Rectangle { height: 1px; background: Palette.border; }
+                Rectangle { height: 8px; }
+
+                // Live status card
+                Rectangle {
+                    border-radius: 10px;
+                    background: Palette.surface-alt;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    HorizontalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+                        alignment: start;
+                        Rectangle {
+                            width: 9px; height: 9px; border-radius: 4.5px;
+                            y: (parent.height - self.height) / 2;
+                            background: Bridge.tiktok-status-key == "connected" ? Palette.green
+                                : (Bridge.tiktok-status-key == "connecting" || Bridge.tiktok-status-key == "reconnecting") ? Palette.amber
+                                : Bridge.tiktok-status-key == "error" ? Palette.red
+                                : Palette.subtle;
+                        }
+                        VerticalLayout {
+                            spacing: 1px;
+                            Text {
+                                text: Bridge.tiktok-status-label;
+                                font-size: 11.5px;
+                                font-weight: 700;
+                                color: Palette.ink;
+                            }
+                            if Bridge.tiktok-active-user != "" : Text {
+                                text: "@" + Bridge.tiktok-active-user;
+                                font-size: 10.5px;
+                                color: Palette.muted;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 6px; }
+
+                // Sleek segmented ID | EN switch
+                Rectangle {
+                    height: 34px;
+                    border-radius: 9px;
+                    background: Palette.surface-hover;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    HorizontalLayout {
+                        padding: 3px;
+                        spacing: 3px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 7px;
+                            background: !Bridge.is-en ? Palette.ink : transparent;
+                            Text {
+                                text: "ID";
+                                font-size: 11.5px;
+                                font-weight: 700;
+                                color: !Bridge.is-en ? #FFFFFF : Palette.muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-language(false); } }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 7px;
+                            background: Bridge.is-en ? Palette.ink : transparent;
+                            Text {
+                                text: "EN";
+                                font-size: 11.5px;
+                                font-weight: 700;
+                                color: Bridge.is-en ? #FFFFFF : Palette.muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-language(true); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Main scrollable studio viewport
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Palette.bg;
+
+            Flickable {
+                width: parent.width;
+                height: parent.height;
+                content-width: parent.width;
+
+                VerticalLayout {
+                    width: parent.width;
+                    alignment: start;
+                    if Bridge.toast-visible : Rectangle {
+                        height: 44px;
+                        HorizontalLayout {
+                            padding-left: 28px;
+                            padding-right: 28px;
+                            padding-top: 12px;
+                            Rectangle {
+                                height: 32px;
+                                border-radius: 8px;
+                                background: Bridge.toast-is-error ? Palette.red : Palette.ink;
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    Text {
+                                        text: Bridge.toast-text;
+                                        font-size: 12.5px;
+                                        font-weight: 600;
+                                        color: #FFFFFF;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if Bridge.active-page == 0 : DashboardPage { width: parent.width; }
+                    if Bridge.active-page == 1 : ThemesPage { width: parent.width; }
+                    if Bridge.active-page == 2 : LikesPage { width: parent.width; }
+                    if Bridge.active-page == 3 : AlertsPage { width: parent.width; }
+                    if Bridge.active-page == 4 : AvatarPage { width: parent.width; }
+                    if Bridge.active-page == 5 : ValorantPage { width: parent.width; }
+                    if Bridge.active-page == 6 : MlbbPage { width: parent.width; }
+                    if Bridge.active-page == 7 : CanvasPage { width: parent.width; }
+                    if Bridge.active-page == 8 : VoicePage { width: parent.width; }
+                    if Bridge.active-page == 9 : SimulatorPage { width: parent.width; }
+                    if Bridge.active-page == 10 : SettingsPage { width: parent.width; }
+                }
+            }
+        }
+    }
+}

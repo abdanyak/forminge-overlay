@@ -1,0 +1,112 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, SuccessBtn, ModernInput, ModernSlider, ToggleSwitch, CheckerStage } from "../components.slint";
+
+export component ValorantPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+    alignment: start;
+
+    PageHeader {
+        title: "Valorant Rank Tracker";
+        subtitle: Bridge.is-en
+            ? "Riot ID MMR sync via HenrikDev API v3 with session win/loss counter and RR bar."
+            : "Pelacakan rank Valorant otomatis (API HenrikDev) atau kontrol manual dengan Win/Lose & poin RR.";
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Live Preview" : "Preview Rank Valorant"; }
+        CheckerStage {
+            height: 148px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Palette.border;
+            Rectangle {
+                width: 440px; height: 108px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 14px;
+                background: #18181B;
+                border-width: 1.5px;
+                border-color: #FFFFFF30;
+                VerticalLayout {
+                    padding: 18px; spacing: 8px; alignment: center;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: Bridge.val-tier-name; font-size: 20px; font-weight: 800; color: #FFFFFF; }
+                        Text { text: Bridge.val-rr + " RR"; font-size: 16px; font-weight: 800; color: #F43F5E; }
+                    }
+                    Rectangle {
+                        height: 8px; border-radius: 4px; background: #FFFFFF22;
+                        Rectangle { x: 0; width: parent.width * clamp(Bridge.val-rr / 100.0, 0.0, 1.0); height: parent.height; border-radius: 4px; background: #F43F5E; }
+                    }
+                    Text { text: Bridge.val-wins + "W  ·  " + Bridge.val-losses + "L   (" + Bridge.val-net-rr + " RR)"; font-size: 12.5px; font-weight: 600; color: #CBD5E1; }
+                }
+            }
+        }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Riot Account & API" : "Akun Riot & HenrikDev API"; }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "Riot Name"; } ModernInput { text <=> Bridge.val-riot-name; } }
+            VerticalLayout { spacing: 4px; width: 92px; FieldLabel { text: "Tag (#)"; } ModernInput { text <=> Bridge.val-riot-tag; } }
+            VerticalLayout {
+                spacing: 4px; width: 162px;
+                FieldLabel { text: "Region"; }
+                ComboBox { model: ["ap", "na", "eu", "kr", "latam", "br"]; current-index <=> Bridge.val-region-idx; }
+            }
+            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "API Key"; } ModernInput { text <=> Bridge.val-api-key; is-password: true; } }
+            VerticalLayout {
+                alignment: end;
+                PrimaryBtn { text: Bridge.is-en ? "Sync Rank" : "Sinkron Rank"; clicked => { Bridge.val-refresh-api(); } }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            ToggleSwitch { checked <=> Bridge.val-auto-poll; label: "Auto Poll"; }
+        }
+        if Bridge.val-error != "" : Text { text: Bridge.val-error; font-size: 12px; color: Palette.red; wrap: word-wrap; }
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Session Win / Lose & Manual RR" : "Win / Lose Sesi & Edit Manual"; }
+        HorizontalLayout {
+            spacing: 8px; alignment: start;
+            SuccessBtn { text: "+1 WIN (+18 RR)"; clicked => { Bridge.val-match("win"); } }
+            DangerBtn { text: "+1 LOSE (-16 RR)"; clicked => { Bridge.val-match("loss"); } }
+            SecondaryBtn { text: "Reset Sesi"; clicked => { Bridge.val-match("reset"); } }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px; width: 180px;
+                FieldLabel { text: "Tier"; }
+                ComboBox {
+                    model: ["Unranked", "Iron 1", "Bronze 1", "Silver 1", "Gold 1", "Platinum 1", "Diamond 1", "Ascendant 1", "Immortal 1", "Radiant"];
+                    current-index <=> Bridge.val-edit-tier-idx;
+                }
+            }
+            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "RR"; } ModernInput { text <=> Bridge.val-edit-rr; } }
+            VerticalLayout { alignment: end; SecondaryBtn { min-width: 112px; text: Bridge.is-en ? "Apply Manual" : "Terapkan"; clicked => { Bridge.val-apply-manual(); } } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: "Aksen"; } ModernInput { text <=> Bridge.val-accent; } }
+            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: "BG"; } ModernInput { text <=> Bridge.val-bg; } }
+            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: "Teks"; } ModernInput { text <=> Bridge.val-text; } }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Opacity: " + Math.round(Bridge.val-opacity * 100) + "%"; }
+                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.val-opacity; }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryBtn { text: Bridge.is-en ? "Save Valorant Settings" : "Simpan Pengaturan Valorant"; clicked => { Bridge.save-valorant(); } }
+        }
+    }
+}

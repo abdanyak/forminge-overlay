@@ -1,0 +1,57 @@
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, PillBadge } from "../components.slint";
+
+export component SimulatorPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+    alignment: start;
+
+    PageHeader {
+        title: "Simulator";
+        subtitle: Bridge.is-en
+            ? "Test TikTok events safely without going live — simulated likers never persist across restarts."
+            : "Uji alert, like, gift, dan komentar tanpa harus live — data simulasi tidak tersimpan ke sesi asli.";
+    }
+
+    Card {
+        SectionTitle { text: Bridge.is-en ? "Event Parameters" : "Parameter Event Uji"; }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "Username"; } ModernInput { text <=> Bridge.sim-user; } }
+            VerticalLayout { spacing: 4px; width: 150px; FieldLabel { text: "Gift"; } ModernInput { text <=> Bridge.sim-gift; } }
+            VerticalLayout { spacing: 4px; width: 78px; FieldLabel { text: "Count"; } ModernInput { text <=> Bridge.sim-gift-count; } }
+            VerticalLayout { spacing: 4px; width: 92px; FieldLabel { text: "Coin"; } ModernInput { text <=> Bridge.sim-gift-diamonds; } }
+            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "Likes"; } ModernInput { text <=> Bridge.sim-like-burst; } }
+        }
+        VerticalLayout { spacing: 4px; FieldLabel { text: "Komentar"; } ModernInput { text <=> Bridge.sim-chat; } }
+        HorizontalLayout {
+            spacing: 8px; alignment: start;
+            SecondaryBtn { text: "Test Join"; clicked => { Bridge.sim-fire("join"); } }
+            SecondaryBtn { text: "Test Follow"; clicked => { Bridge.sim-fire("follow"); } }
+            SecondaryBtn { text: "Test Share"; clicked => { Bridge.sim-fire("share"); } }
+            PrimaryBtn { text: "Test Gift"; clicked => { Bridge.sim-fire("gift"); } }
+            SecondaryBtn { text: "Test +" + Bridge.sim-like-burst + " Likes"; clicked => { Bridge.sim-fire("like"); } }
+            SecondaryBtn { text: "Test Chat"; clicked => { Bridge.sim-fire("chat"); } }
+        }
+    }
+
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Auto Simulator" : "Simulasi Otomatis"; vertical-alignment: center; }
+            PillBadge {
+                text: Bridge.sim-auto-running ? "RUNNING ●" : "STOPPED";
+                bg: Bridge.sim-auto-running ? Palette.green-soft : Palette.surface-hover;
+                fg: Bridge.sim-auto-running ? Palette.green-text : Palette.muted;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px; alignment: start;
+            FieldLabel { text: "Interval (ms)"; vertical-alignment: center; }
+            ModernInput { width: 100px; text <=> Bridge.sim-auto-interval; }
+            if !Bridge.sim-auto-running : PrimaryBtn { text: Bridge.is-en ? "Start Auto-Sim" : "Mulai Auto-Sim"; clicked => { Bridge.sim-toggle-auto(); } }
+            if Bridge.sim-auto-running : DangerBtn { text: Bridge.is-en ? "Stop Auto-Sim" : "Hentikan Auto-Sim"; clicked => { Bridge.sim-toggle-auto(); } }
+        }
+    }
+}

@@ -72,7 +72,7 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Forminge Overlay ${{ steps.meta.outputs.tag }}"
           body: |
-            100% pure Rust native desktop app (`eframe`/`egui` — zero WebView2, zero HTML/CSS/JS inside desktop UI).
+            100% pure Rust native desktop app (`Slint 1.19` / `femtovg` — zero WebView2, zero HTML/CSS/JS inside desktop UI).
             Single Windows 10/11 installer (`.exe`) + `latest.json` (SHA-256).
             OBS / TikTok Live Studio Browser Source URLs remain available at `http://127.0.0.1:3847/overlay/*`.
             Diagnostic logs: `%APPDATA%\FormingeOverlay\logs\` (`app.log` and `crash.log`).
