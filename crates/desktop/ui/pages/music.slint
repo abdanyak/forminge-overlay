@@ -40,10 +40,10 @@ export component MusicPage inherits VerticalLayout {
             SecondaryBtn { height: 28px; text: Bridge.is-en ? "Reconnect Aeri" : "Sambung Aeri"; clicked => { Bridge.music-reconnect(); } }
             SecondaryBtn {
                 height: 28px;
-                text: Bridge.music-ytdlp-available ? "yt-dlp OK" : (Bridge.music-ytdlp-status == "downloading" ? "Mengunduh..." : "Unduh yt-dlp");
+                text: Bridge.music-ytdlp-available ? (Bridge.is-en ? "Audio Ready ✓" : "Audio Siap ✓") : (Bridge.music-ytdlp-status == "downloading" ? (Bridge.is-en ? "Preparing..." : "Menyiapkan...") : (Bridge.is-en ? "Prepare Audio" : "Siapkan Audio"));
                 clicked => { Bridge.music-download-ytdlp(); }
             }
-            SecondaryBtn { height: 28px; text: "Web Player"; clicked => { Bridge.music-open-web-player(); } }
+            SecondaryBtn { height: 28px; text: Bridge.is-en ? "Web Backup" : "Cadangan Web"; clicked => { Bridge.music-open-web-player(); } }
             SecondaryBtn {
                 height: 28px; text: "/overlay/music";
                 clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/music", "Music Overlay"); }
@@ -59,6 +59,12 @@ export component MusicPage inherits VerticalLayout {
                 FieldLabel { text: "Aeri URL"; }
                 ModernInput { min-width: 100px; text <=> Bridge.music-aeri-url; placeholder: "ws://127.0.0.1:26540"; }
             }
+        }
+        Text {
+            text: Bridge.is-en
+                ? "Audio plays directly inside Forminge (auto-downloads yt-dlp once on first play). External Aeri auto-syncs with priority when open. 'Web Backup' is optional fallback only."
+                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (otomatis unduh yt-dlp 1× di awal). Saat Aeri asli dibuka, otomatis sinkron & prioritas penuh. 'Cadangan Web' hanya opsi cadangan.";
+            font-size: 10.5px; color: Palette.muted; wrap: word-wrap;
         }
         if Bridge.music-error != "" : Text {
             text: Bridge.music-error; font-size: 11px; color: Palette.amber-text; wrap: word-wrap;
@@ -278,6 +284,16 @@ export component MusicPage inherits VerticalLayout {
 
         Card {
             horizontal-stretch: 1; min-width: 0px; pad: 13px;
+            HorizontalLayout {
+                spacing: 6px;
+                FieldLabel { text: "Batas Top Gift (1-20):"; vertical-alignment: center; }
+                ModernInput { width: 48px; height: 26px; text <=> Bridge.music-top-gifter-rank; }
+                MiniBtn { width: 32px; text: "T1"; clicked => { Bridge.music-top-gifter-rank = "1"; } }
+                MiniBtn { width: 34px; text: "1-3"; clicked => { Bridge.music-top-gifter-rank = "3"; } }
+                MiniBtn { width: 34px; text: "1-5"; clicked => { Bridge.music-top-gifter-rank = "5"; } }
+                MiniBtn { width: 38px; text: "1-10"; clicked => { Bridge.music-top-gifter-rank = "10"; } }
+            }
+            Rectangle { height: 1px; background: Palette.border; }
             SectionTitle { text: "Izin !req / !play (6 Kategori)"; }
             HorizontalLayout { spacing: 10px; alignment: start;
                 ToggleSwitch { checked <=> Bridge.music-allow-everyone; label: "Semua"; }
@@ -287,7 +303,7 @@ export component MusicPage inherits VerticalLayout {
             HorizontalLayout { spacing: 10px; alignment: start;
                 ToggleSwitch { checked <=> Bridge.music-allow-subscriber; label: "Sub/SF"; }
                 ToggleSwitch { checked <=> Bridge.music-allow-moderator; label: "Moderator"; }
-                ToggleSwitch { checked <=> Bridge.music-allow-top-gifter; label: "Top Gift #1"; }
+                ToggleSwitch { checked <=> Bridge.music-allow-top-gifter; label: Bridge.music-top-gifter-rank == "1" ? "Top #1" : ("Top 1-" + Bridge.music-top-gifter-rank); }
             }
 
             Rectangle { height: 1px; background: Palette.border; }
@@ -303,7 +319,7 @@ export component MusicPage inherits VerticalLayout {
             HorizontalLayout { spacing: 8px; alignment: start;
                 ToggleSwitch { checked <=> Bridge.music-skip-subscriber; label: "Sub/SF"; }
                 ToggleSwitch { checked <=> Bridge.music-skip-moderator; label: "Mod"; }
-                ToggleSwitch { checked <=> Bridge.music-skip-top-gifter; label: "Top #1"; }
+                ToggleSwitch { checked <=> Bridge.music-skip-top-gifter; label: Bridge.music-top-gifter-rank == "1" ? "Top #1" : ("1-" + Bridge.music-top-gifter-rank); }
                 ToggleSwitch { checked <=> Bridge.music-skip-requester; label: "Req"; }
             }
 
@@ -317,14 +333,14 @@ export component MusicPage inherits VerticalLayout {
             HorizontalLayout { spacing: 8px; alignment: start;
                 ToggleSwitch { checked <=> Bridge.music-revoke-subscriber; label: "Sub/SF"; }
                 ToggleSwitch { checked <=> Bridge.music-revoke-moderator; label: "Mod"; }
-                ToggleSwitch { checked <=> Bridge.music-revoke-top-gifter; label: "Top #1"; }
+                ToggleSwitch { checked <=> Bridge.music-revoke-top-gifter; label: Bridge.music-top-gifter-rank == "1" ? "Top #1" : ("1-" + Bridge.music-top-gifter-rank); }
                 ToggleSwitch { checked <=> Bridge.music-revoke-requester; label: "Pemilik"; }
             }
 
             Rectangle { height: 1px; background: Palette.border; }
             HorizontalLayout {
                 spacing: 8px;
-                ToggleSwitch { horizontal-stretch: 1; checked <=> Bridge.music-up-enabled; label: "!up / ;up (Top Gift #1)"; }
+                ToggleSwitch { horizontal-stretch: 1; checked <=> Bridge.music-up-enabled; label: Bridge.music-top-gifter-rank == "1" ? "!up / ;up (Top #1)" : ("!up / ;up (Top 1-" + Bridge.music-top-gifter-rank + ")"); }
                 ComboBox { width: 120px; model: ["Ke #1 (Top)", "Naik 1 Slot"]; current-index <=> Bridge.music-up-mode-idx; }
             }
         }

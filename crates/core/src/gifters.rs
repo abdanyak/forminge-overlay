@@ -164,10 +164,33 @@ impl GiftersStore {
     }
 
     pub fn is_top_gifter_no1(&self, user: &str) -> bool {
-        let Some(top) = self.top_gifter_no1() else {
+        self.is_top_gifter_in_rank(user, 1)
+    }
+
+    pub fn is_top_gifter_in_rank(&self, user: &str, max_rank: usize) -> bool {
+        let limit = max_rank.clamp(1, 20);
+        let key = Self::key(user);
+        if key.is_empty() {
             return false;
-        };
-        top.total_coins > 0 && Self::key(&top.user) == Self::key(user)
+        }
+        self.sorted_vec(limit)
+            .into_iter()
+            .any(|r| r.total_coins > 0 && Self::key(&r.user) == key)
+    }
+
+    /// Seeds realistic simulated gifters (marked `simulated = true`, never saved to `gifters.json`).
+    pub fn simulate_batch(&mut self) {
+        let samples = [
+            ("SultanValo", "Galaxy", 1000u64, 2u64),
+            ("NadiaChan", "Hand Heart", 499, 2),
+            ("RizkyGaming", "Doughnut", 180, 6),
+            ("DimasFPS", "Confetti", 100, 3),
+            ("Tasha_ID", "Rose", 35, 7),
+            ("BudiSantuy", "Finger Heart", 25, 5),
+        ];
+        for (user, gift, coins, count) in samples {
+            self.record_gift(user, Some(gift), coins, count, true);
+        }
     }
 
     pub fn top_gifter_no1(&self) -> Option<GifterRecord> {
@@ -213,15 +236,26 @@ mod tests {
         store.record_gift("Alice", Some("Rose"), 5, 5, false);
         store.record_gift("Bob", Some("Doughnut"), 30, 1, false);
         store.record_gift("Alice", Some("Finger Heart"), 40, 8, false);
+        store.record_gift("Cara", Some("Galaxy"), 20, 1, false);
+        store.record_gift("Dan", Some("Rose"), 10, 2, false);
 
         assert!(store.is_top_gifter_no1("alice"));
         assert!(!store.is_top_gifter_no1("Bob"));
+        assert!(store.is_top_gifter_in_rank("Bob", 3));
+        assert!(store.is_top_gifter_in_rank("cara", 3));
+        assert!(!store.is_top_gifter_in_rank("Dan", 3));
+        assert!(store.is_top_gifter_in_rank("Dan", 4));
 
         let snap = store.snapshot(10);
         assert_eq!(snap.top_gifter_no1.as_ref().unwrap().user, "Alice");
         assert_eq!(snap.top_gifter_no1.as_ref().unwrap().total_coins, 45);
         assert_eq!(snap.top_gifter_no1.as_ref().unwrap().total_gifts, 13);
-        assert_eq!(snap.total_coins_all, 75);
-        assert_eq!(snap.total_users, 2);
+        assert_eq!(snap.total_coins_all, 105);
+        assert_eq!(snap.total_users, 4);
+
+        store.simulate_batch();
+        assert!(store.records.values().any(|r| r.simulated));
+        store.clear_simulated();
+        assert!(!store.records.values().any(|r| r.simulated));
     }
 }

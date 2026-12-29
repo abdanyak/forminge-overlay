@@ -389,6 +389,7 @@ pub async fn set_music_feedback(ctx: &AppContext, message: impl Into<String>, is
 
 pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(), String> {
     let cfg = ctx.config.read().await.music.clone();
+    let has_ytdlp = crate::music_player::detect_ytdlp(&ctx.data_dir).is_some();
     {
         let mut s = ctx.state.write().await;
         s.music.current = Some(track.clone());
@@ -396,19 +397,27 @@ pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(
         s.music.duration_secs = track.duration_secs;
         s.music.player_source = "builtin".to_string();
         s.music.playing = false;
+        if !has_ytdlp {
+            s.music.ytdlp_status = "downloading".to_string();
+            s.music.last_feedback = Some("Menyiapkan pemutar musik bawaan (yt-dlp) untuk pertama kali...".to_string());
+            s.music.last_feedback_err = false;
+        }
         s.music.updated_at = Some(Utc::now());
     }
     sync_local_queues_to_state(ctx).await;
 
     match ctx
         .music_player
-        .load_and_play_youtube(track.id.clone(), track.duration_secs, cfg.builtin_volume)
+        .load_and_play_youtube(&ctx.http_client, track.id.clone(), track.duration_secs, cfg.builtin_volume)
         .await
     {
         Ok(true) => {
             let mut s = ctx.state.write().await;
             s.music.player_source = "builtin".to_string();
+            s.music.ytdlp_available = true;
+            s.music.ytdlp_status = "ready".to_string();
             s.music.playing = true;
+            s.music.aeri_error = None;
             s.music.updated_at = Some(Utc::now());
             let snap = s.music.clone();
             drop(s);
@@ -416,7 +425,7 @@ pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(
             Ok(())
         }
         Ok(false) => {
-            // yt-dlp missing: switch to `/player` web mini-player embed seamlessly
+            // Non-audio-capture fallback
             let mut s = ctx.state.write().await;
             s.music.player_source = "web".to_string();
             s.music.playing = true;
@@ -427,6 +436,12 @@ pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(
             Ok(())
         }
         Err(e) => {
+            {
+                let mut s = ctx.state.write().await;
+                s.music.playing = false;
+                s.music.aeri_error = Some(e.clone());
+                s.music.updated_at = Some(Utc::now());
+            }
             set_music_feedback(ctx, &e, true).await;
             Err(e)
         }

@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [features]
 default = ["audio-capture"]
-audio-capture = ["dep:cpal", "dep:rodio"]
+audio-capture = ["dep:cpal", "dep:rodio", "dep:symphonia"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws", "multipart"] }
@@ -24,6 +24,7 @@ reqwest = { version = "0.12", default-features = false, features = ["native-tls"
 piratetok-live-rs = "0.5"
 cpal = { version = "0.15", optional = true }
 rodio = { version = "0.19", optional = true, default-features = false, features = ["symphonia-mp3", "symphonia-aac", "symphonia-isomp4"] }
+symphonia = { version = "0.5", optional = true, default-features = false, features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "wav"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "fs"] }
 futures-util = "0.3"

@@ -450,7 +450,7 @@ impl MusicTracker {
         Err(format!("@{user} tidak punya izin untuk menghapus lagu dari antrean."))
     }
 
-    /// Checks `!up`/`;up` permission: STRICTLY Top Gift No.1 (or Host/Anchor).
+    /// Checks `!up`/`;up` permission: STRICTLY Top Gift 1..=N (or Host/Anchor).
     pub fn check_up_permission(
         user: &str,
         roles: &ViewerRoles,
@@ -465,7 +465,12 @@ impl MusicTracker {
         if roles.is_top_gifter {
             return Ok(());
         }
-        Err(format!("@{user} — command !up/;up khusus Top Gift No.1."))
+        let max_r = cfg.top_gifter_max_rank.clamp(1, 20);
+        if max_r <= 1 {
+            Err(format!("@{user} — command !up/;up khusus Top Gift No.1."))
+        } else {
+            Err(format!("@{user} — command !up/;up khusus Top Gift 1–{max_r}."))
+        }
     }
 }
 

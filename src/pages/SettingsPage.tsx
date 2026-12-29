@@ -68,8 +68,15 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
   async function installUpdate() {
     setInstalling(true);
     try {
+      notify(lang === 'en' ? 'Downloading & auto-installing update...' : 'Mengunduh & memasang update otomatis...');
       const res = await runTauriUpdater();
-      if (res.status === 'unavailable' && updateInfo?.release_url) {
+      if (res.status === 'updated') {
+        notify(
+          lang === 'en'
+            ? `Verified v${res.version || ''}! Installing silently & restarting...`
+            : `SHA-256 valid! Memasang otomatis v${res.version || ''} & membuka ulang aplikasi...`
+        );
+      } else if (res.status === 'unavailable' && updateInfo?.release_url) {
         window.open(updateInfo.release_url, '_blank', 'noreferrer');
       } else if (res.status === 'up_to_date') {
         notify(t(lang, 'set_up_to_date'));

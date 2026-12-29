@@ -180,18 +180,15 @@ impl MusicPlayerHandle {
     }
 
     /// Downloads the active YouTube track into a single rotating cache file via `yt-dlp`
-    /// and starts native `rodio` playback. Returns `Ok(true)` if native playback started,
-    /// or `Ok(false)` when `yt-dlp` is missing (caller falls back to `/player` web embed).
+    /// and starts native `rodio` playback. If `yt-dlp` is not yet installed, automatically
+    /// downloads it once on first play so the user can play music directly without Aeri.
     pub async fn load_and_play_youtube(
         &self,
+        http_client: &reqwest::Client,
         track_id: String,
         known_duration: u64,
         volume: f32,
     ) -> Result<bool, String> {
-        let Some(ytdlp_bin) = detect_ytdlp(&self.data_dir) else {
-            self.set_ytdlp_status(false, "missing", None);
-            return Ok(false);
-        };
         if !crate::music_resolver::is_valid_video_id(&track_id) {
             return Err("ID video YouTube tidak valid.".to_string());
         }
@@ -205,7 +202,33 @@ impl MusicPlayerHandle {
             g.duration_secs = known_duration;
             g.ended_track_id = None;
             g.error = None;
-            g.ytdlp_available = true;
+        }
+
+        let ytdlp_bin = match detect_ytdlp(&self.data_dir) {
+            Some(p) => {
+                self.set_ytdlp_status(true, "ready", None);
+                p
+            }
+            None => {
+                self.set_ytdlp_status(false, "downloading", None);
+                match download_ytdlp(http_client, &self.data_dir).await {
+                    Ok(p) => {
+                        self.set_ytdlp_status(true, "ready", None);
+                        p
+                    }
+                    Err(e) => {
+                        self.set_ytdlp_status(false, "error", Some(e.clone()));
+                        if let Ok(mut g) = self.status.lock() {
+                            g.loading = false;
+                        }
+                        return Err(format!("Gagal menyiapkan mesin audio (yt-dlp): {e}"));
+                    }
+                }
+            }
+        };
+
+        if self.load_gen.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+            return Ok(false);
         }
 
         let cache_dir = self.data_dir.join("cache");
@@ -282,9 +305,10 @@ pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result
         "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
     };
 
+    tracing::info!("Downloading yt-dlp binary from {url}");
     let resp = client
         .get(url)
-        .timeout(Duration::from_secs(90))
+        .timeout(Duration::from_secs(120))
         .send()
         .await
         .map_err(|e| format!("Gagal mengunduh yt-dlp: {e}"))?;
@@ -314,6 +338,7 @@ pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result
         }
     }
     std::fs::rename(&tmp, &target).map_err(|e| format!("Gagal memindahkan yt-dlp: {e}"))?;
+    tracing::info!("yt-dlp ready at {}", target.display());
     Ok(target)
 }
 
@@ -328,44 +353,50 @@ fn cleanup_old_cache_files(cache_dir: &Path) {
     }
 }
 
-async fn download_track_with_ytdlp(
+async fn run_ytdlp_attempt(
     ytdlp_bin: &Path,
     cache_dir: &Path,
     track_id: &str,
+    extractor_args: Option<&str>,
 ) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(cache_dir)
-        .map_err(|e| format!("Gagal membuat folder cache musik: {e}"))?;
     cleanup_old_cache_files(cache_dir);
-
     let out_tpl = cache_dir.join("current_track.%(ext)s");
     let url = format!("https://www.youtube.com/watch?v={track_id}");
 
     let mut cmd = tokio::process::Command::new(ytdlp_bin);
     cmd.args([
         "-f",
-        "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio",
+        "140/bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=ogg]",
         "--no-playlist",
+        "--no-part",
         "--no-warnings",
-        "--quiet",
         "--force-overwrites",
         "-o",
         &out_tpl.to_string_lossy(),
-        &url,
     ]);
+    if let Some(ext_args) = extractor_args {
+        cmd.args(["--extractor-args", ext_args]);
+    }
+    cmd.arg(&url);
+
     #[cfg(windows)]
     {
         // CREATE_NO_WINDOW prevents flashing console popup on Windows.
         cmd.creation_flags(0x08000000);
     }
 
-    let output = tokio::time::timeout(Duration::from_secs(45), cmd.output())
+    let output = tokio::time::timeout(Duration::from_secs(60), cmd.output())
         .await
         .map_err(|_| "Timeout mengunduh audio via yt-dlp.".to_string())?
         .map_err(|e| format!("Gagal menjalankan yt-dlp: {e}"))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let snippet = stderr.lines().last().unwrap_or("gagal ekstraksi audio");
+        let snippet = stderr
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("gagal ekstraksi audio");
         return Err(format!("yt-dlp error: {snippet}"));
     }
 
@@ -374,10 +405,211 @@ async fn download_track_with_ytdlp(
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         if name.starts_with("current_track.") && !name.ends_with(".part") {
+            let meta = entry.metadata().map_err(|e| format!("Cache stat error: {e}"))?;
+            if meta.len() < 4096 {
+                return Err("File audio hasil unduhan terlalu kecil / rusak.".to_string());
+            }
             return Ok(entry.path());
         }
     }
     Err("File audio hasil yt-dlp tidak ditemukan.".to_string())
+}
+
+async fn download_track_with_ytdlp(
+    ytdlp_bin: &Path,
+    cache_dir: &Path,
+    track_id: &str,
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(cache_dir)
+        .map_err(|e| format!("Gagal membuat folder cache musik: {e}"))?;
+
+    match run_ytdlp_attempt(ytdlp_bin, cache_dir, track_id, Some("youtube:player_client=android,web")).await {
+        Ok(p) => Ok(p),
+        Err(first_err) => {
+            tracing::warn!("yt-dlp first attempt failed ({first_err}); retrying default client");
+            run_ytdlp_attempt(ytdlp_bin, cache_dir, track_id, None).await.map_err(|e| {
+                tracing::warn!("yt-dlp retry also failed: {e}");
+                e
+            })
+        }
+    }
+}
+
+/// Panic-free direct `symphonia` decoder implementing `rodio::Source`.
+/// Replaces `rodio 0.19.0`'s `Decoder::new` which calls `unreachable!()` on `Error::SeekError`
+/// during initialization when probing YouTube DASH/fragmented `.m4a` files.
+#[cfg(feature = "audio-capture")]
+struct SymphoniaAudioSource {
+    format: Box<dyn symphonia::core::formats::FormatReader>,
+    decoder: Box<dyn symphonia::core::codecs::Decoder>,
+    track_id: u32,
+    sample_buf: Vec<f32>,
+    sample_pos: usize,
+    channels: u16,
+    sample_rate: u32,
+    total_duration: Option<Duration>,
+    consecutive_errors: usize,
+}
+
+#[cfg(feature = "audio-capture")]
+impl SymphoniaAudioSource {
+    fn open(path: &Path) -> Result<Self, String> {
+        use symphonia::core::codecs::DecoderOptions;
+        use symphonia::core::formats::FormatOptions;
+        use symphonia::core::io::MediaSourceStream;
+        use symphonia::core::meta::MetadataOptions;
+        use symphonia::core::probe::Hint;
+
+        let file = std::fs::File::open(path)
+            .map_err(|e| format!("Gagal membuka file audio: {e}"))?;
+        let mss = MediaSourceStream::new(Box::new(file), Default::default());
+
+        let mut hint = Hint::new();
+        if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
+            hint.with_extension(ext);
+        }
+
+        let probed = symphonia::default::get_probe()
+            .format(
+                &hint,
+                mss,
+                &FormatOptions {
+                    enable_gapless: false,
+                    ..Default::default()
+                },
+                &MetadataOptions::default(),
+            )
+            .map_err(|e| format!("Format audio tidak dikenali: {e}"))?;
+
+        let format = probed.format;
+        let track = format
+            .tracks()
+            .iter()
+            .find(|t| t.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+            .ok_or_else(|| "File audio tidak memiliki stream suara.".to_string())?;
+
+        let track_id = track.id;
+        let channels = track
+            .codec_params
+            .channels
+            .map(|c| c.count() as u16)
+            .unwrap_or(2)
+            .max(1);
+        let sample_rate = track.codec_params.sample_rate.unwrap_or(44_100).max(8000);
+        let total_duration = match (track.codec_params.n_frames, track.codec_params.time_base) {
+            (Some(frames), Some(tb)) if frames > 0 => {
+                let t = tb.calc_time(frames);
+                Some(Duration::from_secs(t.seconds) + Duration::from_secs_f64(t.frac))
+            }
+            (Some(frames), None) if frames > 0 => {
+                Some(Duration::from_secs_f64(frames as f64 / sample_rate as f64))
+            }
+            _ => None,
+        };
+
+        let decoder = symphonia::default::get_codecs()
+            .make(&track.codec_params, &DecoderOptions::default())
+            .map_err(|e| format!("Codec audio tidak didukung: {e}"))?;
+
+        Ok(Self {
+            format,
+            decoder,
+            track_id,
+            sample_buf: Vec::new(),
+            sample_pos: 0,
+            channels,
+            sample_rate,
+            total_duration,
+            consecutive_errors: 0,
+        })
+    }
+
+    fn decode_next_packet(&mut self) -> bool {
+        use symphonia::core::audio::SampleBuffer;
+        use symphonia::core::errors::Error;
+
+        loop {
+            let packet = match self.format.next_packet() {
+                Ok(p) => p,
+                Err(Error::IoError(ref e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                    return false;
+                }
+                Err(Error::ResetRequired) => {
+                    self.decoder.reset();
+                    continue;
+                }
+                Err(_) => return false,
+            };
+
+            if packet.track_id() != self.track_id {
+                continue;
+            }
+
+            match self.decoder.decode(&packet) {
+                Ok(decoded) => {
+                    self.consecutive_errors = 0;
+                    let spec = *decoded.spec();
+                    let dur = decoded.capacity() as u64;
+                    if dur == 0 {
+                        continue;
+                    }
+                    self.channels = (spec.channels.count() as u16).max(1);
+                    self.sample_rate = spec.rate.max(8000);
+                    let mut buf = SampleBuffer::<f32>::new(dur, spec);
+                    buf.copy_interleaved_ref(decoded);
+                    self.sample_buf.clear();
+                    self.sample_buf.extend_from_slice(buf.samples());
+                    self.sample_pos = 0;
+                    if !self.sample_buf.is_empty() {
+                        return true;
+                    }
+                }
+                Err(Error::IoError(_)) | Err(Error::DecodeError(_)) => {
+                    self.consecutive_errors += 1;
+                    if self.consecutive_errors > 12 {
+                        return false;
+                    }
+                    continue;
+                }
+                Err(_) => return false,
+            }
+        }
+    }
+}
+
+#[cfg(feature = "audio-capture")]
+impl Iterator for SymphoniaAudioSource {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.sample_pos >= self.sample_buf.len() {
+            if !self.decode_next_packet() {
+                return None;
+            }
+        }
+        let s = self.sample_buf[self.sample_pos];
+        self.sample_pos += 1;
+        Some(s)
+    }
+}
+
+#[cfg(feature = "audio-capture")]
+impl rodio::Source for SymphoniaAudioSource {
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+
+    fn channels(&self) -> u16 {
+        self.channels
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.total_duration
+    }
 }
 
 #[cfg(feature = "audio-capture")]
@@ -387,9 +619,7 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
     std::thread::Builder::new()
         .name("forminge-music-player".to_string())
         .spawn(move || {
-            use rodio::{Decoder, OutputStream, Sink, Source};
-            use std::fs::File;
-            use std::io::BufReader;
+            use rodio::{OutputStream, Sink, Source};
 
             let mut _stream: Option<OutputStream> = None;
             let mut stream_handle: Option<rodio::OutputStreamHandle> = None;
@@ -442,24 +672,24 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                             if let Some(old) = sink.take() {
                                 old.stop();
                             }
-                            let file = match File::open(&path) {
-                                Ok(f) => f,
-                                Err(e) => {
+                            let open_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                SymphoniaAudioSource::open(&path)
+                            }));
+                            let source = match open_res {
+                                Ok(Ok(d)) => d,
+                                Ok(Err(e)) => {
                                     if let Ok(mut g) = status.lock() {
                                         g.loading = false;
                                         g.playing = false;
-                                        g.error = Some(format!("Gagal membuka file audio: {e}"));
+                                        g.error = Some(e);
                                     }
                                     continue;
                                 }
-                            };
-                            let source = match Decoder::new(BufReader::new(file)) {
-                                Ok(d) => d,
-                                Err(e) => {
+                                Err(_) => {
                                     if let Ok(mut g) = status.lock() {
                                         g.loading = false;
                                         g.playing = false;
-                                        g.error = Some(format!("Format audio tidak didukung: {e}"));
+                                        g.error = Some("Decoder audio mengalami error internal (ditangkap aman tanpa crash).".to_string());
                                     }
                                     continue;
                                 }
@@ -569,4 +799,24 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
         .ok();
 
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(feature = "audio-capture")]
+    fn symphonia_source_handles_corrupt_or_empty_file_without_panic() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad = dir.path().join("current_track.m4a");
+        std::fs::write(&bad, b"not a valid mp4 file").unwrap();
+        let res = SymphoniaAudioSource::open(&bad);
+        assert!(res.is_err());
+
+        let empty = dir.path().join("current_track.mp3");
+        std::fs::write(&empty, b"").unwrap();
+        let res2 = SymphoniaAudioSource::open(&empty);
+        assert!(res2.is_err());
+    }
 }

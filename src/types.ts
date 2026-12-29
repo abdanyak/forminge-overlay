@@ -257,6 +257,7 @@ export interface MusicOverlayConfig {
   revoke_allow_requester: boolean;
   up_enabled: boolean;
   up_mode: 'top' | 'step';
+  top_gifter_max_rank?: number;
   cooldown_secs: number;
   max_queue_size: number;
   max_duration_secs: number;

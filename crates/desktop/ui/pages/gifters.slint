@@ -143,15 +143,17 @@ export component GiftersPage inherits VerticalLayout {
                 }
             }
             HorizontalLayout {
-                spacing: 8px;
+                spacing: 6px;
                 alignment: start;
-                PrimaryBtn { height: 30px; text: Bridge.is-en ? "+ Add Coins" : "+ Tambah Koin"; clicked => { Bridge.gifters-add-manual(); } }
-                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Reset All" : "Reset Semua"; clicked => { Bridge.gifters-reset(); } }
+                PrimaryBtn { height: 30px; text: Bridge.is-en ? "+ Add Coins" : "+ Tambah"; clicked => { Bridge.gifters-add-manual(); } }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Simulate" : "Simulasi"; clicked => { Bridge.gifters-simulate(); } }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Clear SIM" : "Hapus SIM"; clicked => { Bridge.gifters-clear-sim(); } }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Reset" : "Reset"; clicked => { Bridge.gifters-reset(); } }
             }
             Text {
                 text: Bridge.is-en
-                    ? "Real TikTok gifts are persisted automatically in gifters.json. Simulated gifts stay in memory only until cleared."
-                    : "Gift asli TikTok otomatis tersimpan permanen di gifters.json. Gift simulasi hanya tampil sementara.";
+                    ? "Lists username, total gifts, last gift, and accumulated coins. Real TikTok gifts save to gifters.json; SIM rows are temporary preview data."
+                    : "Daftar Akumulasi Gifter berisi: nama penonton, jumlah gift, gift terakhir, dan total koin. Gift asli tersimpan di gifters.json; data SIM hanya sementara.";
                 font-size: 11px; color: Palette.muted; wrap: word-wrap;
             }
         }

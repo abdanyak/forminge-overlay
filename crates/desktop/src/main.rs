@@ -636,6 +636,7 @@ impl AppStore {
             b.set_music_revoke_requester(mc.revoke_allow_requester);
             b.set_music_up_enabled(mc.up_enabled);
             b.set_music_up_mode_idx(if mc.up_mode == "step" { 1 } else { 0 });
+            b.set_music_top_gifter_rank(SharedString::from(mc.top_gifter_max_rank.clamp(1, 20).to_string()));
             b.set_music_cooldown(SharedString::from(mc.cooldown_secs.to_string()));
             b.set_music_max_queue(SharedString::from(mc.max_queue_size.to_string()));
             b.set_music_max_duration(SharedString::from(mc.max_duration_secs.to_string()));
@@ -1377,9 +1378,12 @@ fn main() {
                     win.global::<Bridge>().set_update_downloading(false);
                     match res {
                         Ok(path) => {
-                            s.allow_quit = true;
-                            let _ = std::process::Command::new(&path).spawn();
-                            let _ = slint::quit_event_loop();
+                            if let Err(e) = forminge_core::updater::launch_silent_installer_and_relaunch(&path, false) {
+                                s.notify(&win, e, true);
+                            } else {
+                                s.allow_quit = true;
+                                let _ = slint::quit_event_loop();
+                            }
                         }
                         Err(e) => s.notify(&win, e, true),
                     }
@@ -2635,10 +2639,13 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 } else {
                     SIM_ROLE_KEYS.get(br.get_music_sim_role_idx().max(0) as usize).copied().unwrap_or("everyone")
                 };
-                let (c, tx) = { let s = st.borrow(); (s.ctx_core.clone(), s.ui_tx.clone()) };
+                let (c, tx, max_rank) = {
+                    let s = st.borrow();
+                    (s.ctx_core.clone(), s.ui_tx.clone(), s.config.music.top_gifter_max_rank.clamp(1, 20) as usize)
+                };
                 st.borrow().rt.spawn(async move {
                     let mut roles = forminge_core::music::ViewerRoles::from_role_key(role_key);
-                    if c.gifters.read().await.is_top_gifter_no1(&user) {
+                    if c.gifters.read().await.is_top_gifter_in_rank(&user, max_rank) {
                         roles.is_top_gifter = true;
                     }
                     let res = forminge_core::aeri::handle_song_request(&c, &user, &roles, &query, !bypass, bypass).await;
@@ -2685,6 +2692,9 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 mc.revoke_allow_requester = br.get_music_revoke_requester();
                 mc.up_enabled = br.get_music_up_enabled();
                 mc.up_mode = if br.get_music_up_mode_idx() == 1 { "step".to_string() } else { "top".to_string() };
+                let rank_val: u32 = br.get_music_top_gifter_rank().parse().unwrap_or(1).clamp(1, 20);
+                mc.top_gifter_max_rank = rank_val;
+                br.set_music_top_gifter_rank(SharedString::from(rank_val.to_string()));
                 mc.cooldown_secs = br.get_music_cooldown().parse().unwrap_or(15);
                 mc.max_queue_size = br.get_music_max_queue().parse().unwrap_or(20);
                 mc.max_duration_secs = br.get_music_max_duration().parse().unwrap_or(600);
@@ -2694,13 +2704,33 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 mc.show_requester = br.get_music_show_requester();
                 mc.show_queue = br.get_music_show_queue();
                 mc.queue_visible_count = br.get_music_queue_visible().clamp(1, 10) as u32;
-                mc.layout = LAYOUTS.get(br.get_music_layout_idx().max(0) as usize).copied().unwrap_or("card").to_string();
+                let next_layout = LAYOUTS.get(br.get_music_layout_idx().max(0) as usize).copied().unwrap_or("card").to_string();
+                let layout_changed = mc.layout != next_layout;
+                mc.layout = next_layout.clone();
                 mc.font_size = br.get_music_font_size().clamp(12, 40) as u32;
                 mc.border_radius = br.get_music_radius().clamp(0, 64) as u32;
                 mc.bg_opacity = br.get_music_opacity();
                 mc.accent_color = br.get_music_accent().to_string();
                 mc.bg_color = br.get_music_bg().to_string();
                 mc.text_color = br.get_music_text().to_string();
+                if layout_changed {
+                    match next_layout.as_str() {
+                        "compact" => {
+                            s.config.canvas.music.w = 340.0;
+                            s.config.canvas.music.h = 88.0;
+                        }
+                        "pill" => {
+                            s.config.canvas.music.w = 290.0;
+                            s.config.canvas.music.h = 46.0;
+                        }
+                        _ => {
+                            s.config.canvas.music.w = 440.0;
+                            s.config.canvas.music.h = 248.0;
+                        }
+                    }
+                    br.set_cv_music_w(s.config.canvas.music.w);
+                    br.set_cv_music_h(s.config.canvas.music.h);
+                }
                 s.save_config(&w, true);
             }
         });
@@ -2731,6 +2761,44 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 });
                 st.borrow_mut().notify(&w, "Record gifter diperbarui!", false);
             }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_gifters_simulate(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (snap, top) = {
+                    let mut g = c.gifters.write().await;
+                    g.simulate_batch();
+                    let snap = g.snapshot(100);
+                    let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+                    (snap, top)
+                };
+                c.broadcast(WsMessage::Gifters(snap));
+                let ms = { let mut s = c.state.write().await; s.music.top_gifter_name = top; s.music.clone() };
+                c.broadcast(WsMessage::Music(ms));
+            });
+            if let Some(w) = ww.upgrade() { st.borrow_mut().notify(&w, "Simulasi 6 gifter ditambahkan (SIM)", false); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_gifters_clear_sim(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (snap, top) = {
+                    let mut g = c.gifters.write().await;
+                    g.clear_simulated();
+                    let snap = g.snapshot(100);
+                    let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+                    (snap, top)
+                };
+                c.broadcast(WsMessage::Gifters(snap));
+                let ms = { let mut s = c.state.write().await; s.music.top_gifter_name = top; s.music.clone() };
+                c.broadcast(WsMessage::Music(ms));
+            });
+            if let Some(w) = ww.upgrade() { st.borrow_mut().notify(&w, "Data simulasi gifter dihapus", false); }
         });
     }
     {

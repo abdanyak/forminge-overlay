@@ -277,6 +277,53 @@ pub async fn download_installer_verified(
     Ok(path)
 }
 
+/// Launches a downloaded NSIS installer silently (`/S`) so updates auto-install without wizard clicks.
+/// When `relaunch_current_exe` is true (e.g. Tauri WebView2 NSIS installers that don't relaunch on `/S`),
+/// a hidden detached PowerShell helper waits for the current app to exit, runs the installer with `/S`,
+/// and then relaunches the updated executable cleanly. Paths are passed via environment variables so
+/// spaces or apostrophes in Windows usernames never break quoting.
+pub fn launch_silent_installer_and_relaunch(
+    installer_path: &std::path::Path,
+    relaunch_current_exe: bool,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+
+        let current_exe = std::env::current_exe().ok();
+        let script = if relaunch_current_exe && current_exe.is_some() {
+            "Start-Sleep -Milliseconds 1200; \
+             $p = Start-Process -FilePath $env:FORMINGE_UPD_INSTALLER -ArgumentList '/S' -Wait -PassThru; \
+             Start-Sleep -Milliseconds 700; \
+             if (Test-Path $env:FORMINGE_UPD_EXE) { Start-Process -FilePath $env:FORMINGE_UPD_EXE }"
+        } else {
+            "Start-Sleep -Milliseconds 900; \
+             Start-Process -FilePath $env:FORMINGE_UPD_INSTALLER -ArgumentList '/S'"
+        };
+
+        let mut cmd = std::process::Command::new("powershell");
+        cmd.args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", script])
+            .env("FORMINGE_UPD_INSTALLER", installer_path)
+            .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS);
+        if let Some(exe) = current_exe {
+            cmd.env("FORMINGE_UPD_EXE", exe);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("Gagal menjalankan auto-installer ({}): {e}", installer_path.display()))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        tracing::info!(
+            "Silent auto-install skipped on non-Windows (relaunch={relaunch_current_exe}): {}",
+            installer_path.display()
+        );
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

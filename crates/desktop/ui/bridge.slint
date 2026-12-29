@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.0";
+    in-out property <string> app-version: "1.4.1";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -349,6 +349,7 @@ export global Bridge {
 
     in-out property <bool> music-up-enabled: true;
     in-out property <int> music-up-mode-idx: 0; // 0=Ke #1 (top), 1=Naik 1 (step)
+    in-out property <string> music-top-gifter-rank: "1";
 
     in-out property <string> music-cooldown: "15";
     in-out property <string> music-max-queue: "20";
@@ -495,6 +496,8 @@ export global Bridge {
     callback save-music();
 
     callback gifters-add-manual();
+    callback gifters-simulate();
+    callback gifters-clear-sim();
     callback gifters-remove(string);
     callback gifters-reset();
     callback save-gifters();

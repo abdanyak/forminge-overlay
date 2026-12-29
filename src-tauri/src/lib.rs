@@ -66,22 +66,13 @@ async fn install_app_update(app: tauri::AppHandle) -> Result<UpdateInstallResult
     )
     .await?;
 
-    tracing::info!("WebView2 Updater: launching verified installer {}", path.display());
-    #[cfg(windows)]
-    {
-        std::process::Command::new(&path)
-            .spawn()
-            .map_err(|e| format!("Gagal menjalankan installer ({}): {e}", path.display()))?;
-        let app_clone = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-            app_clone.exit(0);
-        });
-    }
-    #[cfg(not(windows))]
-    {
-        tracing::info!("Downloaded verified installer to {}", path.display());
-    }
+    tracing::info!("WebView2 Updater: launching silent auto-installer {}", path.display());
+    forminge_core::updater::launch_silent_installer_and_relaunch(&path, true)?;
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(350)).await;
+        app_clone.exit(0);
+    });
 
     Ok(UpdateInstallResult {
         available: true,
@@ -145,8 +136,10 @@ fn pip_log_is_open(app: tauri::AppHandle) -> bool {
     app.get_webview_window("pip-log").is_some()
 }
 
+/// Async command is REQUIRED in Tauri v2 on Windows WebView2: building a new WebviewWindow
+/// from a synchronous command deadlocks the main thread!
 #[tauri::command]
-fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
+async fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
     let data_dir = default_data_dir();
     let cfg = AppConfig::load_from_dir(&data_dir).pip_log;
     let w = cfg.width.clamp(220, 900);
@@ -154,16 +147,18 @@ fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
     let (px, py) = clamp_pip_position(&app, cfg.x, cfg.y, w, h);
 
     if let Some(existing) = app.get_webview_window("pip-log") {
+        tracing::info!("Re-showing existing pip-log window at ({px}, {py})");
         let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(px, py)));
-        apply_pip_window_flags(&existing, cfg.pinned);
+        apply_pip_window_flags(&existing, false);
         return Ok(());
     }
 
+    tracing::info!("Creating detached pip-log window ({w}x{h} at {px},{py})...");
     // Use clean WebviewUrl::App("index.html") + initialization_script instead of `?view=pip-log`
     // because Tauri v2 asset protocol treats query strings inside App path as literal filenames!
-    let win = WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
+    let build_res = WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
         .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
         .title("Forminge Log PiP")
         .decorations(false)
@@ -175,28 +170,54 @@ fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
         .visible(true)
         .inner_size(w as f64, h as f64)
         .position(px, py)
-        .build()
-        .map_err(|e| format!("Gagal membuka jendela PiP: {e}"))?;
+        .build();
 
+    let win = match build_res {
+        Ok(w) => w,
+        Err(first_err) => {
+            tracing::warn!("Transparent pip-log build failed ({first_err}); retrying opaque fallback");
+            WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
+                .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
+                .title("Forminge Log PiP")
+                .decorations(false)
+                .transparent(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .focused(false)
+                .visible(true)
+                .inner_size(w as f64, h as f64)
+                .position(px, py)
+                .build()
+                .map_err(|e| {
+                    tracing::error!("pip-log window failed completely: {e}");
+                    format!("Gagal membuka jendela PiP: {e}")
+                })?
+        }
+    };
+
+    let _ = win.show();
     // Never spawn stuck in click-through mode right on open if config had stale pinned state
     apply_pip_window_flags(&win, false);
+    tracing::info!("Detached pip-log window opened successfully");
     Ok(())
 }
 
 #[tauri::command]
-fn pip_log_close(app: tauri::AppHandle) {
+async fn pip_log_close(app: tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("pip-log") {
         let _ = win.set_ignore_cursor_events(false);
         let _ = win.close();
+        tracing::info!("pip-log window closed");
     }
 }
 
 #[tauri::command]
-fn pip_log_set_pinned(app: tauri::AppHandle, pinned: bool) -> Result<(), String> {
+async fn pip_log_set_pinned(app: tauri::AppHandle, pinned: bool) -> Result<(), String> {
     let win = app
         .get_webview_window("pip-log")
         .ok_or_else(|| "Buka Popup PiP terlebih dahulu sebelum mengunci!".to_string())?;
     apply_pip_window_flags(&win, pinned);
+    tracing::info!("pip-log pinned={pinned}");
     Ok(())
 }
 

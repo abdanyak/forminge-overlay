@@ -464,28 +464,76 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                 </span>
               </div>
               <div className="btn-row" style={{ flexWrap: 'wrap' }}>
-                <button
-                  id="pip-log-open-btn"
-                  className="btn btn-sm"
-                  onClick={async () => {
-                    try {
-                      await api.updatePipLog({ open: true });
-                      await openPipLogWindow();
-                      setPipOpenLive(true);
-                      notify(lang === 'en' ? 'PiP window opened' : 'Jendela PiP dibuka');
-                    } catch (err) {
-                      setPipOpenLive(false);
-                      notify(
-                        `${lang === 'en' ? 'Failed to open PiP' : 'Gagal membuka PiP'}: ${
-                          err instanceof Error ? err.message : String(err)
-                        }`
-                      );
-                    }
-                  }}
-                >
-                  {lang === 'en' ? 'Pop Out PiP' : 'Popup PiP'}
-                </button>
-                {pipPinned ? (
+                {!pipOpenLive ? (
+                  <button
+                    id="pip-log-open-btn"
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      try {
+                        await api.updatePipLog({ open: true, pinned: false });
+                        await openPipLogWindow();
+                        setPipOpenLive(true);
+                        notify(lang === 'en' ? 'PiP window opened' : 'Jendela PiP dibuka');
+                      } catch (err) {
+                        setPipOpenLive(false);
+                        await api.updatePipLog({ open: false, pinned: false }).catch(() => {});
+                        notify(
+                          `${lang === 'en' ? 'Failed to open PiP' : 'Gagal membuka PiP'}: ${
+                            err instanceof Error ? err.message : String(err)
+                          }`
+                        );
+                      }
+                    }}
+                  >
+                    {lang === 'en' ? 'Pop Out PiP' : 'Popup PiP'}
+                  </button>
+                ) : (
+                  <button
+                    id="pip-log-close-btn"
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      try {
+                        if (isTauri()) {
+                          await setPipLogPinnedNative(false).catch(() => {});
+                          await closePipLogWindow();
+                        }
+                        await api.updatePipLog({ open: false, pinned: false });
+                        setPipOpenLive(false);
+                        notify(lang === 'en' ? 'PiP closed' : 'PiP ditutup');
+                      } catch (err) {
+                        notify(
+                          `${lang === 'en' ? 'Failed to close PiP' : 'Gagal menutup PiP'}: ${
+                            err instanceof Error ? err.message : String(err)
+                          }`
+                        );
+                      }
+                    }}
+                  >
+                    {lang === 'en' ? 'Close PiP' : 'Tutup PiP'}
+                  </button>
+                )}
+                {pipOpenLive && !pipPinned && (
+                  <button
+                    id="pip-log-pin-btn"
+                    className="btn btn-sm btn-primary"
+                    onClick={async () => {
+                      try {
+                        await setPipLogPinnedNative(true);
+                        await api.updatePipLog({ open: true, pinned: true });
+                        notify(lang === 'en' ? 'PiP pinned (click-through)' : 'PiP dikunci (klik tembus)');
+                      } catch (err) {
+                        notify(
+                          `${lang === 'en' ? 'Failed to pin PiP' : 'Gagal mengunci PiP'}: ${
+                            err instanceof Error ? err.message : String(err)
+                          }`
+                        );
+                      }
+                    }}
+                  >
+                    {lang === 'en' ? 'Pin / Click-Through' : 'Pin / Klik Tembus'}
+                  </button>
+                )}
+                {pipPinned && (
                   <button
                     id="pip-log-unlock-btn"
                     className="btn btn-sm btn-primary"
@@ -508,57 +556,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                   >
                     {lang === 'en' ? 'Unlock PiP' : 'Buka Kunci PiP'}
                   </button>
-                ) : (
-                  <button
-                    id="pip-log-pin-btn"
-                    className="btn btn-sm"
-                    disabled={!pipOpenLive}
-                    title={
-                      !pipOpenLive
-                        ? lang === 'en'
-                          ? 'Open Pop Out PiP first'
-                          : 'Buka Popup PiP terlebih dahulu'
-                        : undefined
-                    }
-                    onClick={async () => {
-                      try {
-                        await setPipLogPinnedNative(true);
-                        await api.updatePipLog({ open: true, pinned: true });
-                        notify(lang === 'en' ? 'PiP pinned (click-through)' : 'PiP dikunci (klik tembus)');
-                      } catch (err) {
-                        notify(
-                          `${lang === 'en' ? 'Failed to pin PiP' : 'Gagal mengunci PiP'}: ${
-                            err instanceof Error ? err.message : String(err)
-                          }`
-                        );
-                      }
-                    }}
-                  >
-                    {lang === 'en' ? 'Pin / Fix PiP' : 'Pin / Klik Tembus'}
-                  </button>
                 )}
-                <button
-                  className="btn btn-sm"
-                  onClick={async () => {
-                    try {
-                      if (isTauri()) {
-                        await setPipLogPinnedNative(false).catch(() => {});
-                        await closePipLogWindow();
-                      }
-                      await api.updatePipLog({ open: false, pinned: false });
-                      setPipOpenLive(false);
-                      notify(lang === 'en' ? 'PiP closed' : 'PiP ditutup');
-                    } catch (err) {
-                      notify(
-                        `${lang === 'en' ? 'Failed to close PiP' : 'Gagal menutup PiP'}: ${
-                          err instanceof Error ? err.message : String(err)
-                        }`
-                      );
-                    }
-                  }}
-                >
-                  {lang === 'en' ? 'Close PiP' : 'Tutup PiP'}
-                </button>
                 <button
                   id="clear-events-btn"
                   className="btn btn-sm btn-danger"
@@ -590,7 +588,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                 type="range"
                 min={0.25}
                 max={1}
-                step={0.05}
+                step={0.01}
                 value={localOpacity}
                 onChange={(e) => {
                   const v = Number(e.target.value);
@@ -621,28 +619,33 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                 style={{ width: 120 }}
               />
               <span style={{ fontWeight: 700, minWidth: 36 }}>{Math.round(localOpacity * 100)}%</span>
-              <button
-                className={`btn btn-sm ${pipTransparent ? 'btn-primary' : ''}`}
-                onClick={async () => {
-                  try {
-                    const nextVal = !pipTransparent;
-                    await api.updatePipLog({ transparent_bg: nextVal });
-                    notify(
-                      nextVal
-                        ? lang === 'en'
-                          ? 'PiP transparent background ON'
-                          : 'Latar transparan PiP aktif'
-                        : lang === 'en'
-                        ? 'PiP transparent background OFF'
-                        : 'Latar transparan PiP nonaktif'
-                    );
-                  } catch (err) {
-                    notify(err instanceof Error ? err.message : String(err));
-                  }
-                }}
-              >
-                {pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}
-              </button>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, cursor: 'pointer' }}>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={pipTransparent}
+                    onChange={async () => {
+                      try {
+                        const nextVal = !pipTransparent;
+                        await api.updatePipLog({ transparent_bg: nextVal });
+                        notify(
+                          nextVal
+                            ? lang === 'en'
+                              ? 'PiP transparent background ON'
+                              : 'Latar transparan PiP aktif'
+                            : lang === 'en'
+                            ? 'PiP transparent background OFF'
+                            : 'Latar transparan PiP nonaktif'
+                        );
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : String(err));
+                      }
+                    }}
+                  />
+                  <span className="switch-track" />
+                </span>
+                <span>{pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}</span>
+              </label>
               {pipPinned && (
                 <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
                   {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}

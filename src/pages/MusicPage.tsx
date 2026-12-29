@@ -42,6 +42,7 @@ const DEFAULT_MUSIC_CFG: MusicOverlayConfig = {
   revoke_allow_requester: true,
   up_enabled: true,
   up_mode: 'top',
+  top_gifter_max_rank: 1,
   cooldown_secs: 15,
   max_queue_size: 20,
   max_duration_secs: 600,
@@ -227,10 +228,14 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
               {en ? 'Reconnect Aeri' : 'Sambung Aeri'}
             </button>
             <button className="btn btn-sm" disabled={downloadingYtdlp} onClick={() => void handleDownloadYtdlp()}>
-              {downloadingYtdlp ? '...' : music?.ytdlp_available ? 'yt-dlp OK' : en ? 'Download yt-dlp' : 'Unduh yt-dlp'}
+              {downloadingYtdlp
+                ? en ? 'Preparing...' : 'Menyiapkan...'
+                : music?.ytdlp_available
+                ? en ? 'Audio Ready ✓' : 'Audio Siap ✓'
+                : en ? 'Prepare Audio' : 'Siapkan Audio'}
             </button>
-            <button className="btn btn-sm" onClick={() => setShowWebPlayer((v) => !v)}>
-              {showWebPlayer ? (en ? 'Hide Web Player' : 'Tutup Web Player') : 'Web Player'}
+            <button className="btn btn-sm" onClick={() => setShowWebPlayer((v) => !v)} title={en ? 'Optional backup YouTube embed if built-in yt-dlp audio is blocked' : 'Cadangan pemutar YouTube web jika audio bawaan diblokir'}>
+              {showWebPlayer ? (en ? 'Hide Backup Web' : 'Tutup Cadangan Web') : (en ? 'Web Backup' : 'Cadangan Web')}
             </button>
             <button className="btn btn-sm" onClick={() => void navigator.clipboard.writeText(`${base}/overlay/music`).then(() => notify(en ? 'Copied!' : 'URL disalin!'))}>
               /overlay/music
@@ -254,6 +259,11 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
             <label>Aeri WS URL</label>
             <input className="input" value={draft.aeri_ws_url} onChange={(e) => patch('aeri_ws_url', e.target.value)} />
           </div>
+        </div>
+        <div style={{ fontSize: 11.5, color: '#52525b', lineHeight: 1.4 }}>
+          {en
+            ? 'Built-in audio plays directly inside Forminge (auto-prepares yt-dlp on first song). When external Aeri is open, it auto-syncs and gets priority. "Web Backup" is only an optional fallback if yt-dlp is blocked.'
+            : 'Musik langsung diputar di dalam Forminge tanpa perlu buka Aeri (otomatis menyiapkan yt-dlp 1× saat putar pertama). Jika Aeri asli terbuka, otomatis sinkron & diberi prioritas penuh. "Cadangan Web" hanya opsi cadangan jika yt-dlp diblokir.'}
         </div>
 
         {showWebPlayer && (
@@ -476,87 +486,124 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
       {/* Permissions & Appearance */}
       <div className="grid-2">
         <div className="card stack">
-          <div className="card-title">{en ? 'Who Can Request (!play / !req)' : 'Izin !req / !play (6 Kategori)'}</div>
-          <div className="grid-2" style={{ gap: 7 }}>
-            {([
-              ['allow_everyone', 'Semua Orang'],
-              ['allow_follower', 'Follower'],
-              ['allow_friend', 'Teman'],
-              ['allow_subscriber', 'Subscriber / SuperFan'],
-              ['allow_moderator', 'Moderator'],
-              ['allow_top_gifter', 'Top Gift No.1'],
-            ] as const).map(([key, label]) => (
-              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
-                <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+          {(() => {
+            const topRank = Math.max(1, Math.min(20, Number(draft.top_gifter_max_rank) || 1));
+            const topLabel = topRank <= 1 ? 'Top Gift No.1' : `Top Gift (1–${topRank})`;
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingBottom: 6, borderBottom: '1px solid #e4e4e7' }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+                    {en ? 'Custom Top Gift Rank Tier:' : 'Batas Peringkat Top Gift:'}{' '}
+                    <span className="pill" style={{ background: '#fef3c7', color: '#92400e', fontWeight: 800, fontSize: 11 }}>
+                      {topRank <= 1 ? 'Top #1' : `Top 1–${topRank}`}
+                    </span>
+                  </div>
+                  <div className="btn-row" style={{ gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {[1, 3, 5, 10].map((n) => (
+                      <button
+                        key={n}
+                        className={`btn btn-sm ${topRank === n ? 'btn-primary' : ''}`}
+                        onClick={() => patch('top_gifter_max_rank', n)}
+                      >
+                        Top {n === 1 ? '1' : `1–${n}`}
+                      </button>
+                    ))}
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={20}
+                      style={{ width: 62, padding: '4px 7px', fontSize: 12 }}
+                      value={topRank}
+                      onChange={(e) => patch('top_gifter_max_rank', Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                    />
+                  </div>
+                </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-            <div className="card-title">{en ? 'Who Can !skip' : 'Izin Command !skip'}</div>
-            <button
-              className="btn btn-sm"
-              onClick={() =>
-                setDraft((p) => ({
-                  ...p,
-                  skip_allow_everyone: p.allow_everyone,
-                  skip_allow_follower: p.allow_follower,
-                  skip_allow_friend: p.allow_friend,
-                  skip_allow_subscriber: p.allow_subscriber,
-                  skip_allow_moderator: p.allow_moderator,
-                  skip_allow_top_gifter: p.allow_top_gifter,
-                }))
-              }
-            >
-              {en ? 'Match !req' : 'Samakan dgn !req'}
-            </button>
-          </div>
-          <div className="grid-2" style={{ gap: 7 }}>
-            {([
-              ['skip_allow_everyone', 'Semua Orang'],
-              ['skip_allow_follower', 'Follower'],
-              ['skip_allow_friend', 'Teman'],
-              ['skip_allow_subscriber', 'Subscriber / SuperFan'],
-              ['skip_allow_moderator', 'Moderator'],
-              ['skip_allow_top_gifter', 'Top Gift No.1'],
-              ['skip_allow_requester', 'Requester'],
-            ] as const).map(([key, label]) => (
-              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
-                <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+                <div className="card-title">{en ? 'Who Can Request (!play / !req)' : 'Izin !req / !play (6 Kategori)'}</div>
+                <div className="grid-2" style={{ gap: 7 }}>
+                  {([
+                    ['allow_everyone', 'Semua Orang'],
+                    ['allow_follower', 'Follower'],
+                    ['allow_friend', 'Teman'],
+                    ['allow_subscriber', 'Subscriber / SuperFan'],
+                    ['allow_moderator', 'Moderator'],
+                    ['allow_top_gifter', topLabel],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
+                      <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
 
-          <div className="card-title" style={{ marginTop: 6 }}>Izin !revoke / !remove / !cancel &amp; ;</div>
-          <div className="grid-2" style={{ gap: 7 }}>
-            {([
-              ['revoke_allow_everyone', 'Semua Orang'],
-              ['revoke_allow_follower', 'Follower'],
-              ['revoke_allow_friend', 'Teman'],
-              ['revoke_allow_subscriber', 'Subscriber / SuperFan'],
-              ['revoke_allow_moderator', 'Moderator'],
-              ['revoke_allow_top_gifter', 'Top Gift No.1'],
-              ['revoke_allow_requester', 'Pemilik Request'],
-            ] as const).map(([key, label]) => (
-              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
-                <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                  <div className="card-title">{en ? 'Who Can !skip' : 'Izin Command !skip'}</div>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        skip_allow_everyone: p.allow_everyone,
+                        skip_allow_follower: p.allow_follower,
+                        skip_allow_friend: p.allow_friend,
+                        skip_allow_subscriber: p.allow_subscriber,
+                        skip_allow_moderator: p.allow_moderator,
+                        skip_allow_top_gifter: p.allow_top_gifter,
+                      }))
+                    }
+                  >
+                    {en ? 'Match !req' : 'Samakan dgn !req'}
+                  </button>
+                </div>
+                <div className="grid-2" style={{ gap: 7 }}>
+                  {([
+                    ['skip_allow_everyone', 'Semua Orang'],
+                    ['skip_allow_follower', 'Follower'],
+                    ['skip_allow_friend', 'Teman'],
+                    ['skip_allow_subscriber', 'Subscriber / SuperFan'],
+                    ['skip_allow_moderator', 'Moderator'],
+                    ['skip_allow_top_gifter', topLabel],
+                    ['skip_allow_requester', 'Requester'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
+                      <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 6, borderTop: '1px solid #e4e4e7', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700 }}>
-              <input type="checkbox" checked={draft.up_enabled} onChange={(e) => patch('up_enabled', e.target.checked)} />
-              <span>!up / ;up (Khusus Top Gift No.1)</span>
-            </label>
-            <select className="input" style={{ width: 150 }} value={draft.up_mode} onChange={(e) => patch('up_mode', e.target.value as 'top' | 'step')}>
-              <option value="top">Naik ke #1 (Top)</option>
-              <option value="step">Naik 1 Slot</option>
-            </select>
-          </div>
+                <div className="card-title" style={{ marginTop: 6 }}>Izin !revoke / !remove / !cancel &amp; ;</div>
+                <div className="grid-2" style={{ gap: 7 }}>
+                  {([
+                    ['revoke_allow_everyone', 'Semua Orang'],
+                    ['revoke_allow_follower', 'Follower'],
+                    ['revoke_allow_friend', 'Teman'],
+                    ['revoke_allow_subscriber', 'Subscriber / SuperFan'],
+                    ['revoke_allow_moderator', 'Moderator'],
+                    ['revoke_allow_top_gifter', topLabel],
+                    ['revoke_allow_requester', 'Pemilik Request'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
+                      <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 6, borderTop: '1px solid #e4e4e7', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700 }}>
+                    <input type="checkbox" checked={draft.up_enabled} onChange={(e) => patch('up_enabled', e.target.checked)} />
+                    <span>!up / ;up (Khusus {topLabel})</span>
+                  </label>
+                  <select className="input" style={{ width: 150 }} value={draft.up_mode} onChange={(e) => patch('up_mode', e.target.value as 'top' | 'step')}>
+                    <option value="top">Naik ke #1 (Top)</option>
+                    <option value="step">Naik 1 Slot</option>
+                  </select>
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div className="card stack">

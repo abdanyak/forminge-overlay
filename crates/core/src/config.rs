@@ -450,9 +450,11 @@ pub struct MusicOverlayConfig {
     pub revoke_allow_moderator: bool,
     pub revoke_allow_top_gifter: bool,
     pub revoke_allow_requester: bool,
-    // !up / ;up (ONLY Top Gift No.1 or Host)
+    // !up / ;up (ONLY Top Gift 1..=N or Host)
     pub up_enabled: bool,
     pub up_mode: String, // "top" | "step"
+    /// How many top gifters qualify for the Top Gift role (1 = #1 only, 3 = Top 1-3, up to 20).
+    pub top_gifter_max_rank: u32,
     // Queue & moderation limits
     pub cooldown_secs: u64,
     pub max_queue_size: u32,
@@ -507,6 +509,7 @@ impl Default for MusicOverlayConfig {
             revoke_allow_requester: true,
             up_enabled: true,
             up_mode: "top".to_string(),
+            top_gifter_max_rank: 1,
             cooldown_secs: 15,
             max_queue_size: 20,
             max_duration_secs: 600,
@@ -986,6 +989,7 @@ impl AppConfig {
         if self.music.up_mode != "step" {
             self.music.up_mode = "top".to_string();
         }
+        self.music.top_gifter_max_rank = self.music.top_gifter_max_rank.clamp(1, 20);
         self.music.cooldown_secs = self.music.cooldown_secs.clamp(0, 600);
         self.music.max_queue_size = self.music.max_queue_size.clamp(1, 50);
         self.music.max_duration_secs = self.music.max_duration_secs.clamp(0, 3600);

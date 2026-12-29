@@ -90,12 +90,18 @@ function formatRatio(w: number, h: number): string {
   return `${rw}:${rh}`;
 }
 
-function normalizeCanvas(c: CanvasConfig): NormalizedCanvas {
+function normalizeCanvas(c: CanvasConfig, musicLayout?: string): NormalizedCanvas {
   const portrait = c.orientation === 'portrait';
   const width = c.width && c.width > 0 ? c.width : portrait ? 720 : 1280;
   const height = c.height && c.height > 0 ? c.height : portrait ? 1280 : 720;
   const mlbb = c.mlbb || { visible: false, x: 32, y: 764, w: 440, h: 132, scale: 1, z: 2 };
-  const music = c.music || { visible: false, x: 496, y: 800, w: 440, h: 248, scale: 1, z: 2 };
+  const rawMusic = c.music || { visible: false, x: 496, y: 800, w: 440, h: 248, scale: 1, z: 2 };
+  const music =
+    musicLayout === 'compact'
+      ? { ...rawMusic, w: Math.min(rawMusic.w, 340), h: Math.min(rawMusic.h, 96) }
+      : musicLayout === 'pill'
+      ? { ...rawMusic, w: Math.min(rawMusic.w, 300), h: Math.min(rawMusic.h, 52) }
+      : rawMusic;
   const gifters = c.gifters || { visible: false, x: Math.max(32, width - 452), y: 180, w: 420, h: 260, scale: 1, z: 2 };
   return { ...c, width, height, mlbb, music, gifters };
 }
@@ -112,7 +118,7 @@ interface SmartGuide {
 }
 
 export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
-  const [draft, setDraft] = useState<NormalizedCanvas>(() => normalizeCanvas(config.canvas));
+  const [draft, setDraft] = useState<NormalizedCanvas>(() => normalizeCanvas(config.canvas, config.music?.layout));
   const [selected, setSelected] = useState<WidgetKey>('likes');
   const [bg, setBg] = useState<'checker' | 'dark' | 'light'>('checker');
   const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
@@ -163,14 +169,24 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
   // and Top Likers stretches strictly downward from the pinned top edge.
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
-      const d = ev.data as { source?: string; widget?: string; h?: number } | null;
+      const d = ev.data as { source?: string; widget?: string; w?: number; h?: number; layout?: string } | null;
       if (!d || d.source !== 'forminge-overlay') return;
       if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music' || d.widget === 'gifters') && typeof d.h === 'number' && d.h > 0) {
-        const nextH = Math.max(60, Math.min(2000, Math.ceil(d.h)));
+        const nextH = Math.max(40, Math.min(2000, Math.ceil(d.h)));
         const wKey = d.widget;
         setDraft((prev) => {
-          if (Math.abs(prev[wKey].h - nextH) < 1) return prev;
-          return { ...prev, [wKey]: { ...prev[wKey], h: nextH } };
+          const cur = prev[wKey];
+          let nextW = cur.w;
+          if (
+            wKey === 'music' &&
+            typeof d.w === 'number' &&
+            d.w > 0 &&
+            (d.layout === 'compact' || d.layout === 'pill')
+          ) {
+            nextW = Math.max(140, Math.min(360, Math.ceil(d.w)));
+          }
+          if (Math.abs(cur.h - nextH) < 1 && Math.abs(cur.w - nextW) < 1) return prev;
+          return { ...prev, [wKey]: { ...cur, w: nextW, h: nextH } };
         });
       }
     };

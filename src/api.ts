@@ -107,6 +107,8 @@ export const api = {
   getGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters'),
   adjustGifter: (body: { user: string; coins?: number; count?: number; gift_name?: string; remove?: boolean }) =>
     req<import('./types').GiftersSnapshot>('/api/gifters/adjust', { method: 'POST', body: JSON.stringify(body) }),
+  simulateGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters/simulate', { method: 'POST' }),
+  clearSimGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters/clear-sim', { method: 'POST' }),
   resetGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters/reset', { method: 'POST' }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),

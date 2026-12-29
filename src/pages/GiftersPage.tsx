@@ -83,11 +83,36 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
     }
   }
 
+  async function handleSimulate() {
+    try {
+      const snap = await api.simulateGifters();
+      onGiftersChange(snap);
+      notify(
+        en
+          ? 'Simulated 6 gifters (marked SIM, not saved to gifters.json)'
+          : 'Simulasi 6 gifter ditambahkan (bertanda SIM, tidak disimpan permanen)'
+      );
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function handleClearSim() {
+    try {
+      const snap = await api.clearSimGifters();
+      onGiftersChange(snap);
+      notify(en ? 'Simulated gifters removed' : 'Data simulasi gifter dihapus');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const base = overlayBaseUrl(config.server_port);
   const overlayUrl = `${base}/overlay/gifters`;
   const previewUrl = `${base}/overlay/gifters?preview=1&mode=${draft.mode}&theme=${config.themes.gifters && config.themes.gifters !== 'inherit' ? config.themes.gifters : config.themes.global}`;
   const top1 = gifters.top_gifter_no1;
   const maxCoins = Math.max(1, gifters.leaderboard[0]?.total_coins || 1);
+  const maxRankCfg = Math.max(1, Math.min(20, config.music?.top_gifter_max_rank || 1));
 
   return (
     <div className="page-inner stack">
@@ -170,7 +195,7 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
         </div>
 
         <div className="card stack">
-          <div className="card-title">{en ? 'Manual Add & Management' : 'Tambah Koin Manual / Reset'}</div>
+          <div className="card-title">{en ? 'Manual Add, Simulate & Reset' : 'Simulasi, Tambah Koin & Reset'}</div>
           <div className="field-row-3">
             <div className="field">
               <label>Username</label>
@@ -185,23 +210,29 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
               <input className="input" placeholder="Rose" value={addGift} onChange={(e) => setAddGift(e.target.value)} />
             </div>
           </div>
-          <div className="btn-row">
+          <div className="btn-row" style={{ flexWrap: 'wrap' }}>
             <button className="btn btn-sm btn-primary" onClick={() => void handleAdd()}>
               {en ? '+ Add Record' : '+ Tambah Koin'}
+            </button>
+            <button id="gifters-simulate-btn" className="btn btn-sm" onClick={() => void handleSimulate()}>
+              {en ? 'Simulate Gifters' : 'Simulasi Gifter'}
+            </button>
+            <button className="btn btn-sm" onClick={() => void handleClearSim()}>
+              {en ? 'Clear SIM' : 'Hapus SIM'}
             </button>
             <button className="btn btn-sm btn-danger" onClick={() => void handleReset()}>
               {en ? 'Reset All' : 'Reset Semua'}
             </button>
           </div>
-          <div className="notice">
+          <div className="notice" style={{ fontSize: 12 }}>
             {en
-              ? 'All real TikTok gifts are accumulated and saved in gifters.json. Rank #1 automatically receives Top Gift No.1 rights for !req, !skip, !revoke, and !up.'
-              : 'Seluruh koin gift asli TikTok otomatis direkam ke gifters.json. Peringkat #1 otomatis mendapat hak Top Gift No.1 untuk !req, !skip, !revoke, dan !up.'}
+              ? `Accumulated Gifter List stores each viewer's username, total gifts sent, last gift name, and total coins. Real TikTok gifts are saved permanently in gifters.json (SIM rows are temporary test data). Top ${maxRankCfg > 1 ? `1–${maxRankCfg}` : '#1'} currently gets music Top Gift rights.`
+              : `Daftar Akumulasi Gifter berisi: nama penonton, jumlah gift terkirim, nama gift terakhir, dan total koin akumulasi. Gift asli TikTok otomatis tersimpan permanen di gifters.json (data SIM hanya tes sementara dan tidak ikut tersimpan). Saat ini peringkat ${maxRankCfg > 1 ? `Top 1–${maxRankCfg}` : 'Top #1'} mendapat izin Top Gift di Musik & Req.`}
           </div>
 
           <div className="card-title" style={{ marginTop: 4 }}>{en ? 'Accumulated Leaderboard' : 'Daftar Akumulasi Gifter'}</div>
           {gifters.leaderboard.length === 0 ? (
-            <div className="notice">{en ? 'No gifts recorded yet.' : 'Belum ada gift tercatat.'}</div>
+            <div className="notice">{en ? 'No gifts recorded yet. Click "Simulate Gifters" to preview!' : 'Belum ada gift tercatat. Klik "Simulasi Gifter" untuk melihat contoh!'}</div>
           ) : (
             <div className="stack" style={{ gap: 6, maxHeight: 410, overflowY: 'auto', paddingRight: 4 }}>
               {gifters.leaderboard.map((g, i) => (

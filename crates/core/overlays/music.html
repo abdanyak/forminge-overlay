@@ -262,10 +262,13 @@
 
     /* Compact & Pill layouts — unmistakably distinct from Card */
     .widget.layout-compact {
+      width: 340px;
       max-width: 340px;
       padding: 7px 10px;
       gap: 6px;
     }
+    body.tight .widget-shell.layout-compact { width: fit-content; max-width: 340px; }
+    body.tight .widget-shell.layout-pill { width: fit-content; max-width: 300px; }
     .widget.layout-compact .cover-wrap { width: 38px; height: 38px; border-radius: 7px; }
     .widget.layout-compact .top-line { gap: 4px; }
     .widget.layout-compact .status-pill { font-size: 0.48em; padding: 1px 5px; }
@@ -290,6 +293,7 @@
     .widget.layout-compact .compact-q-pill { display: inline-flex; }
 
     .widget.layout-pill {
+      width: fit-content;
       max-width: 300px;
       padding: 5px 12px 5px 6px;
       gap: 0;
@@ -525,11 +529,16 @@
       return `${m}:${String(r).padStart(2, '0')}`;
     }
 
+    let currentLayout = 'card';
+
     function reportHeight() {
       if (!tight) return;
-      const h = Math.ceil(shell.getBoundingClientRect().height);
+      const rect = widget.getBoundingClientRect();
+      const sRect = shell.getBoundingClientRect();
+      const w = Math.ceil(Math.max(rect.width, currentLayout === 'card' ? 0 : sRect.width));
+      const h = Math.ceil(Math.max(rect.height, sRect.height));
       if (h > 0 && window.parent && window.parent !== window) {
-        window.parent.postMessage({ source: 'forminge-overlay', widget: 'music', h }, '*');
+        window.parent.postMessage({ source: 'forminge-overlay', widget: 'music', w, h, layout: currentLayout }, '*');
       }
     }
 
@@ -543,6 +552,9 @@
       widget.style.fontSize = fs + 'px';
 
       const lay = params.get('layout') || m.layout || 'card';
+      currentLayout = lay;
+      shell.classList.remove('layout-card', 'layout-compact', 'layout-pill');
+      shell.classList.add('layout-' + lay);
       widget.classList.remove('layout-card', 'layout-compact', 'layout-pill');
       widget.classList.add('layout-' + lay);
 

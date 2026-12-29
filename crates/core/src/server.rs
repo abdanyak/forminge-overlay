@@ -119,6 +119,8 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/music/reconnect", post(music_reconnect))
         .route("/gifters", get(gifters_get))
         .route("/gifters/adjust", post(gifters_adjust))
+        .route("/gifters/simulate", post(gifters_simulate))
+        .route("/gifters/clear-sim", post(gifters_clear_sim))
         .route("/gifters/reset", post(gifters_reset))
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
@@ -973,7 +975,8 @@ async fn music_request(
         Some(r) => crate::music::ViewerRoles::from_role_key(r),
         None => crate::music::ViewerRoles::from_role_key("host"),
     };
-    if ctx.gifters.read().await.is_top_gifter_no1(user) {
+    let max_rank = ctx.config.read().await.music.top_gifter_max_rank.clamp(1, 20) as usize;
+    if ctx.gifters.read().await.is_top_gifter_in_rank(user, max_rank) {
         roles.is_top_gifter = true;
     }
     let bypass = body.bypass.unwrap_or(body.role.is_none());
@@ -1112,7 +1115,8 @@ async fn music_up(
         Some(r) => crate::music::ViewerRoles::from_role_key(r),
         None => crate::music::ViewerRoles::from_role_key("host"),
     };
-    if ctx.gifters.read().await.is_top_gifter_no1(user) {
+    let max_rank = ctx.config.read().await.music.top_gifter_max_rank.clamp(1, 20) as usize;
+    if ctx.gifters.read().await.is_top_gifter_in_rank(user, max_rank) {
         roles.is_top_gifter = true;
     }
     let bypass = body.bypass.unwrap_or(body.role.is_none());
@@ -1309,6 +1313,42 @@ async fn gifters_adjust(
             );
         }
         g.save_to_dir(&ctx.data_dir);
+        let snap = g.snapshot(100);
+        let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+        (snap, top)
+    };
+    ctx.broadcast(WsMessage::Gifters(snap.clone()));
+    let music_snap = {
+        let mut s = ctx.state.write().await;
+        s.music.top_gifter_name = top_name;
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_snap));
+    Json(snap)
+}
+
+async fn gifters_simulate(State(ctx): State<AppContext>) -> Json<crate::gifters::GiftersSnapshot> {
+    let (snap, top_name) = {
+        let mut g = ctx.gifters.write().await;
+        g.simulate_batch();
+        let snap = g.snapshot(100);
+        let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+        (snap, top)
+    };
+    ctx.broadcast(WsMessage::Gifters(snap.clone()));
+    let music_snap = {
+        let mut s = ctx.state.write().await;
+        s.music.top_gifter_name = top_name;
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_snap));
+    Json(snap)
+}
+
+async fn gifters_clear_sim(State(ctx): State<AppContext>) -> Json<crate::gifters::GiftersSnapshot> {
+    let (snap, top_name) = {
+        let mut g = ctx.gifters.write().await;
+        g.clear_simulated();
         let snap = g.snapshot(100);
         let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
         (snap, top)

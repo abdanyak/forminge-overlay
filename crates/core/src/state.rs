@@ -902,7 +902,8 @@ impl AppContext {
                 let c = self.clone();
                 let u = display_user.clone();
                 let mut r = roles.clone();
-                if self.gifters.read().await.is_top_gifter_no1(&u) {
+                let max_rank = music_cfg.top_gifter_max_rank.clamp(1, 20) as usize;
+                if self.gifters.read().await.is_top_gifter_in_rank(&u, max_rank) {
                     r.is_top_gifter = true;
                 }
                 tokio::spawn(async move {
