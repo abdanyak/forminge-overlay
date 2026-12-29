@@ -175,11 +175,8 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **Canvas Flip Vertical, Flip Horizontal & Rotasi + Menu Klik Kanan Kustom**: Kedua edisi (`WebView2` & `Slint`) mendukung **Flip H/V**, **−90° / +90° / 180°**, **0–359°**, dan **Reset Transform** dari *inspector* maupun menu klik kanan kustom pada semua widget, berputar tepat di titik tengah di `/overlay/all`.
-            - **Profil Layout Canvas**: Simpan, muat/ganti, perbarui (rename), dan hapus hingga **24 profil layout** secara persisten di `config.json` pada kedua edisi (plus perbaikan Slint agar visibilitas **`gifters`** ikut tersimpan).
-            - **Resolusi Canvas 1 px**: Input lebar/tinggi WebView2 diubah ke **`step={1}`** dan edisi Slint mendapat input `W × H` + tombol **`Set 1px`**.
-            - **Perbaikan `yt-dlp` `HTTP Error 403: Forbidden`**: Rantai fallback 4 tahap (`default` → `android_vr` → `tv_simply,default` → `web_safari` HLS MP4) sesuai codec `symphonia` (`m4a`/`mp4`/`mp3`/`ogg`), plus memilih binary `yt-dlp` terbaru. *Catatan jujur:* sebagian video YouTube yang dibatasi PO-Token/IP tetap bisa menolak unduhan — gunakan **`"Cadangan Web"`** atau Aeri asli.
-            - **Bubble Chat PiP Tanpa Shadow**: Menghapus `boxShadow` di belakang bubble chat dan lingkaran avatar di `PipLogPage.tsx` agar tampilan overlay bubble chat bersih tanpa bayangan gelap.
+            - **Fix Background `#f4f4f5` di Belakang Bubble Chat PiP Transparan (WebView2)**: Mengosongkan `#root` (bukan hanya `html` & `body`) via class `html.pip-log-view` (`background: transparent !important`) sejak `initialization_script`, `src/main.tsx`, dan `PipLogPage.tsx`, sehingga mode transparan `0%` benar-benar tembus pandang tanpa menutupi game/layar di belakangnya.
+            - *Termasuk seluruh pembaruan `v1.4.5`:* Shadow bubble chat PiP dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi Canvas kelipatan `1 px`, rantai fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
             - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false

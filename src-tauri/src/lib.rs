@@ -175,7 +175,7 @@ async fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
      -> tauri::Result<tauri::WebviewWindow> {
         let mut builder =
             WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
-                .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
+                .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log'; try { if (document.documentElement) document.documentElement.classList.add('pip-log-view'); } catch (_) {}")
                 .title("Forminge Log PiP")
                 .decorations(false)
                 .transparent(transparent)

@@ -47,6 +47,15 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
+html.pip-log-view,
+html.pip-log-view body,
+html.pip-log-view #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  margin: 0;
+  overflow: hidden;
+}
+
 button, input, select, textarea {
   font-family: inherit;
   font-size: inherit;

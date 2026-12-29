@@ -290,10 +290,13 @@ export function PipLogPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    document.documentElement.classList.add('pip-log-view');
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
     document.body.style.margin = '0';
     document.body.style.overflow = 'hidden';
+    const rootEl = document.getElementById('root');
+    if (rootEl) rootEl.style.background = 'transparent';
 
     let mounted = true;
     void (async () => {

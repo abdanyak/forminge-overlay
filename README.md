@@ -19,20 +19,16 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.5 — Canvas Flip/Rotasi, Profil Layout, Resolusi 1 px, Fix yt-dlp 403 & Bubble Chat Tanpa Shadow
+## v1.4.6 — Fix Background Transparan `#root` di PiP Bubble Chat (WebView2)
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.5_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.5_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.6_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.6_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
 
-**Pembaruan `v1.4.5`:**
-- **Canvas Flip Vertical, Flip Horizontal & Rotasi + Menu Klik Kanan Kustom**: Kedua edisi (`WebView2` & `Slint`) kini memiliki kontrol **Flip H**, **Flip V**, **−90° / +90° / 180°**, slider/input **0–359°**, dan **Reset Transform** pada *inspector* serta menu klik kanan kustom di atas setiap widget (menggantikan menu bawaan browser). Transformasi pada `/overlay/all` & preview Canvas berputar tepat di titik tengah widget (`transform-origin: top left` + translasi pusat).
-- **Simpan & Kelola Profil Layout Canvas**: Tambah bilah **Profil Layout** (`+ Simpan Baru`, pilih/muat profil, `Perbarui`/ganti nama, `Hapus`, maks. 24 profil) yang tersimpan persisten di `config.json` pada kedua edisi. Bonus perbaikan di edisi Slint: visibilitas widget **`gifters`** kini ikut tersimpan di `on_save_canvas`.
-- **Resolusi Canvas Kelipatan 1 px**: Input lebar/tinggi di `WebView2` diubah dari `step={10}` ke **`step={1}`** (ketik bebas + commit `Enter`/blur), dan edisi `Slint` mendapat input custom `W × H` + tombol **`Set 1px`**.
-- **Perbaikan `yt-dlp` `HTTP Error 403: Forbidden` Saat Request Lagu**: Menghapus client `android,web` yang rentan PO-Token dan menggantinya dengan rantai fallback 4 tahap (`default` → `android_vr` → `tv_simply,default` → `web_safari` HLS MP4), tetap kompatibel dengan decoder `symphonia` (`m4a`/`mp4`/`mp3`/`ogg`), plus pemilihan `yt-dlp` terbaru berdasar waktu modifikasi file. *Catatan jujur:* sebagian video YouTube yang dibatasi PO-Token/IP tetap bisa menolak unduhan — gunakan **`"Cadangan Web"`** atau sinkron Aeri asli sebagai cadangan.
-- **Shadow Belakang Bubble Chat PiP Dimatikan**: Menghapus `boxShadow` pada bubble chat dan lingkaran avatar di `PipLogPage.tsx` (edisi WebView2) agar bubble chat tampil bersih dan tajam tanpa bayangan gelap.
-- *Termasuk seluruh pembaruan `v1.4.4`:* MLBB login OTP Mail in-game (`arena.rone.dev`, Data from Rone Arena API. Game data © Moonton), output audio musik privat, toggle target bintang MLBB, dropdown katalog gift TikTok, dan logo rank Valorant tanpa kotak di semua 10 tema.
+**Pembaruan `v1.4.6`:**
+- **Fix Background `#f4f4f5` Menutupi Mode Transparan di PiP Bubble Chat (WebView2)**: Sebelumnya `src/index.css` mewarnai `html, body, #root` dengan `var(--bg-canvas)` (`#f4f4f5`), sementara `PipLogPage.tsx` hanya mengosongkan `html` dan `body` tanpa `#root` sehingga area belakang bubble tetap tertutup abu-abu solid. Kini class `html.pip-log-view` disetel langsung di `initialization_script` ([`src-tauri/src/lib.rs`](src-tauri/src/lib.rs)), [`src/main.tsx`](src/main.tsx), dan [`PipLogPage.tsx`](src/pages/PipLogPage.tsx) serta memaksa `html, body, #root` memakai `background: transparent !important` agar mode `0%` benar-benar tembus pandang dan `1–99%` tampil semi-transparan.
+- *Termasuk seluruh pembaruan `v1.4.5`:* Shadow bubble chat PiP dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi Canvas kelipatan `1 px`, rantai fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.
