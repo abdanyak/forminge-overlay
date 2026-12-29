@@ -160,6 +160,7 @@ export component CanvasPage inherits VerticalLayout {
             ToggleSwitch { checked <=> Bridge.cv-mlbb-vis; label: "MLBB"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-avatar-vis; label: "Avatar"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-music-vis; label: Bridge.is-en ? "Music" : "Musik"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-gifters-vis; label: "Gifters"; toggled => { Bridge.canvas-dirty = true; } }
         }
     }
 
@@ -208,9 +209,14 @@ export component CanvasPage inherits VerticalLayout {
                     wx: Bridge.cv-avatar-x; wy: Bridge.cv-avatar-y; ww: Bridge.cv-avatar-w; wh: Bridge.cv-avatar-h; ws: Bridge.cv-avatar-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-music-vis : CanvasWidgetBox {
-                    key: "music"; label: "♪ " + Bridge.music-cur-title + " (" + Bridge.music-queue-count + " queue)";
+                    key: "music"; label: "♪ " + Bridge.music-cur-title + " (" + Bridge.music-req-count + " req)";
                     box-bg: #18181BE8; box-fg: #FFFFFF;
                     wx: Bridge.cv-music-x; wy: Bridge.cv-music-y; ww: Bridge.cv-music-w; wh: Bridge.cv-music-h; ws: Bridge.cv-music-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gifters-vis : CanvasWidgetBox {
+                    key: "gifters"; label: "👑 TOP GIFTERS (" + Bridge.gifters-total-coins + ")";
+                    box-bg: #FEF3C7EE; box-fg: #09090B;
+                    wx: Bridge.cv-gifters-x; wy: Bridge.cv-gifters-y; ww: Bridge.cv-gifters-w; wh: Bridge.cv-gifters-h; ws: Bridge.cv-gifters-s; zoom: Bridge.canvas-zoom;
                 }
 
                 // Active Smart Magnetic Snap Guides

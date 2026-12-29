@@ -204,6 +204,11 @@ export component ThemesPage inherits VerticalLayout {
                 FieldLabel { text: Bridge.is-en ? "Music" : "Musik"; }
                 ComboBox { model: Bridge.theme-override-names; current-index <=> Bridge.ov-music-idx; }
             }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: "Gifters"; }
+                ComboBox { model: Bridge.theme-override-names; current-index <=> Bridge.ov-gifters-idx; }
+            }
         }
     }
 

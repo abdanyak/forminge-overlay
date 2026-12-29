@@ -74,7 +74,27 @@ export struct MusicQueueItemData {
     artist: string,
     duration: string,
     requested-by: string,
-    from-gift: bool,
+    is-request: bool,
+    boosted: bool,
+}
+
+export struct MusicSearchItemData {
+    video-id: string,
+    title: string,
+    artist: string,
+    duration: string,
+    duration-secs: int,
+    cover-url: string,
+}
+
+export struct GifterRowData {
+    rank: int,
+    user: string,
+    coins: string,
+    gifts: string,
+    last-gift: string,
+    ratio: float,
+    simulated: bool,
 }
 
 export struct ReportDayBarData {

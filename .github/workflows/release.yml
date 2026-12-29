@@ -101,13 +101,24 @@ jobs:
           New-Item -ItemType Directory -Force -Path "webview-out" | Out-Null
           $dest = "webview-out\Forminge.Overlay.WebView_${ver}_x64-setup.exe"
           Copy-Item -Path $found.FullName -Destination $dest -Force
+          $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLower()
           $size = (Get-Item $dest).Length
-          Write-Host "Built WebView2 $dest ($size bytes)"
+          $json = @{
+            version = $ver
+            installer = "Forminge.Overlay.WebView_${ver}_x64-setup.exe"
+            sha256 = $hash
+            size = $size
+            url = "https://github.com/abdanyak/forminge-overlay/releases/download/v${ver}/Forminge.Overlay.WebView_${ver}_x64-setup.exe"
+          } | ConvertTo-Json -Depth 3
+          Set-Content -Path "webview-out\latest-webview.json" -Value $json -Encoding utf8
+          Write-Host "Built WebView2 $dest ($size bytes, sha256=$hash)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: webview-release-assets
-          path: webview-out/Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe
+          path: |
+            webview-out/Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe
+            webview-out/latest-webview.json
 
   publish-release:
     needs: [meta, build-slint-windows, build-webview-windows]
@@ -131,10 +142,15 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - Logo **MLBB Master** transparan (`2_master.png`) + aturan bintang realistis **Warrior–Legend** (3/4/5★ per divisi & promosi otomatis).
-            - **26 logo rank Valorant PNG resmi** tertanam offline (`0` Unranked–Radiant).
-            - Hapus tombol `MLBB` pada kartu tema; `Pakai Semua` menyeragamkan seluruh overlay tanpa belang-belang.
-            - Optimasi memori (Slint software renderer, stack Tokio 512 KB, cache emblem terbatas, argumen hemat RAM WebView2).
+            - **Built-in Music Player** (clean-room `yt-dlp` + `rodio` / YouTube Web Player `/player`) — bisa putar musik tanpa buka Aeri asli; saat **Aeri asli** (`ws://127.0.0.1:26540`) aktif, otomatis sinkron & diberi prioritas penuh.
+            - **2 Antrean Terpisah**: `Request Queue` (prioritas utama) & `Playlist Queue` (rekomendasi), batas 10 baris terlihat + scroll, serta drag-to-reorder oleh Host (`▲`/`▼` di Slint).
+            - **Fix Pencarian Lagu YouTube** (mendukung format durasi titik Indonesia `"3.31"` / `"1.20.51"` untuk judul, artis, maupun link).
+            - **Command & Izin Baru**: `!req`/`!play` & `!skip` (6 kategori: Semua, Teman, Mod, Follower, Sub/SuperFan, **`Top Gift No.1`** — tanpa gift/coin), `!revoke`/`!remove`/`!cancel` & `;revoke`/`;remove`/`;cancel`, serta **`!up`/`;up`** khusus **`Top Gift No.1`**.
+            - **Layout Musik Jelas Berbeda**: `card`, `compact` (ringkas tanpa timestamp/antrean), dan `pill` (kapsul satu baris).
+            - **Halaman Baru: Record Gifter** + overlay `/overlay/gifters` (mode **Leaderboard** & **Running Text / Marquee**, 10 tema, Canvas Studio) yang otomatis menentukan pemegang **`Top Gift No.1`**.
+            - **Fix Popup PiP WebView2**: jendela PiP terpisah, clamping posisi layar, tombol `Pin / Klik Tembus` aman, status `PiP Terbuka / Tertutup`, dan pesan error nyata (bukan gagal diam-diam).
+            - **Fix Updater WebView2**: manifest terpisah **`latest-webview.json`** dengan verifikasi **SHA-256** & simpan installer ke folder `Downloads/` (`strip = false` & metadata PE lengkap).
+            - *Catatan jujur keamanan:* Installer ini **belum ditandatangani sertifikat EV/OV Authenticode berbayar**, sehingga Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`.
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
           prerelease: false
@@ -142,3 +158,4 @@ jobs:
             release-assets/Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe
             release-assets/Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe
             release-assets/latest.json
+            release-assets/latest-webview.json

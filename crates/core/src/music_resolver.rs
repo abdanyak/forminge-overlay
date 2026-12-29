@@ -192,17 +192,31 @@ fn pct_encode(s: &str) -> String {
 }
 
 pub fn parse_duration_text(text: &str) -> Option<u64> {
-    let parts: Vec<&str> = text.trim().split(':').collect();
+    let clean: String = text
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == ':' || *c == '.')
+        .collect();
+    if clean.is_empty() {
+        return None;
+    }
+    let parts: Vec<&str> = clean.split([':', '.']).filter(|s| !s.is_empty()).collect();
     match parts.as_slice() {
         [m, s] => {
             let mins = m.parse::<u64>().ok()?;
             let secs = s.parse::<u64>().ok()?;
+            if secs >= 60 {
+                return None;
+            }
             Some(mins * 60 + secs)
         }
         [h, m, s] => {
             let hrs = h.parse::<u64>().ok()?;
             let mins = m.parse::<u64>().ok()?;
             let secs = s.parse::<u64>().ok()?;
+            if mins >= 60 || secs >= 60 {
+                return None;
+            }
             Some(hrs * 3600 + mins * 60 + secs)
         }
         _ => None,
@@ -231,9 +245,24 @@ fn extract_text_node(v: &Value) -> Option<String> {
     None
 }
 
+fn is_live_badge(vr: &Value) -> bool {
+    if let Some(badges) = vr.get("badges").and_then(Value::as_array) {
+        for b in badges {
+            let lbl = b
+                .pointer("/metadataBadgeRenderer/style")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if lbl.contains("LIVE") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn parse_video_renderer(vr: &Value, max_duration_secs: u64) -> Option<ResolvedTrack> {
     let id = vr.get("videoId").and_then(Value::as_str)?;
-    if !is_valid_video_id(id) {
+    if !is_valid_video_id(id) || is_live_badge(vr) {
         return None;
     }
     let duration_secs = vr
@@ -241,7 +270,6 @@ fn parse_video_renderer(vr: &Value, max_duration_secs: u64) -> Option<ResolvedTr
         .and_then(extract_text_node)
         .and_then(|s| parse_duration_text(&s));
 
-    // Skip livestreams / overly long compilations when a duration cap is configured
     if max_duration_secs > 0 {
         match duration_secs {
             Some(d) if d > max_duration_secs => return None,
@@ -279,38 +307,70 @@ fn parse_video_renderer(vr: &Value, max_duration_secs: u64) -> Option<ResolvedTr
     })
 }
 
-fn find_video_renderer_recursive(v: &Value, max_duration_secs: u64, depth: usize) -> Option<ResolvedTrack> {
-    if depth > 16 {
-        return None;
+fn collect_video_renderers_recursive(
+    v: &Value,
+    max_duration_secs: u64,
+    depth: usize,
+    out: &mut Vec<ResolvedTrack>,
+    limit: usize,
+) {
+    if depth > 18 || out.len() >= limit {
+        return;
     }
     match v {
         Value::Object(map) => {
             if let Some(vr) = map.get("videoRenderer") {
                 if let Some(track) = parse_video_renderer(vr, max_duration_secs) {
-                    return Some(track);
+                    if !out.iter().any(|x| x.video_id == track.video_id) {
+                        out.push(track);
+                        if out.len() >= limit {
+                            return;
+                        }
+                    }
                 }
             }
             for child in map.values() {
-                if let Some(found) = find_video_renderer_recursive(child, max_duration_secs, depth + 1) {
-                    return Some(found);
+                collect_video_renderers_recursive(child, max_duration_secs, depth + 1, out, limit);
+                if out.len() >= limit {
+                    return;
                 }
             }
         }
         Value::Array(arr) => {
             for item in arr {
-                if let Some(found) = find_video_renderer_recursive(item, max_duration_secs, depth + 1) {
-                    return Some(found);
+                collect_video_renderers_recursive(item, max_duration_secs, depth + 1, out, limit);
+                if out.len() >= limit {
+                    return;
                 }
             }
         }
         _ => {}
     }
-    None
+}
+
+pub fn parse_innertube_search_results(body: &str, max_duration_secs: u64, limit: usize) -> Vec<ResolvedTrack> {
+    let Ok(val) = serde_json::from_str::<Value>(body) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    collect_video_renderers_recursive(&val, max_duration_secs, 0, &mut out, limit);
+    out
 }
 
 pub fn parse_innertube_search_json(body: &str, max_duration_secs: u64) -> Option<ResolvedTrack> {
-    let val: Value = serde_json::from_str(body).ok()?;
-    find_video_renderer_recursive(&val, max_duration_secs, 0)
+    let results = parse_innertube_search_results(body, max_duration_secs, 8);
+    if results.is_empty() {
+        return None;
+    }
+    results
+        .iter()
+        .find(|t| {
+            let low = t.title.to_ascii_lowercase();
+            (low.contains("official audio") || low.contains("official music video"))
+                && t.duration_secs.is_none_or(|d| d <= 600)
+        })
+        .cloned()
+        .or_else(|| results.into_iter().next())
 }
 
 pub fn extract_yt_initial_data(html: &str) -> Option<&str> {
@@ -488,11 +548,13 @@ async fn resolve_spotify_metadata(
     Ok((title, artist, cover))
 }
 
-async fn search_youtube(
+pub async fn search_youtube_candidates(
     client: &reqwest::Client,
     query: &str,
     max_duration_secs: u64,
-) -> Result<ResolvedTrack, String> {
+    limit: usize,
+) -> Result<Vec<ResolvedTrack>, String> {
+    let cap = limit.clamp(1, 12);
     // Primary: InnerTube JSON search (videos only via params="EgIQAQ==")
     let body = serde_json::json!({
         "context": {
@@ -518,8 +580,9 @@ async fn search_youtube(
     {
         if resp.status().is_success() {
             if let Some(text) = read_body_limited(resp, MAX_HTML_BYTES).await {
-                if let Some(track) = parse_innertube_search_json(&text, max_duration_secs) {
-                    return Ok(track);
+                let items = parse_innertube_search_results(&text, max_duration_secs, cap);
+                if !items.is_empty() {
+                    return Ok(items);
                 }
             }
         }
@@ -546,8 +609,30 @@ async fn search_youtube(
         .ok_or_else(|| "Respons pencarian YouTube kosong.".to_string())?;
     let json_slice = extract_yt_initial_data(&html)
         .ok_or_else(|| "Hasil pencarian YouTube tidak ditemukan.".to_string())?;
-    parse_innertube_search_json(json_slice, max_duration_secs)
-        .ok_or_else(|| format!("Lagu \"{query}\" tidak ditemukan atau melebihi batas durasi."))
+    let items = parse_innertube_search_results(json_slice, max_duration_secs, cap);
+    if items.is_empty() {
+        Err(format!("Lagu \"{query}\" tidak ditemukan atau melebihi batas durasi."))
+    } else {
+        Ok(items)
+    }
+}
+
+async fn search_youtube(
+    client: &reqwest::Client,
+    query: &str,
+    max_duration_secs: u64,
+) -> Result<ResolvedTrack, String> {
+    let items = search_youtube_candidates(client, query, max_duration_secs, 8).await?;
+    items
+        .iter()
+        .find(|t| {
+            let low = t.title.to_ascii_lowercase();
+            (low.contains("official audio") || low.contains("official music video"))
+                && t.duration_secs.is_none_or(|d| d <= 600)
+        })
+        .cloned()
+        .or_else(|| items.into_iter().next())
+        .ok_or_else(|| format!("Lagu \"{query}\" tidak ditemukan."))
 }
 
 pub async fn resolve_request_query(
@@ -722,5 +807,15 @@ mod tests {
         assert_eq!(track.artist, "Hindia");
         assert_eq!(track.duration_secs, Some(194));
         assert!(parse_innertube_search_json(json, 120).is_none());
+    }
+
+    #[test]
+    fn parses_indonesian_dot_and_colon_durations() {
+        assert_eq!(parse_duration_text("3:31"), Some(211));
+        assert_eq!(parse_duration_text("3.31"), Some(211));
+        assert_eq!(parse_duration_text("1.20.51"), Some(4851));
+        assert_eq!(parse_duration_text("4.72"), None);
+        assert_eq!(parse_duration_text("1.65.10"), None);
+        assert_eq!(parse_duration_text(""), None);
     }
 }

@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="id" data-theme="flork-mono">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Record Gifter Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: var(--fm-font, 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif);
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 16px;
+    }
+    body.tight .stage { padding: 0; justify-content: flex-start; }
+
+    .widget-shell {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      min-width: 0;
+    }
+    body.tight .widget-shell { max-width: 100%; }
+
+    .widget {
+      position: relative;
+      width: 100%;
+      padding: 14px 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      color: var(--fm-text, #111111);
+      background: var(--fm-card-bg, var(--fm-bg, #ffffff));
+      border: var(--fm-border-w, 2.5px) solid var(--fm-border, #111111);
+      border-radius: var(--fm-radius, 12px);
+      box-shadow: var(--fm-shadow, 5px 5px 0 #111111);
+      backdrop-filter: var(--fm-backdrop, none);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    body.tight .widget { box-shadow: none; }
+    .hud-rail, .sparkle-corner, .eva-tape, .yami-rift { display: none; }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .title {
+      font-size: 0.72em;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .total-pill {
+      font-size: 0.6em;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--fm-badge-bg, #111111);
+      color: var(--fm-badge-color, #ffffff);
+      white-space: nowrap;
+    }
+
+    .board { display: flex; flex-direction: column; gap: 6px; }
+    .row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--fm-pill-bg, rgba(0,0,0,0.04));
+      overflow: hidden;
+    }
+    .row.is-top1 {
+      border: 1.5px solid var(--fm-accent, #111111);
+      background: var(--fm-pill-bg, rgba(245, 200, 75, 0.16));
+    }
+    .row-bar {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0%;
+      background: var(--fm-bar-grad, rgba(0,0,0,0.07));
+      opacity: 0.2;
+      pointer-events: none;
+    }
+    .rank {
+      position: relative;
+      width: 24px;
+      font-size: 0.7em;
+      font-weight: 900;
+      color: var(--fm-accent, #111111);
+      flex-shrink: 0;
+      text-align: center;
+    }
+    .info {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .name {
+      font-size: 0.8em;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta {
+      font-size: 0.58em;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .coins {
+      position: relative;
+      font-size: 0.78em;
+      font-weight: 900;
+      color: var(--fm-accent, #111111);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .empty {
+      font-size: 0.7em;
+      color: var(--fm-muted, rgba(17,17,17,0.65));
+      font-style: italic;
+      padding: 6px 2px;
+    }
+
+    /* Running Text / Marquee Mode */
+    .widget.mode-marquee {
+      padding: 9px 14px;
+      gap: 0;
+    }
+    .widget.mode-marquee .head,
+    .widget.mode-marquee .board { display: none; }
+    .marquee-wrap {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+      width: 100%;
+    }
+    .widget.mode-marquee .marquee-wrap { display: flex; }
+    .marquee-tag {
+      font-size: 0.6em;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--fm-badge-bg, #111111);
+      color: var(--fm-badge-color, #ffffff);
+      flex-shrink: 0;
+    }
+    .marquee-viewport {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+    }
+    .marquee-track {
+      display: inline-block;
+      padding-left: 100%;
+      font-size: 0.8em;
+      font-weight: 800;
+      animation: fmScroll var(--marquee-dur, 22s) linear infinite;
+    }
+    @keyframes fmScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* =====================================================================
+       DISTINCT PER-THEME ARCHITECTURES (10 THEMES)
+       ===================================================================== */
+    [data-theme="neon-cyber"] .widget-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 55%, #e879f9 100%);
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+    [data-theme="neon-cyber"] .widget {
+      border: 0; border-radius: 0; box-shadow: none;
+      clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+      background: repeating-linear-gradient(0deg, rgba(34,211,238,0.04) 0 1px, transparent 1px 3px), var(--fm-card-bg, rgba(7,11,24,0.96));
+    }
+    [data-theme="neon-cyber"] .hud-rail { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #22d3ee, #e879f9); }
+    [data-theme="neon-cyber"] .row { border-radius: 0; border-left: 2px solid #22d3ee; }
+
+    [data-theme="pastel-anime"] .widget {
+      background: linear-gradient(155deg, var(--fm-card-bg, #fff4f8) 0%, #f3e8ff 100%);
+      outline: 1.5px dashed rgba(236,72,153,0.36);
+      outline-offset: -6px;
+      padding-top: 20px;
+    }
+    [data-theme="pastel-anime"] .sparkle-corner {
+      display: block; position: absolute; top: 6px; right: 16px;
+      font-size: 0.56em; line-height: 1; color: #ec4899; opacity: 0.72; pointer-events: none;
+    }
+    [data-theme="pastel-anime"] .widget.mode-marquee .sparkle-corner { display: none; }
+
+    [data-theme="manga-shonen"] .widget { border: 3px solid #0a0a0a; border-radius: 0; box-shadow: 6px 6px 0 #dc2626; }
+    [data-theme="manga-shonen"] .row { border-radius: 0; border: 1.5px solid #0a0a0a; }
+
+    [data-theme="eva-mecha"] .widget { border: 2px solid #84cc16; border-radius: 0; }
+    [data-theme="eva-mecha"] .eva-tape {
+      display: block; position: absolute; left: 0; top: 0; right: 0; height: 4px;
+      background: repeating-linear-gradient(-45deg, #f97316 0 8px, #090612 8px 14px);
+    }
+
+    [data-theme="ghibli-botanical"] .widget {
+      border: 2px solid #5f7f67; outline: 1px solid rgba(176,137,70,0.45); outline-offset: -5px;
+    }
+
+    [data-theme="bc-asta"] .widget-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #dc2626 0%, #7f1d1d 48%, #ef4444 100%);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    }
+    [data-theme="bc-asta"] .widget {
+      border: 0; border-radius: 0; box-shadow: none; padding-left: 20px;
+      clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px));
+      background: repeating-linear-gradient(-32deg, rgba(220,38,38,0.08) 0 2px, transparent 2px 14px), linear-gradient(135deg, var(--fm-card-bg, #141114) 0%, #090608 100%);
+    }
+    [data-theme="bc-asta"] .hud-rail { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #dc2626, #7f1d1d); }
+
+    [data-theme="bc-yuno"] .widget { border: 2px solid #10b981; box-shadow: 0 8px 22px rgba(16,185,129,0.22), 0 0 0 1px rgba(212,175,55,0.45); }
+    [data-theme="bc-yami"] .widget { border: 2px solid #eab308; border-radius: 2px; }
+    [data-theme="bc-yami"] .yami-rift { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #eab308, #9333ea, #eab308); }
+
+    [data-theme="transparent-minimal"] .widget {
+      background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 6px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95);
+    }
+    [data-theme="transparent-minimal"] .row { background: rgba(0,0,0,0.28); }
+    [data-theme="transparent-minimal"] .total-pill,
+    [data-theme="transparent-minimal"] .marquee-tag { background: rgba(0,0,0,0.45); color: #f5c84b; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="widget-shell" id="shell">
+      <div class="widget" id="widget">
+        <div class="hud-rail"></div>
+        <div class="eva-tape"></div>
+        <div class="yami-rift"></div>
+        <div class="sparkle-corner">✦ 🎁</div>
+
+        <div class="head">
+          <div class="title" id="titleTxt">👑 TOP GIFTERS</div>
+          <span class="total-pill" id="totalPill">0 koin</span>
+        </div>
+        <div class="board" id="board">
+          <div class="empty">Belum ada gift masuk</div>
+        </div>
+
+        <div class="marquee-wrap">
+          <span class="marquee-tag" id="marqueeTag">TOP GIFTERS</span>
+          <div class="marquee-viewport">
+            <div class="marquee-track" id="marqueeTrack">Belum ada gift tercatat...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const tight = params.get('tight') === '1';
+    if (tight) document.body.classList.add('tight');
+
+    const shell = document.getElementById('shell');
+    const widget = document.getElementById('widget');
+    const titleTxt = document.getElementById('titleTxt');
+    const totalPill = document.getElementById('totalPill');
+    const board = document.getElementById('board');
+    const marqueeTag = document.getElementById('marqueeTag');
+    const marqueeTrack = document.getElementById('marqueeTrack');
+
+    let cfg = null;
+    let data = { leaderboard: [], total_coins_all: 0, total_gifts_all: 0 };
+
+    function fmtNum(n) {
+      return Math.floor(Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function reportHeight() {
+      if (!tight) return;
+      const h = Math.ceil(shell.getBoundingClientRect().height);
+      if (h > 0 && window.parent && window.parent !== window) {
+        window.parent.postMessage({ source: 'forminge-overlay', widget: 'gifters', h }, '*');
+      }
+    }
+
+    function applyConfig(c) {
+      cfg = c || {};
+      const t = Forminge.resolveTheme(cfg, 'gifters');
+      Forminge.applyThemeVars(t);
+      const g = cfg.gifters || {};
+
+      widget.style.fontSize = (Number(g.font_size) || 18) + 'px';
+      const mode = params.get('mode') || g.mode || 'leaderboard';
+      widget.classList.toggle('mode-marquee', mode === 'marquee');
+      widget.style.setProperty('--marquee-dur', Math.max(10, Math.min(60, Number(g.marquee_speed_secs) || 22)) + 's');
+
+      if (t.id === 'transparent-minimal') {
+        widget.style.removeProperty('--fm-card-bg');
+        widget.style.removeProperty('color');
+        widget.style.removeProperty('border-color');
+        widget.style.removeProperty('border-radius');
+      } else {
+        const bgRes = Forminge.resolveColor(g.bg_color, t.bg, '#ffffff', t.id);
+        const txtRes = Forminge.resolveColor(g.text_color, t.text, '#111111', t.id);
+        const accRes = Forminge.resolveColor(g.accent_color, t.accent, '#111111', t.id);
+        const op = typeof g.bg_opacity === 'number' ? g.bg_opacity : 0.96;
+        widget.style.setProperty('--fm-card-bg', Forminge.hexToRgba(bgRes.hex, op));
+        widget.style.setProperty('--fm-text', txtRes.hex);
+        if (accRes.custom) widget.style.setProperty('--fm-accent', accRes.hex);
+        if (typeof g.border_radius === 'number' && !['neon-cyber', 'manga-shonen', 'eva-mecha', 'bc-asta'].includes(t.id)) {
+          widget.style.borderRadius = g.border_radius + 'px';
+        }
+      }
+      render();
+    }
+
+    function render() {
+      const g = (cfg && cfg.gifters) || {};
+      const title = g.title || 'TOP GIFTERS';
+      titleTxt.textContent = '👑 ' + title;
+      marqueeTag.textContent = title;
+      totalPill.textContent = fmtNum(data.total_coins_all) + ' koin';
+
+      const list = Array.isArray(data.leaderboard) ? data.leaderboard : [];
+      const limit = Math.max(1, Math.min(20, Number(g.visible_count) || 5));
+      const shown = list.slice(0, limit);
+      const maxCoins = shown[0] ? Math.max(1, Number(shown[0].total_coins) || 1) : 1;
+
+      board.innerHTML = '';
+      if (shown.length === 0) {
+        const e = document.createElement('div');
+        e.className = 'empty';
+        e.textContent = 'Belum ada gift masuk';
+        board.appendChild(e);
+        marqueeTrack.textContent = `${title}: Belum ada gift tercatat • Kirim gift untuk masuk peringkat #1!`;
+      } else {
+        const parts = [];
+        shown.forEach((item, i) => {
+          const row = document.createElement('div');
+          row.className = 'row' + (i === 0 ? ' is-top1' : '');
+
+          const bar = document.createElement('div');
+          bar.className = 'row-bar';
+          bar.style.width = Math.min(100, Math.round((Number(item.total_coins) / maxCoins) * 100)) + '%';
+
+          const rank = document.createElement('span');
+          rank.className = 'rank';
+          rank.textContent = i === 0 ? '👑' : `#${i + 1}`;
+
+          const info = document.createElement('div');
+          info.className = 'info';
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = item.user;
+          info.appendChild(name);
+
+          const metaBits = [];
+          if (g.show_gift_count !== false) metaBits.push(`${fmtNum(item.total_gifts)} gift`);
+          if (g.show_last_gift !== false && item.last_gift_name) metaBits.push(item.last_gift_name);
+          if (metaBits.length > 0) {
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.textContent = metaBits.join(' • ');
+            info.appendChild(meta);
+          }
+
+          const coins = document.createElement('span');
+          coins.className = 'coins';
+          coins.textContent = `${fmtNum(item.total_coins)} 🪙`;
+
+          row.appendChild(bar);
+          row.appendChild(rank);
+          row.appendChild(info);
+          row.appendChild(coins);
+          board.appendChild(row);
+
+          parts.push(`${i === 0 ? '👑 #1' : '#' + (i + 1)} ${item.user}: ${fmtNum(item.total_coins)} koin`);
+        });
+        marqueeTrack.textContent = parts.join('   •   ') + '   •   TOTAL: ' + fmtNum(data.total_coins_all) + ' koin';
+      }
+      requestAnimationFrame(reportHeight);
+    }
+
+    if (params.get('preview') === '1') {
+      data = {
+        total_coins_all: 14250,
+        total_gifts_all: 42,
+        leaderboard: [
+          { user: 'SultanValo', total_coins: 8500, total_gifts: 14, last_gift_name: 'Galaxy' },
+          { user: 'NadiaChan', total_coins: 3200, total_gifts: 12, last_gift_name: 'Hand Heart' },
+          { user: 'RizkyGaming', total_coins: 1650, total_gifts: 9, last_gift_name: 'Doughnut' },
+          { user: 'DimasFPS', total_coins: 900, total_gifts: 7, last_gift_name: 'Rose' },
+        ],
+      };
+      applyConfig({
+        themes: { global: params.get('theme') || 'flork-mono' },
+        gifters: { mode: params.get('mode') || 'leaderboard' },
+      });
+    } else {
+      Forminge.connectWS({
+        onMessage(type, payload) {
+          if (type === 'snapshot' && payload.config) applyConfig(payload.config);
+          else if (type === 'config_updated') applyConfig(payload);
+          else if (type === 'gifters') { data = payload; render(); }
+        }
+      });
+    }
+  </script>
+</body>
+</html>

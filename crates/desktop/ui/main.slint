@@ -16,6 +16,7 @@ import { AvatarPage } from "pages/avatar.slint";
 import { ValorantPage } from "pages/valorant.slint";
 import { MlbbPage } from "pages/mlbb.slint";
 import { MusicPage } from "pages/music.slint";
+import { GiftersPage } from "pages/gifters.slint";
 import { CanvasPage } from "pages/canvas.slint";
 import { VoicePage } from "pages/voice.slint";
 import { SimulatorPage } from "pages/simulator.slint";
@@ -30,14 +31,14 @@ export component AppWindow inherits Window {
     default-font-family: "Plus Jakarta Sans";
     preferred-width: 1320px;
     preferred-height: 840px;
-    min-width: 1020px;
-    min-height: 660px;
+    min-width: 960px;
+    min-height: 640px;
     background: Palette.bg;
 
     HorizontalLayout {
-        // Modern Monochrome Flork Sidebar
+        // Modern Monochrome Flork Sidebar (compact 218px)
         Rectangle {
-            width: 244px;
+            width: 218px;
             background: Palette.surface;
             border-width: 0px;
 
@@ -51,26 +52,26 @@ export component AppWindow inherits Window {
             }
 
             VerticalLayout {
-                padding: 16px;
-                spacing: 4px;
+                padding: 12px;
+                spacing: 3px;
 
                 // Brand header with Flork "For" logo
                 HorizontalLayout {
-                    spacing: 11px;
-                    padding-bottom: 12px;
+                    spacing: 9px;
+                    padding-bottom: 10px;
                     alignment: start;
 
                     Rectangle {
-                        width: 40px;
-                        height: 40px;
-                        border-radius: 10px;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 9px;
                         clip: true;
                         border-width: 1px;
                         border-color: Palette.border;
                         Image {
                             source: @image-url("images/logo.png");
-                            width: 40px;
-                            height: 40px;
+                            width: 36px;
+                            height: 36px;
                             image-fit: cover;
                         }
                     }
@@ -80,13 +81,13 @@ export component AppWindow inherits Window {
                         spacing: 1px;
                         Text {
                             text: "FORMINGE";
-                            font-size: 14.5px;
+                            font-size: 13.5px;
                             font-weight: 800;
                             color: Palette.ink;
                         }
                         Text {
                             text: "SLINT • v" + Bridge.app-version;
-                            font-size: 10.5px;
+                            font-size: 10px;
                             font-weight: 600;
                             color: Palette.muted;
                         }
@@ -94,7 +95,7 @@ export component AppWindow inherits Window {
                 }
 
                 Rectangle { height: 1px; background: Palette.border; }
-                Rectangle { height: 6px; }
+                Rectangle { height: 4px; }
 
                 NavItem {
                     text: Bridge.is-en ? "Dashboard" : "Ringkasan";
@@ -119,6 +120,12 @@ export component AppWindow inherits Window {
                     active: Bridge.active-page == 3;
                     icon-commands: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0";
                     clicked => { Bridge.active-page = 3; }
+                }
+                NavItem {
+                    text: "Record Gifter";
+                    active: Bridge.active-page == 12;
+                    icon-commands: "M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z";
+                    clicked => { Bridge.active-page = 12; }
                 }
                 NavItem {
                     text: "Reactive Avatar";
@@ -303,6 +310,7 @@ export component AppWindow inherits Window {
                     if Bridge.active-page == 9 : SimulatorPage { width: parent.width; }
                     if Bridge.active-page == 10 : SettingsPage { width: parent.width; }
                     if Bridge.active-page == 11 : MusicPage { width: parent.width; }
+                    if Bridge.active-page == 12 : GiftersPage { width: parent.width; }
                 }
             }
         }

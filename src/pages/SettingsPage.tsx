@@ -157,7 +157,12 @@ export function SettingsPage({ lang, version, config, onSaveConfig, notify }: Pr
 
           <div className="notice">
             {t(lang, 'set_current_ver')}: <strong className="input-mono">v{version}</strong>
-            {isTauri() ? ' · Desktop (Signed Tauri Updater)' : ' · Web / Server Mode'}
+            {isTauri() ? ' · WebView2 (SHA-256 Verified Downloader)' : ' · Web / Server Mode'}
+          </div>
+          <div className="notice warn" style={{ fontSize: 11.5 }}>
+            {lang === 'en'
+              ? 'Update installer downloads to your Downloads folder and verifies SHA-256 before launching. Because this open-source build is not EV/OV Authenticode signed, Windows SmartScreen/Defender may still show a warning on newly released builds.'
+              : 'Installer update diunduh ke folder Downloads dan dicek checksum SHA-256 sebelum dijalankan. Karena build open-source ini belum memiliki sertifikat Authenticode EV/OV berbayar, Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file .exe baru.'}
           </div>
 
           <div className="field">

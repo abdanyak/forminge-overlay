@@ -23,7 +23,7 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "gzip"] }
 piratetok-live-rs = "0.5"
 cpal = { version = "0.15", optional = true }
-rodio = { version = "0.19", optional = true, default-features = false, features = ["symphonia-mp3"] }
+rodio = { version = "0.19", optional = true, default-features = false, features = ["symphonia-mp3", "symphonia-aac", "symphonia-isomp4"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "fs"] }
 futures-util = "0.3"
@@ -35,6 +35,7 @@ chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 rand = "0.9"
 semver = "1"
+sha2 = "0.10"
 tokio-tungstenite = "0.29"
 
 [dev-dependencies]

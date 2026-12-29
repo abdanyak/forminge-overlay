@@ -2,6 +2,7 @@ import { Palette } from "theme.slint";
 
 export component Card inherits Rectangle {
     in property <length> pad: 18px;
+    min-width: 0px;
     background: Palette.surface;
     border-radius: 14px;
     border-width: 1px;
@@ -79,18 +80,18 @@ export component PrimaryBtn inherits Rectangle {
     callback clicked;
 
     height: 36px;
-    min-width: 84px;
+    min-width: 56px;
     border-radius: 9px;
     background: !root.enabled ? Palette.border : (ta.pressed ? #27272A : (ta.has-hover ? #18181B : Palette.ink));
     animate background { duration: 120ms; }
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: 11px;
+        padding-right: 11px;
         alignment: center;
         Text {
             text: root.text;
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 600;
             color: root.enabled ? #FFFFFF : Palette.muted;
             vertical-alignment: center;
@@ -111,7 +112,7 @@ export component SecondaryBtn inherits Rectangle {
     callback clicked;
 
     height: 36px;
-    min-width: 68px;
+    min-width: 44px;
     border-radius: 9px;
     border-width: 1px;
     border-color: root.active ? Palette.ink : (ta.has-hover ? Palette.ink-soft : Palette.border-strong);
@@ -119,17 +120,44 @@ export component SecondaryBtn inherits Rectangle {
     animate background, border-color { duration: 120ms; }
 
     HorizontalLayout {
-        padding-left: 13px;
-        padding-right: 13px;
+        padding-left: 10px;
+        padding-right: 10px;
         alignment: center;
         Text {
             text: root.text;
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 600;
             color: root.active ? #FFFFFF : Palette.ink-soft;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MiniBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> accent: false;
+    callback clicked;
+
+    width: 26px;
+    height: 24px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: root.accent ? #F59E0B : (ta.has-hover ? Palette.ink-soft : Palette.border-strong);
+    background: root.accent ? (ta.has-hover ? #FDE68A : #FEF3C7) : (ta.pressed ? Palette.border : (ta.has-hover ? Palette.surface-hover : Palette.surface));
+
+    Text {
+        text: root.text;
+        font-size: 11px;
+        font-weight: 700;
+        color: root.accent ? Palette.amber-text : Palette.ink-soft;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 
     ta := TouchArea {

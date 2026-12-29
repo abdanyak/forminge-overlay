@@ -1,10 +1,10 @@
-import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData, MusicQueueItemData, ReportDayBarData } from "theme.slint";
+import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData, MusicQueueItemData, MusicSearchItemData, GifterRowData, ReportDayBarData } from "theme.slint";
 
 export global Bridge {
     // Navigation & global chrome
-    in-out property <int> active-page: 0; // 0..=11
+    in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.3.0";
+    in-out property <string> app-version: "1.4.0";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -55,7 +55,10 @@ export global Bridge {
     in-out property <[AlertRuleData]> alert-rules: [];
     in-out property <[CustomGiftData]> custom-gifts: [];
     in-out property <[ChatLineData]> chat-feed: [];
-    in-out property <[MusicQueueItemData]> music-queue: [];
+    in-out property <[MusicQueueItemData]> music-request-queue: [];
+    in-out property <[MusicQueueItemData]> music-playlist-queue: [];
+    in-out property <[MusicSearchItemData]> music-search-results: [];
+    in-out property <[GifterRowData]> gifters-rows: [];
     in-out property <[string]> gift-dropdown-items: [];
     in-out property <[string]> mic-devices: [];
     in-out property <[string]> output-devices: [];
@@ -68,6 +71,7 @@ export global Bridge {
     in-out property <int> ov-valorant-idx: 0;
     in-out property <int> ov-mlbb-idx: 0;
     in-out property <int> ov-music-idx: 0;
+    in-out property <int> ov-gifters-idx: 0;
 
     // Likes config
     in-out property <string> likes-title: "LIKE GOAL";
@@ -254,55 +258,97 @@ export global Bridge {
     in-out property <float> cv-music-h: 248;
     in-out property <float> cv-music-s: 1.0;
 
+    in-out property <bool> cv-gifters-vis: false;
+    in-out property <float> cv-gifters-x: 1448;
+    in-out property <float> cv-gifters-y: 220;
+    in-out property <float> cv-gifters-w: 440;
+    in-out property <float> cv-gifters-h: 260;
+    in-out property <float> cv-gifters-s: 1.0;
+
     in-out property <string> cv-sel-x: "32";
     in-out property <string> cv-sel-y: "744";
     in-out property <string> cv-sel-w: "460";
     in-out property <string> cv-sel-h: "152";
     in-out property <float> cv-sel-scale: 1.0;
 
-    // Music & Aeri state & config
+    // Record Gifter state & config
+    in-out property <string> gifters-top1-name: "";
+    in-out property <string> gifters-top1-coins: "0";
+    in-out property <string> gifters-total-users: "0";
+    in-out property <string> gifters-total-coins: "0";
+    in-out property <string> gifters-total-gifts: "0";
+    in-out property <string> gifters-title: "TOP GIFTERS";
+    in-out property <int> gifters-mode-idx: 0; // 0=Leaderboard, 1=Running Text
+    in-out property <int> gifters-visible-count: 5;
+    in-out property <int> gifters-speed: 22;
+    in-out property <bool> gifters-show-count: true;
+    in-out property <bool> gifters-show-last: true;
+    in-out property <string> gifters-add-user: "";
+    in-out property <string> gifters-add-coins: "100";
+    in-out property <string> gifters-add-gift: "Rose";
+
+    // Music, Built-in Player & Aeri state & config
     in-out property <bool> music-enabled: false;
+    in-out property <bool> music-builtin-enabled: true;
     in-out property <bool> music-requests-enabled: true;
     in-out property <string> music-aeri-url: "ws://127.0.0.1:26540";
     in-out property <string> music-status-key: "disabled"; // disabled|connecting|connected|error
     in-out property <string> music-status-label: "NONAKTIF";
+    in-out property <string> music-player-source: "idle"; // idle|aeri|builtin|web
+    in-out property <bool> music-ytdlp-available: false;
+    in-out property <string> music-ytdlp-status: "missing";
+    in-out property <string> music-top-gifter: "";
+    in-out property <float> music-volume: 0.8;
     in-out property <string> music-error: "";
     in-out property <string> music-feedback: "";
     in-out property <bool> music-feedback-err: false;
     in-out property <bool> music-playing: false;
     in-out property <string> music-cur-title: "Belum ada lagu diputar";
-    in-out property <string> music-cur-artist: "Buka Aeri & aktifkan Remote Control";
+    in-out property <string> music-cur-artist: "Cari lagu atau buka Aeri asli";
     in-out property <string> music-cur-requester: "";
     in-out property <string> music-time-pos: "0:00";
     in-out property <string> music-time-dur: "0:00";
     in-out property <float> music-progress: 0.0;
-    in-out property <string> music-queue-count: "0";
+    in-out property <string> music-req-count: "0";
+    in-out property <string> music-pl-count: "0";
     in-out property <string> music-total-requests: "0";
-    in-out property <string> music-gift-users: "0";
     in-out property <bool> music-has-cover: false;
     in-out property <image> music-cover-img;
 
     in-out property <string> music-req-input: "";
+    in-out property <bool> music-searching: false;
     in-out property <string> music-sim-user: "RizkyGaming";
-    in-out property <int> music-sim-role-idx: 0; // 0=Everyone,1=Follower,2=Friend,3=Sub/SF,4=Mod,5=Host
+    in-out property <int> music-sim-role-idx: 0; // 0=Everyone,1=Follower,2=Friend,3=Sub/SF,4=Mod,5=Top#1,6=Host
 
     in-out property <string> music-req-prefix: "!req";
     in-out property <string> music-skip-prefix: "!skip";
     in-out property <string> music-remove-prefix: "!remove";
+    in-out property <string> music-up-prefix: "!up";
     in-out property <bool> music-allow-everyone: true;
     in-out property <bool> music-allow-follower: true;
     in-out property <bool> music-allow-friend: true;
     in-out property <bool> music-allow-subscriber: true;
     in-out property <bool> music-allow-moderator: true;
-    in-out property <bool> music-allow-gift: false;
-    in-out property <string> music-gift-min-coins: "1";
-    in-out property <string> music-gift-required-name: "";
-    in-out property <bool> music-gift-consume: true;
+    in-out property <bool> music-allow-top-gifter: true;
 
-    in-out property <bool> music-skip-requester: true;
-    in-out property <bool> music-skip-mod: true;
-    in-out property <bool> music-skip-sub: false;
     in-out property <bool> music-skip-everyone: false;
+    in-out property <bool> music-skip-follower: false;
+    in-out property <bool> music-skip-friend: false;
+    in-out property <bool> music-skip-subscriber: false;
+    in-out property <bool> music-skip-moderator: true;
+    in-out property <bool> music-skip-top-gifter: true;
+    in-out property <bool> music-skip-requester: true;
+
+    in-out property <bool> music-revoke-everyone: false;
+    in-out property <bool> music-revoke-follower: false;
+    in-out property <bool> music-revoke-friend: false;
+    in-out property <bool> music-revoke-subscriber: false;
+    in-out property <bool> music-revoke-moderator: true;
+    in-out property <bool> music-revoke-top-gifter: true;
+    in-out property <bool> music-revoke-requester: true;
+
+    in-out property <bool> music-up-enabled: true;
+    in-out property <int> music-up-mode-idx: 0; // 0=Ke #1 (top), 1=Naik 1 (step)
 
     in-out property <string> music-cooldown: "15";
     in-out property <string> music-max-queue: "20";
@@ -434,12 +480,24 @@ export global Bridge {
 
     callback music-reconnect();
     callback music-control(string);
+    callback music-set-volume(float);
+    callback music-search-songs();
+    callback music-add-search-result(string, string, string, int, string, bool);
     callback music-queue-jump(int, string);
     callback music-queue-remove(int, string);
+    callback music-queue-move(int, int);
+    callback music-queue-up(int);
+    callback music-playlist-remove(int);
+    callback music-download-ytdlp();
+    callback music-open-web-player();
+    callback music-sync-skip-with-req();
     callback music-submit-request(bool); // bool = bypass_permissions (host add vs sim viewer)
-    callback music-grant-sim-gift();
-    callback music-clear-credits();
     callback save-music();
+
+    callback gifters-add-manual();
+    callback gifters-remove(string);
+    callback gifters-reset();
+    callback save-gifters();
 
     callback canvas-set-res(int);
     callback canvas-fit();

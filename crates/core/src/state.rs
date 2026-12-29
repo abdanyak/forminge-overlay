@@ -386,6 +386,7 @@ pub enum WsMessage {
     },
     Counters(SessionCounters),
     Reports(crate::reports::ReportsSummary),
+    Gifters(crate::gifters::GiftersSnapshot),
     PipLogUpdated(crate::config::PipLogConfig),
     SimStatus {
         running: bool,
@@ -405,6 +406,7 @@ pub struct AppContext {
     pub config: Arc<RwLock<AppConfig>>,
     pub state: Arc<RwLock<RuntimeState>>,
     pub reports: Arc<RwLock<crate::reports::ReportsStore>>,
+    pub gifters: Arc<RwLock<crate::gifters::GiftersStore>>,
     pub ws_tx: broadcast::Sender<WsMessage>,
     pub alert_tx: mpsc::Sender<AlertQueueCommand>,
     pub tiktok_stop_tx: Arc<RwLock<Option<watch::Sender<bool>>>>,
@@ -416,6 +418,7 @@ pub struct AppContext {
     pub aeri_cmd_tx: mpsc::Sender<crate::aeri::AeriCommand>,
     pub aeri_reload_tx: watch::Sender<u64>,
     pub music_tracker: Arc<RwLock<crate::music::MusicTracker>>,
+    pub music_player: crate::music_player::MusicPlayerHandle,
     pub http_client: reqwest::Client,
     pub tts_player: crate::tts_player::TtsPlayerHandle,
     session_dirty: Arc<std::sync::atomic::AtomicBool>,
@@ -432,8 +435,14 @@ impl AppContext {
         aeri_cmd_tx: mpsc::Sender<crate::aeri::AeriCommand>,
         aeri_reload_tx: watch::Sender<u64>,
     ) -> Self {
-        let state = RuntimeState::load_session(&data_dir);
+        let mut state = RuntimeState::load_session(&data_dir);
         let reports = crate::reports::ReportsStore::load_from_dir(&data_dir);
+        let gifters = crate::gifters::GiftersStore::load_from_dir(&data_dir);
+        let music_player = crate::music_player::MusicPlayerHandle::new(data_dir.clone());
+        let ps = music_player.snapshot();
+        state.music.ytdlp_available = ps.ytdlp_available;
+        state.music.ytdlp_status = ps.ytdlp_status;
+        state.music.top_gifter_name = gifters.top_gifter_no1().map(|g| g.user);
         let (ws_tx, _) = broadcast::channel(512);
         let http_client = reqwest::Client::builder()
             .user_agent(format!("FormingeOverlay/{}", APP_VERSION))
@@ -449,6 +458,7 @@ impl AppContext {
             config: Arc::new(RwLock::new(config)),
             state: Arc::new(RwLock::new(state)),
             reports: Arc::new(RwLock::new(reports)),
+            gifters: Arc::new(RwLock::new(gifters)),
             ws_tx,
             alert_tx,
             tiktok_stop_tx: Arc::new(RwLock::new(None)),
@@ -460,6 +470,7 @@ impl AppContext {
             aeri_cmd_tx,
             aeri_reload_tx,
             music_tracker: Arc::new(RwLock::new(crate::music::MusicTracker::default())),
+            music_player,
             http_client,
             tts_player,
             session_dirty: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -505,6 +516,16 @@ impl AppContext {
                 if let Some(summary) = report_summary {
                     ctx.broadcast(WsMessage::Reports(summary));
                 }
+                let gifters_dirty = {
+                    let mut g = ctx.gifters.write().await;
+                    if g.is_dirty() {
+                        g.save_to_dir(&ctx.data_dir);
+                        true
+                    } else {
+                        false
+                    }
+                };
+                let _ = gifters_dirty;
             }
         });
     }
@@ -690,26 +711,20 @@ impl AppContext {
         self.persist_session().await;
 
         if kind == AlertKind::Gift {
-            let music_cfg = self.config.read().await.music.clone();
-            if music_cfg.allow_gift && (diamonds > 0 || count > 0) {
-                let credit_users = {
-                    let mut tracker = self.music_tracker.write().await;
-                    tracker.add_gift_credit(
-                        &display_user,
-                        gift_name.as_deref(),
-                        diamonds,
-                        count,
-                        &music_cfg,
-                    );
-                    tracker.gift_credit_users_count()
-                };
-                let music_snap = {
-                    let mut s = self.state.write().await;
-                    s.music.gift_credit_users = credit_users;
-                    s.music.clone()
-                };
-                self.broadcast(WsMessage::Music(music_snap));
-            }
+            let (gifters_snap, top_name) = {
+                let mut g = self.gifters.write().await;
+                g.record_gift(&display_user, gift_name.as_deref(), diamonds, count, simulated);
+                let snap = g.snapshot(50);
+                let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+                (snap, top)
+            };
+            self.broadcast(WsMessage::Gifters(gifters_snap));
+            let music_snap = {
+                let mut s = self.state.write().await;
+                s.music.top_gifter_name = top_name;
+                s.music.clone()
+            };
+            self.broadcast(WsMessage::Music(music_snap));
         }
 
         if !alerts_enabled {
@@ -883,10 +898,13 @@ impl AppContext {
         };
 
         if let Some(cmd) = crate::music::parse_music_command(&clean_comment, &music_cfg) {
-            if music_cfg.enabled || simulated {
+            if music_cfg.enabled || music_cfg.builtin_player_enabled || simulated {
                 let c = self.clone();
                 let u = display_user.clone();
-                let r = roles.clone();
+                let mut r = roles.clone();
+                if self.gifters.read().await.is_top_gifter_no1(&u) {
+                    r.is_top_gifter = true;
+                }
                 tokio::spawn(async move {
                     match cmd {
                         crate::music::MusicChatCommand::Play { query } => {
@@ -898,6 +916,9 @@ impl AppContext {
                         crate::music::MusicChatCommand::Remove { index } => {
                             let _ = crate::aeri::handle_remove_command(&c, &u, &r, index, simulated, false).await;
                         }
+                        crate::music::MusicChatCommand::Up { index } => {
+                            let _ = crate::aeri::handle_up_command(&c, &u, &r, index, simulated, false).await;
+                        }
                     }
                 });
             }
@@ -906,7 +927,8 @@ impl AppContext {
         if tts_cfg.comment_tts_enabled {
             let min_len = tts_cfg.comment_tts_min_len.max(1) as usize;
             let pass_len = clean_comment.chars().count() >= min_len;
-            let pass_cmd = !tts_cfg.comment_tts_ignore_commands || !clean_comment.starts_with('!');
+            let pass_cmd = !tts_cfg.comment_tts_ignore_commands
+                || (!clean_comment.starts_with('!') && !clean_comment.starts_with(';'));
             if pass_len && pass_cmd {
                 let tpl = if tts_cfg.comment_tts_template.trim().is_empty() {
                     "{user} bilang: {comment}"

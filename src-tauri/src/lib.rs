@@ -7,7 +7,6 @@ use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_updater::UpdaterExt;
 use tokio::sync::RwLock;
 
 #[derive(Clone, Default)]
@@ -17,35 +16,79 @@ struct CoreHandle(Arc<RwLock<Option<AppContext>>>);
 struct UpdateInstallResult {
     available: bool,
     version: Option<String>,
+    installer_path: Option<String>,
+    sha256_verified: bool,
 }
 
+/// Edition-aware WebView2 updater using `latest-webview.json` + SHA-256 verification.
+/// Downloads the verified installer into user `Downloads` (reduces `%TEMP%` ML false positives
+/// in Defender), launches it, and exits the current app cleanly so files can be overwritten.
 #[tauri::command]
 async fn install_app_update(app: tauri::AppHandle) -> Result<UpdateInstallResult, String> {
-    tracing::info!("Updater: checking for updates...");
-    let updater = app.updater().map_err(|e| {
-        tracing::error!("Updater init failed: {e}");
-        format!("Updater init failed: {e}")
-    })?;
-    let Some(update) = updater.check().await.map_err(|e| {
-        tracing::error!("Update check failed: {e}");
-        format!("Update check failed: {e}")
-    })? else {
-        tracing::info!("Updater: already on latest version");
+    let ctx = {
+        let handle = app.state::<CoreHandle>();
+        let guard = handle.0.read().await;
+        guard
+            .clone()
+            .ok_or_else(|| "Engine internal belum siap. Coba lagi sebentar.".to_string())?
+    };
+
+    tracing::info!("WebView2 Updater: checking latest-webview.json via GitHub Releases...");
+    let info = forminge_core::updater::check_github_release_for(&ctx, "webview").await;
+    if let Some(err) = info.error {
+        return Err(err);
+    }
+    if !info.update_available {
         return Ok(UpdateInstallResult {
             available: false,
-            version: None,
+            version: info.latest_version,
+            installer_path: None,
+            sha256_verified: false,
         });
-    };
-    tracing::info!("Updater: downloading & installing v{}", update.version);
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|e| {
-            tracing::error!("Update install failed: {e}");
-            format!("Update install failed: {e}")
-        })?;
-    tracing::info!("Updater: restarting app");
-    app.restart();
+    }
+    let url = info
+        .installer_url
+        .ok_or_else(|| "URL installer WebView2 tidak ditemukan di rilis GitHub.".to_string())?;
+    let fname = info
+        .installer_name
+        .unwrap_or_else(|| "Forminge.Overlay.WebView_setup.exe".to_string());
+    let has_sha = info
+        .installer_sha256
+        .as_deref()
+        .is_some_and(|s| s.trim().len() == 64);
+
+    tracing::info!("WebView2 Updater: downloading {fname} (sha256={has_sha})");
+    let path = forminge_core::updater::download_installer_verified(
+        &ctx.http_client,
+        &url,
+        &fname,
+        info.installer_sha256.as_deref(),
+    )
+    .await?;
+
+    tracing::info!("WebView2 Updater: launching verified installer {}", path.display());
+    #[cfg(windows)]
+    {
+        std::process::Command::new(&path)
+            .spawn()
+            .map_err(|e| format!("Gagal menjalankan installer ({}): {e}", path.display()))?;
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            app_clone.exit(0);
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        tracing::info!("Downloaded verified installer to {}", path.display());
+    }
+
+    Ok(UpdateInstallResult {
+        available: true,
+        version: info.latest_version,
+        installer_path: Some(path.to_string_lossy().to_string()),
+        sha256_verified: has_sha,
+    })
 }
 
 #[tauri::command]
@@ -75,16 +118,53 @@ fn apply_pip_window_flags(win: &tauri::WebviewWindow, pinned: bool) {
     let _ = win.set_ignore_cursor_events(pinned);
 }
 
+fn clamp_pip_position(app: &tauri::AppHandle, raw_x: i32, raw_y: i32, w: u32, h: u32) -> (f64, f64) {
+    if let Ok(Some(mon)) = app.primary_monitor() {
+        let scale = mon.scale_factor();
+        let mw = (mon.size().width as f64 / scale).max(640.0);
+        let mh = (mon.size().height as f64 / scale).max(480.0);
+        let max_x = (mw - w as f64 - 16.0).max(16.0);
+        let max_y = (mh - h as f64 - 48.0).max(16.0);
+        let x = if raw_x <= 0 || raw_x as f64 > max_x {
+            max_x
+        } else {
+            raw_x as f64
+        };
+        let y = (raw_y as f64).clamp(16.0, max_y);
+        (x, y)
+    } else {
+        (
+            (raw_x as f64).clamp(16.0, 960.0),
+            (raw_y as f64).clamp(16.0, 520.0),
+        )
+    }
+}
+
+#[tauri::command]
+fn pip_log_is_open(app: tauri::AppHandle) -> bool {
+    app.get_webview_window("pip-log").is_some()
+}
+
 #[tauri::command]
 fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
     let data_dir = default_data_dir();
     let cfg = AppConfig::load_from_dir(&data_dir).pip_log;
+    let w = cfg.width.clamp(220, 900);
+    let h = cfg.height.clamp(160, 800);
+    let (px, py) = clamp_pip_position(&app, cfg.x, cfg.y, w, h);
+
     if let Some(existing) = app.get_webview_window("pip-log") {
+        let _ = existing.unminimize();
         let _ = existing.show();
+        let _ = existing.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(px, py)));
         apply_pip_window_flags(&existing, cfg.pinned);
         return Ok(());
     }
-    let win = WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html?view=pip-log".into()))
+
+    // Use clean WebviewUrl::App("index.html") + initialization_script instead of `?view=pip-log`
+    // because Tauri v2 asset protocol treats query strings inside App path as literal filenames!
+    let win = WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
+        .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
         .title("Forminge Log PiP")
         .decorations(false)
         .transparent(true)
@@ -92,26 +172,31 @@ fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
         .skip_taskbar(true)
         .shadow(false)
         .focused(false)
-        .inner_size(cfg.width.max(220) as f64, cfg.height.max(160) as f64)
-        .position(cfg.x as f64, cfg.y as f64)
+        .visible(true)
+        .inner_size(w as f64, h as f64)
+        .position(px, py)
         .build()
-        .map_err(|e| e.to_string())?;
-    apply_pip_window_flags(&win, cfg.pinned);
+        .map_err(|e| format!("Gagal membuka jendela PiP: {e}"))?;
+
+    // Never spawn stuck in click-through mode right on open if config had stale pinned state
+    apply_pip_window_flags(&win, false);
     Ok(())
 }
 
 #[tauri::command]
 fn pip_log_close(app: tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("pip-log") {
+        let _ = win.set_ignore_cursor_events(false);
         let _ = win.close();
     }
 }
 
 #[tauri::command]
 fn pip_log_set_pinned(app: tauri::AppHandle, pinned: bool) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("pip-log") {
-        apply_pip_window_flags(&win, pinned);
-    }
+    let win = app
+        .get_webview_window("pip-log")
+        .ok_or_else(|| "Buka Popup PiP terlebih dahulu sebelum mengunci!".to_string())?;
+    apply_pip_window_flags(&win, pinned);
     Ok(())
 }
 
@@ -139,6 +224,7 @@ pub fn run() {
             get_logs_info,
             open_logs_folder,
             get_server_port,
+            pip_log_is_open,
             pip_log_open,
             pip_log_close,
             pip_log_set_pinned
@@ -262,12 +348,27 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Only hide the main Studio window to System Tray; let pip-log close normally.
+            // Only hide the main Studio window to System Tray; let pip-log close and reset state cleanly.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
                     tracing::debug!("Main window hidden to system tray");
+                } else if window.label() == "pip-log" {
+                    let app = window.app_handle().clone();
+                    let handle = app.state::<CoreHandle>().inner().clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Some(ctx) = handle.0.read().await.clone() {
+                            let updated = {
+                                let mut cfg = ctx.config.write().await;
+                                cfg.pip_log.open = false;
+                                cfg.pip_log.pinned = false;
+                                let _ = cfg.save_to_dir(&ctx.data_dir);
+                                cfg.pip_log.clone()
+                            };
+                            ctx.broadcast(forminge_core::state::WsMessage::PipLogUpdated(updated));
+                        }
+                    });
                 }
             }
         })

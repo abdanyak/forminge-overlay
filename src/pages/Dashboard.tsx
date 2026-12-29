@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, closePipLogWindow, openPipLogWindow, overlayBaseUrl, setPipLogPinnedNative } from '../api';
+import { api, closePipLogWindow, isPipLogWindowOpen, isTauri, openPipLogWindow, overlayBaseUrl, setPipLogPinnedNative } from '../api';
 import { t } from '../i18n';
 import type { AppConfig, Language, ReportsSummary, RuntimeState } from '../types';
 
@@ -46,10 +46,19 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
   const pipOpacity = config.pip_log?.opacity ?? 0.78;
   const pipTransparent = config.pip_log?.transparent_bg ?? true;
   const [localOpacity, setLocalOpacity] = useState(pipOpacity);
+  const [pipOpenLive, setPipOpenLive] = useState(Boolean(config.pip_log?.open));
 
   useEffect(() => {
     setLocalOpacity(pipOpacity);
   }, [pipOpacity]);
+
+  useEffect(() => {
+    if (!isTauri()) {
+      setPipOpenLive(Boolean(config.pip_log?.open));
+      return;
+    }
+    void isPipLogWindowOpen().then((open) => setPipOpenLive(open));
+  }, [config.pip_log?.open]);
 
   const filteredEvents = useMemo(
     () => state.recent_events.filter((ev) => logFilter === 'all' || ev.kind.toLowerCase() === logFilter),
@@ -83,6 +92,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
   const overlayLinks = [
     { key: 'url_likes' as const, path: '/overlay/likes' },
     { key: 'url_alerts' as const, path: '/overlay/alerts' },
+    { key: 'url_gifters' as const, path: '/overlay/gifters' },
     { key: 'url_avatar' as const, path: '/overlay/avatar' },
     { key: 'url_valorant' as const, path: '/overlay/valorant' },
     { key: 'url_mlbb' as const, path: '/overlay/mlbb' },
@@ -432,107 +442,213 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
 
       <div className="grid-split">
         <div className="card stack">
-          <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
-            <div>
-              <div className="card-title">{t(lang, 'recent_feed_title')}</div>
-            </div>
-            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
-              <button
-                id="pip-log-open-btn"
-                className="btn btn-sm"
-                onClick={async () => {
-                  await api.updatePipLog({ open: true });
-                  await openPipLogWindow();
-                }}
-              >
-                {lang === 'en' ? 'Pop Out PiP' : 'Popup PiP'}
-              </button>
-              {pipPinned ? (
-                <button
-                  id="pip-log-unlock-btn"
-                  className="btn btn-sm btn-primary"
-                  onClick={async () => {
-                    await setPipLogPinnedNative(false);
-                    await api.updatePipLog({ pinned: false });
-                    notify(lang === 'en' ? 'PiP unlocked' : 'PiP dibuka kuncinya');
+            <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="card-title">{t(lang, 'recent_feed_title')}</div>
+                <span
+                  className="pill"
+                  style={{
+                    background: pipOpenLive ? '#dcfce7' : '#f4f4f5',
+                    color: pipOpenLive ? '#166534' : '#52525b',
+                    fontWeight: 700,
+                    fontSize: 10.5,
                   }}
                 >
-                  {lang === 'en' ? 'Unlock PiP' : 'Buka Kunci PiP'}
-                </button>
-              ) : (
+                  {pipOpenLive
+                    ? lang === 'en'
+                      ? 'PiP Open'
+                      : 'PiP Terbuka'
+                    : lang === 'en'
+                    ? 'PiP Closed'
+                    : 'PiP Tertutup'}
+                </span>
+              </div>
+              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
                 <button
-                  id="pip-log-pin-btn"
+                  id="pip-log-open-btn"
                   className="btn btn-sm"
                   onClick={async () => {
-                    await api.updatePipLog({ open: true, pinned: true });
-                    await setPipLogPinnedNative(true);
-                    notify(lang === 'en' ? 'PiP pinned (click-through)' : 'PiP dikunci (klik tembus)');
+                    try {
+                      await api.updatePipLog({ open: true });
+                      await openPipLogWindow();
+                      setPipOpenLive(true);
+                      notify(lang === 'en' ? 'PiP window opened' : 'Jendela PiP dibuka');
+                    } catch (err) {
+                      setPipOpenLive(false);
+                      notify(
+                        `${lang === 'en' ? 'Failed to open PiP' : 'Gagal membuka PiP'}: ${
+                          err instanceof Error ? err.message : String(err)
+                        }`
+                      );
+                    }
                   }}
                 >
-                  {lang === 'en' ? 'Pin / Fix PiP' : 'Pin / Klik Tembus'}
+                  {lang === 'en' ? 'Pop Out PiP' : 'Popup PiP'}
                 </button>
-              )}
-              <button
-                className="btn btn-sm"
-                onClick={async () => {
-                  await closePipLogWindow();
-                  await api.updatePipLog({ open: false, pinned: false });
-                }}
-              >
-                {lang === 'en' ? 'Close PiP' : 'Tutup PiP'}
-              </button>
-              <button
-                id="clear-events-btn"
-                className="btn btn-sm btn-danger"
-                onClick={async () => {
-                  await api.clearEvents();
-                  notify(t(lang, 'logs_cleared'));
-                }}
-              >
-                {t(lang, 'clear_logs')}
-              </button>
-              <button
-                className="btn btn-sm"
-                onClick={async () => {
-                  await api.resetCounters();
-                  await api.resetLikes();
-                  notify(t(lang, 'saved'));
-                }}
-              >
-                {t(lang, 'reset_counters')}
-              </button>
+                {pipPinned ? (
+                  <button
+                    id="pip-log-unlock-btn"
+                    className="btn btn-sm btn-primary"
+                    onClick={async () => {
+                      try {
+                        if (isTauri()) {
+                          await setPipLogPinnedNative(false);
+                        }
+                        await api.updatePipLog({ pinned: false });
+                        notify(lang === 'en' ? 'PiP unlocked' : 'PiP dibuka kuncinya');
+                      } catch (err) {
+                        await api.updatePipLog({ pinned: false }).catch(() => {});
+                        notify(
+                          `${lang === 'en' ? 'Failed to unlock PiP' : 'Gagal membuka kunci PiP'}: ${
+                            err instanceof Error ? err.message : String(err)
+                          }`
+                        );
+                      }
+                    }}
+                  >
+                    {lang === 'en' ? 'Unlock PiP' : 'Buka Kunci PiP'}
+                  </button>
+                ) : (
+                  <button
+                    id="pip-log-pin-btn"
+                    className="btn btn-sm"
+                    disabled={!pipOpenLive}
+                    title={
+                      !pipOpenLive
+                        ? lang === 'en'
+                          ? 'Open Pop Out PiP first'
+                          : 'Buka Popup PiP terlebih dahulu'
+                        : undefined
+                    }
+                    onClick={async () => {
+                      try {
+                        await setPipLogPinnedNative(true);
+                        await api.updatePipLog({ open: true, pinned: true });
+                        notify(lang === 'en' ? 'PiP pinned (click-through)' : 'PiP dikunci (klik tembus)');
+                      } catch (err) {
+                        notify(
+                          `${lang === 'en' ? 'Failed to pin PiP' : 'Gagal mengunci PiP'}: ${
+                            err instanceof Error ? err.message : String(err)
+                          }`
+                        );
+                      }
+                    }}
+                  >
+                    {lang === 'en' ? 'Pin / Fix PiP' : 'Pin / Klik Tembus'}
+                  </button>
+                )}
+                <button
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    try {
+                      if (isTauri()) {
+                        await setPipLogPinnedNative(false).catch(() => {});
+                        await closePipLogWindow();
+                      }
+                      await api.updatePipLog({ open: false, pinned: false });
+                      setPipOpenLive(false);
+                      notify(lang === 'en' ? 'PiP closed' : 'PiP ditutup');
+                    } catch (err) {
+                      notify(
+                        `${lang === 'en' ? 'Failed to close PiP' : 'Gagal menutup PiP'}: ${
+                          err instanceof Error ? err.message : String(err)
+                        }`
+                      );
+                    }
+                  }}
+                >
+                  {lang === 'en' ? 'Close PiP' : 'Tutup PiP'}
+                </button>
+                <button
+                  id="clear-events-btn"
+                  className="btn btn-sm btn-danger"
+                  onClick={async () => {
+                    await api.clearEvents();
+                    notify(t(lang, 'logs_cleared'));
+                  }}
+                >
+                  {t(lang, 'clear_logs')}
+                </button>
+                <button
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    await api.resetCounters();
+                    await api.resetLikes();
+                    notify(t(lang, 'saved'));
+                  }}
+                >
+                  {t(lang, 'reset_counters')}
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
-            <span style={{ color: '#71717a', fontWeight: 600 }}>
-              {lang === 'en' ? 'PiP Opacity:' : 'Opasitas PiP:'}
-            </span>
-            <input
-              type="range"
-              min={0.25}
-              max={1}
-              step={0.05}
-              value={localOpacity}
-              onChange={(e) => setLocalOpacity(Number(e.target.value))}
-              onMouseUp={() => void api.updatePipLog({ opacity: localOpacity })}
-              onTouchEnd={() => void api.updatePipLog({ opacity: localOpacity })}
-              onKeyUp={() => void api.updatePipLog({ opacity: localOpacity })}
-              style={{ width: 120 }}
-            />
-            <span style={{ fontWeight: 700, minWidth: 36 }}>{Math.round(localOpacity * 100)}%</span>
-            <button
-              className={`btn btn-sm ${pipTransparent ? 'btn-primary' : ''}`}
-              onClick={() => void api.updatePipLog({ transparent_bg: !pipTransparent })}
-            >
-              {pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}
-            </button>
-            {pipPinned && (
-              <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
-                {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
+              <span style={{ color: '#71717a', fontWeight: 600 }}>
+                {lang === 'en' ? 'PiP Opacity:' : 'Opasitas PiP:'}
               </span>
-            )}
-          </div>
+              <input
+                type="range"
+                min={0.25}
+                max={1}
+                step={0.05}
+                value={localOpacity}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setLocalOpacity(v);
+                }}
+                onMouseUp={async () => {
+                  try {
+                    await api.updatePipLog({ opacity: localOpacity });
+                    notify(`${lang === 'en' ? 'PiP opacity' : 'Opasitas PiP'}: ${Math.round(localOpacity * 100)}%`);
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+                onTouchEnd={async () => {
+                  try {
+                    await api.updatePipLog({ opacity: localOpacity });
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+                onKeyUp={async () => {
+                  try {
+                    await api.updatePipLog({ opacity: localOpacity });
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+                style={{ width: 120 }}
+              />
+              <span style={{ fontWeight: 700, minWidth: 36 }}>{Math.round(localOpacity * 100)}%</span>
+              <button
+                className={`btn btn-sm ${pipTransparent ? 'btn-primary' : ''}`}
+                onClick={async () => {
+                  try {
+                    const nextVal = !pipTransparent;
+                    await api.updatePipLog({ transparent_bg: nextVal });
+                    notify(
+                      nextVal
+                        ? lang === 'en'
+                          ? 'PiP transparent background ON'
+                          : 'Latar transparan PiP aktif'
+                        : lang === 'en'
+                        ? 'PiP transparent background OFF'
+                        : 'Latar transparan PiP nonaktif'
+                    );
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+              >
+                {pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}
+              </button>
+              {pipPinned && (
+                <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
+                  {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}
+                </span>
+              )}
+            </div>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {LOG_FILTERS.map((f) => {

@@ -87,14 +87,27 @@ export const api = {
     req<{ mlbb: MlbbState }>('/api/mlbb/manual', { method: 'POST', body: JSON.stringify(body) }),
   syncMlbb: () => req<{ mlbb: MlbbState }>('/api/mlbb/sync', { method: 'POST' }),
   resetMlbbSession: () => req<{ mlbb: MlbbState }>('/api/mlbb/reset-session', { method: 'POST' }),
+  musicSearch: (q: string, limit = 8) =>
+    req<{ results: import('./types').MusicSearchCandidate[] }>(`/api/music/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   musicRequest: (body: { query: string; user?: string; role?: string; bypass?: boolean }) =>
     req<{ ok: boolean; message: string }>('/api/music/request', { method: 'POST', body: JSON.stringify(body) }),
   musicControl: (body: { action: string; value?: number; to?: number; id?: string }) =>
     req<{ ok: boolean }>('/api/music/control', { method: 'POST', body: JSON.stringify(body) }),
+  musicReorder: (from: number, to: number) =>
+    req<{ ok: boolean }>('/api/music/reorder', { method: 'POST', body: JSON.stringify({ from, to }) }),
+  musicUp: (body: { index?: number; user?: string; role?: string; bypass?: boolean }) =>
+    req<{ ok: boolean; message: string }>('/api/music/up', { method: 'POST', body: JSON.stringify(body) }),
+  musicPlaylistAdd: (body: { query: string; video_id?: string; title?: string; artist?: string; duration_secs?: number; cover_url?: string | null }) =>
+    req<{ ok: boolean; title: string }>('/api/music/playlist/add', { method: 'POST', body: JSON.stringify(body) }),
+  musicPlaylistRemove: (index: number) =>
+    req<{ ok: boolean }>('/api/music/playlist/remove', { method: 'POST', body: JSON.stringify({ index }) }),
+  musicDownloadYtdlp: () =>
+    req<{ ok: boolean; path: string }>('/api/music/ytdlp/download', { method: 'POST' }),
   musicReconnect: () => req<{ ok: boolean }>('/api/music/reconnect', { method: 'POST' }),
-  musicClearCredits: () => req<{ ok: boolean }>('/api/music/clear-credits', { method: 'POST' }),
-  musicGrantCredit: (body: { user: string; gift_name?: string; coins?: number }) =>
-    req<{ ok: boolean; gift_credit_users: number }>('/api/music/grant-credit', { method: 'POST', body: JSON.stringify(body) }),
+  getGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters'),
+  adjustGifter: (body: { user: string; coins?: number; count?: number; gift_name?: string; remove?: boolean }) =>
+    req<import('./types').GiftersSnapshot>('/api/gifters/adjust', { method: 'POST', body: JSON.stringify(body) }),
+  resetGifters: () => req<import('./types').GiftersSnapshot>('/api/gifters/reset', { method: 'POST' }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),
   simulateMultiLikes: (body?: { users_count?: number; min_likes?: number; max_likes?: number }) =>
@@ -106,7 +119,7 @@ export const api = {
     fd.append('file', file);
     return req<{ filename: string; url: string }>(`/api/assets/upload/${kind}`, { method: 'POST', body: fd });
   },
-  checkUpdate: () => req<UpdateCheckResult>('/api/update/check'),
+  checkUpdate: () => req<UpdateCheckResult>('/api/update/check?edition=webview'),
   getLogs: () => req<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('/api/logs/recent'),
   openLogsFolder: () => req<{ logs_dir: string }>('/api/logs/open', { method: 'POST' }),
   getReports: () => req<import('./types').ReportsSummary>('/api/reports'),
@@ -128,35 +141,38 @@ export async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>
   return invoke<T>(cmd, args);
 }
 
-export async function openPipLogWindow(): Promise<void> {
+export async function isPipLogWindowOpen(): Promise<boolean> {
   if (isTauri()) {
     try {
-      await tauriInvoke('pip_log_open');
-      return;
+      return Boolean(await tauriInvoke<boolean>('pip_log_is_open'));
     } catch {
-      // fall through to browser popup
+      return false;
     }
   }
-  window.open('/?view=pip-log', 'forminge-pip-log', 'width=360,height=460,menubar=no,toolbar=no,location=no,status=no');
+  return false;
+}
+
+export async function openPipLogWindow(): Promise<void> {
+  if (isTauri()) {
+    // Do NOT silently swallow Tauri errors or fall back to window.open (broken inside WebView2)
+    await tauriInvoke('pip_log_open');
+    return;
+  }
+  const win = window.open('/?view=pip-log', 'forminge-pip-log', 'width=360,height=460,menubar=no,toolbar=no,location=no,status=no');
+  if (!win) {
+    throw new Error('Popup diblokir browser — izinkan popup untuk situs lokal ini.');
+  }
 }
 
 export async function closePipLogWindow(): Promise<void> {
   if (isTauri()) {
-    try {
-      await tauriInvoke('pip_log_close');
-    } catch {
-      // ignore
-    }
+    await tauriInvoke('pip_log_close');
   }
 }
 
 export async function setPipLogPinnedNative(pinned: boolean): Promise<void> {
   if (isTauri()) {
-    try {
-      await tauriInvoke('pip_log_set_pinned', { pinned });
-    } catch {
-      // ignore
-    }
+    await tauriInvoke('pip_log_set_pinned', { pinned });
   }
 }
 
@@ -165,7 +181,7 @@ export async function startPipLogDrag(): Promise<void> {
     try {
       await tauriInvoke('plugin:window|start_dragging');
     } catch {
-      // ignore
+      // ignore drag errors outside Tauri
     }
   }
 }

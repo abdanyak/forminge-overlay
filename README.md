@@ -19,18 +19,30 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.3.0 — Dual Edition (`Slint` Ultra-Hemat RAM + `WebView2`)
+## v1.4.0 — Built-in Music Player, Dual Queues, Record Gifter & Verified Updater
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.3.0_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.3.0_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan (30 `iframe` tema diganti kartu CSS), argumen hemat RAM WebView2 |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.0_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.0_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan, popup PiP terpisah & updater SHA-256 via `latest-webview.json` |
 
-**Fitur Baru `v1.3.0`:**
-- **Sinkron Musik & Request Lagu ([Aeri](https://github.com/grapedjuice/aeri))**: Mendukung judul & artis, link YouTube/YTM, serta Spotify. Izin request per kategori (`Semua Orang`, `Follower`, `Teman`, `Subscriber/SuperFan`, `Moderator`, & `Gift/Coin`), command **`!play`/`!req`**, **`!skip`**, **`!remove`/`!cancel`**, overlay `/overlay/music` (10 tema + antrean *Up Next*), dan widget Canvas Studio.
-- **Laporan Perkembangan Live (`Hari Ini`, `7 Hari`, `30 Hari`)**: Mencatat total `Like`, `Follow`, `Gift`, `Share`, `Pengunjung Join`, dan **`Durasi Live`** asli ke `reports.json` (retensi 90 hari) lengkap dengan grafik tren harian.
-- **Filter Log Event & Popup PiP Klik-Tembus**: Filter log per jenis (`Semua`, `Like`, `Follow`, `Gift`, `Share`, `Join`, `Chat`, `Musik`), pop-out **Picture-in-Picture** transparan yang bisa digeser/diubah ukuran, lalu **`Pin / Klik Tembus`** (`WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE` di Slint / `set_ignore_cursor_events(true)` di Tauri) agar tidak mencuri fokus saat bermain game seperti Valorant. Buka kunci kembali dari Dashboard atau System Tray.
-- **Optimasi 10 Tema & Galeri Kompak**: Font seragam & tajam (`Plus Jakarta Sans`, `Bahnschrift`, `JetBrains Mono`, `Nunito`, `Palatino Linotype`), tanpa `backdrop-filter` berat, perbaikan chamfer `bc-asta`, badge `#1`–`#10` `ghibli-botanical`, sparkle `pastel-anime`, dan galeri kartu tema ringkas siap tambah tema baru.
+**Fitur Baru `v1.4.0`:**
+- **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` opsional + `rodio` audio native, serta fallback YouTube Web Player `/player`) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) terhubung & memutar, aplikasi otomatis sinkron dan memberi **prioritas penuh** ke Aeri asli (player bawaan di-pause agar suara tidak dobel).
+- **2 Antrean Terpisah & Drag-to-Reorder**: **`Request Queue`** (prioritas utama) terpisah dari **`Playlist Queue`** (lagu playlist/rekomendasi). Batas tampilan **10 baris + scroll**, plus **drag-and-drop urutan** oleh Host di edisi WebView2 (dan tombol `▲`/`▼` di Slint).
+- **Fix Pencarian Lagu YouTube (Judul / Artis / Link)**: Mendukung format durasi titik Indonesia (`"3.31"`, `"1.20.51"`) sehingga pencarian judul & artis kembali menampilkan hasil akurat.
+- **Command & Izin Baru**:
+  - `!req`/`!play` & `!skip`: 6 kategori (`Semua Orang`, `Teman`, `Moderator`, `Follower`, `Subscriber/SuperFan`, **`Top Gift No.1`**) — metode Gift/Coin dihapus dari sini.
+  - `!revoke`/`!remove`/`!cancel` & `;revoke`/`;remove`/`;cancel`: mendukung awalan `!` maupun `;` dengan 6 kategori + opsi pemilik request.
+  - **`!up`/`;up`**: menaikkan lagu di `Request Queue` **khusus `Top Gift No.1`** (atau Host).
+- **Layout Overlay Musik Berbeda Jelas**: **`card`** (lengkap + progress/timestamp/queue), **`compact`** (ringkas tanpa timestamp & tanpa daftar antrean, `Q: N`), dan **`pill`** (kapsul 1 baris).
+- **Halaman Baru: Record Gifter (`/overlay/gifters`)**: Mencatat akumulasi seluruh koin gift penonton ke `gifters.json`, overlay mode **Leaderboard** & **Running Text / Marquee** (10 tema & Canvas Studio), dan otomatis menetapkan pemegang **`Top Gift No.1`**.
+- **Fix Popup PiP WebView2**: Jendela PiP terpisah (bukan embed di dashboard), clamping posisi monitor, tombol `Pin / Klik Tembus` terkunci aman saat PiP tertutup, badge status `PiP Terbuka / Tertutup`, dan pesan error nyata jika terjadi kendala.
+- **Fix Auto-Update WebView2**: Menggunakan manifest terpisah **`latest-webview.json`** dengan verifikasi **SHA-256** dan menyimpan installer ke folder **`Downloads/`** (mengurangi heuristik antivirus dibanding `%TEMP%`).
+
+**Fitur Unggulan Lainnya:**
+- **Laporan Perkembangan Live (`Hari Ini`, `7 Hari`, `30 Hari`)**: Total `Like`, `Follow`, `Gift`, `Share`, `Pengunjung Join`, dan **`Durasi Live`** asli (`reports.json`, retensi 90 hari).
+- **Filter Log Event & Popup PiP Klik-Tembus**: Filter per jenis event, mode transparan, dan `WS_EX_TRANSPARENT` / `set_ignore_cursor_events(true)` agar tidak mencuri fokus saat bermain game seperti Valorant.
+- **Optimasi 10 Tema & Galeri Kompak**: Font tajam & seragam, kartu tema ringkas tanpa `backdrop-filter` berat atau `iframe` ganda.
 
 > *Catatan arsitektur:* Kedua edisi berbagi engine **`crates/core`** (`127.0.0.1:3847/overlay/*`) untuk melayani **Browser Source** OBS Studio dan TikTok Live Studio.
 
@@ -100,7 +112,7 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
   <img src="docs/images/canvas-studio.png" alt="Canvas Overlay Studio Pure Rust" width="100%" />
 </p>
 
-Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Valorant`, `MLBB`, `Avatar`) langsung di atas canvas transparan dengan **Smart Magnetic Snap Guides**, preset resolusi (`1920×1080`, `1280×720`, `1080×1920`, `720×1280`), zoom, resize handle, dan geser tombol panah (`Shift` = 10px), lalu tempel cukup **1 URL `/overlay/all`** di OBS / TikTok Live Studio.
+Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Gifters`, `Valorant`, `MLBB`, `Avatar`, `Music`) langsung di atas canvas transparan dengan **Smart Magnetic Snap Guides**, preset resolusi (`1920×1080`, `1280×720`, `1080×1920`, `720×1280`), zoom, resize handle, dan geser tombol panah (`Shift` = 10px), lalu tempel cukup **1 URL `/overlay/all`** di OBS / TikTok Live Studio.
 
 ---
 
@@ -111,20 +123,26 @@ Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Valorant`, `MLBB`, `Avatar`
 | **Semua Overlay** | `http://127.0.0.1:3847/overlay/all` | Gabungan seluruh widget sesuai tata letak Canvas Studio |
 | **Like Counter** | `http://127.0.0.1:3847/overlay/likes` | Tambahkan `?anchor=top` agar Top Likers memanjang ke bawah |
 | **Live Alerts** | `http://127.0.0.1:3847/overlay/alerts` | Join, Follow, Share, Gift + Gift Khusus (katalog 850+ gift live) |
+| **Record Gifter** | `http://127.0.0.1:3847/overlay/gifters` | Mode **Leaderboard** atau **Running Text / Marquee** (`?mode=marquee`) |
 | **Reactive Avatar** | `http://127.0.0.1:3847/overlay/avatar` | Deteksi mic via Rust (`cpal`), tanpa Discord |
 | **Valorant Rank** | `http://127.0.0.1:3847/overlay/valorant` | HenrikDev API v3 MMR + manual W/L & RR |
 | **Mobile Legends Rank** | `http://127.0.0.1:3847/overlay/mlbb` | Badge PNG transparan, bar bintang `1000+`, `WIN | LOSE` |
+| **Musik & Request** | `http://127.0.0.1:3847/overlay/music` | Layout `card` / `compact` / `pill` (`?layout=compact`), antrean Request & Playlist |
+| **Web Music Player** | `http://127.0.0.1:3847/player` | Pemutar YouTube IFrame mandiri (cadangan bila tanpa `yt-dlp`) |
 
 > **Tip:** Tambahkan `?theme=transparent-minimal` (atau salah satu dari 10 ID tema) pada URL overlay mana pun untuk memaksa tema langsung.
 
 ---
 
-## Instalasi & Auto-Update
+## Instalasi, Auto-Update & Catatan Windows Defender
 
-1. Unduh **`Forminge.Overlay_x.x.x_x64-setup.exe`** terbaru dari [**GitHub Releases**](https://github.com/abdanyak/forminge-overlay/releases/latest).
+1. Unduh installer sesuai edisi dari [**GitHub Releases**](https://github.com/abdanyak/forminge-overlay/releases/latest):
+   - **Slint Pure Rust:** `Forminge.Overlay_x.x.x_x64-setup.exe` (manifest `latest.json`)
+   - **WebView2 (Tauri v2):** `Forminge.Overlay.WebView_x.x.x_x64-setup.exe` (manifest `latest-webview.json`)
 2. Jalankan installer — jendela studio langsung terbuka pada launch (hanya masuk **System Tray** saat menekan `X`).
-3. Fitur **Pengaturan → Cek Update** memeriksa rilis terbaru GitHub Releases dan dapat mengunduh & menjalankan installer terbaru langsung dari aplikasi (`latest.json` dengan SHA-256).
-4. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
+3. Fitur **Pengaturan → Cek Update** memeriksa manifest sesuai edisi (`latest.json` untuk Slint, `latest-webview.json` untuk WebView2), mengunduh installer ke folder **`Downloads/`**, memverifikasi **SHA-256**, lalu menjalankannya.
+4. **Catatan Jujur tentang Windows Defender / SmartScreen:** Build ini sudah memakai `strip = false`, metadata PE lengkap (`VIProductVersion`/`VIAddVersionKey`), unduhan ke `Downloads/` (bukan `%TEMP%`), dan verifikasi SHA-256. Namun karena proyek open-source ini **belum memakai sertifikat EV/OV Authenticode berbayar**, Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru. Anda dapat memeriksa hash SHA-256 file terhadap `latest.json` / `latest-webview.json` atau mengaudit source/build di GitHub Actions.
+5. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
 
 ---
 
@@ -136,15 +154,18 @@ cargo test --workspace
 
 # Jalankan aplikasi desktop 100% Pure Rust
 cargo run --release -p forminge-desktop
+
+# Build frontend edisi WebView2
+npm run build
 ```
 
 ### Rilis Installer Windows Otomatis
 
-Push tag versi (`v*`) untuk memicu `.github/workflows/release.yml` (compile `FormingeOverlay.exe` + paket tunggal NSIS `.exe` + `latest.json`):
+Push tag versi (`v*`) untuk memicu `.github/workflows/release.yml` (compile edisi **Slint** & **WebView2** + paket tunggal NSIS `.exe` + `latest.json` + `latest-webview.json`):
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 ---
@@ -152,13 +173,13 @@ git push origin v1.2.0
 ## Struktur Proyek
 
 ```text
-crates/core/                 # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, MLBB, Valorant, rodio/cpal TTS, Updater)
+crates/core/                 # Engine Rust (Axum, WS, TikTok Live, Gift Catalog, Gifters, Music Player, Aeri, MLBB, Valorant, rodio/cpal TTS, Updater)
 crates/core/assets/mlbb/     # 10 emblem PNG transparan Mobile Legends (Warrior–Mythical Immortal, termasuk Master)
 crates/core/assets/valorant/ # 26 emblem PNG resmi Valorant (Unranked, Iron 1–Radiant) tertanam offline
-crates/core/overlays/        # Browser Source overlay endpoints (10 tema seragam) untuk OBS/TikTok Live Studio
-crates/desktop/              # Edisi Slint Pure Rust (~42 MB RSS, renderer-software, zero WebView2/HTML/JS)
+crates/core/overlays/        # Browser Source overlay endpoints (10 tema seragam, termasuk gifters.html & player.html)
+crates/desktop/              # Edisi Slint Pure Rust (< 150 MB RSS, renderer-software, zero WebView2/HTML/JS)
 src-tauri/ & src/            # Edisi WebView2 (Tauri v2 + React/TypeScript)
-installer/forminge.nsi       # Script single-file NSIS installer edisi Slint
+installer/forminge.nsi       # Script single-file NSIS installer edisi Slint dengan PE metadata lengkap
 docs/images/                 # Banner & tangkapan layar aplikasi untuk README
-.github/workflows/           # CI (Rust + React) & rilis otomatis 2 installer Windows
+.github/workflows/           # CI (Rust + React) & rilis otomatis 2 installer Windows + manifest SHA-256
 ```

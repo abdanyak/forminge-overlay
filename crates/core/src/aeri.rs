@@ -139,7 +139,54 @@ fn default_volume() -> f32 {
     1.0
 }
 
+pub async fn sync_local_queues_to_state(ctx: &AppContext) {
+    let top_gifter_name = ctx
+        .gifters
+        .read()
+        .await
+        .top_gifter_no1()
+        .map(|g| g.user);
+    let ps = ctx.music_player.snapshot();
+    let (reqs, playlist, total_req) = {
+        let t = ctx.music_tracker.read().await;
+        (t.local_requests.clone(), t.local_playlist.clone(), t.total_requests)
+    };
+    let music_state = {
+        let mut s = ctx.state.write().await;
+        s.music.ytdlp_available = ps.ytdlp_available;
+        s.music.ytdlp_status = ps.ytdlp_status;
+        s.music.top_gifter_name = top_gifter_name;
+        s.music.total_requests = total_req;
+        if !s.music.aeri_connected {
+            s.music.request_queue = reqs;
+            s.music.playlist_queue = playlist;
+            s.music.recompute_up_next();
+            if ps.playing || ps.loading {
+                s.music.playing = ps.playing;
+                s.music.position_secs = ps.position_secs;
+                if ps.duration_secs > 0 {
+                    s.music.duration_secs = ps.duration_secs;
+                }
+                s.music.player_source = if ps.web_player_active && !ps.ytdlp_available {
+                    "web".to_string()
+                } else {
+                    "builtin".to_string()
+                };
+            }
+        }
+        s.music.updated_at = Some(Utc::now());
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_state));
+}
+
 async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
+    // External Aeri asli takes strict priority: pause built-in player so audio never doubles!
+    let ps = ctx.music_player.snapshot();
+    if ps.playing || ps.loading {
+        ctx.music_player.pause();
+    }
+
     let prev_cur_id = {
         let s = ctx.state.read().await;
         s.music.current.as_ref().map(|t| t.id.clone())
@@ -150,10 +197,16 @@ async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
         }
     }
 
+    let top_gifter_name = ctx
+        .gifters
+        .read()
+        .await
+        .top_gifter_no1()
+        .map(|g| g.user);
+
     let mut occ: HashMap<String, usize> = HashMap::new();
     let tracker = ctx.music_tracker.read().await;
     let total_requests = tracker.total_requests;
-    let gift_users = tracker.gift_credit_users_count();
 
     let current = snap.id.as_ref().and_then(|vid| {
         if vid.trim().is_empty() && snap.title.trim().is_empty() {
@@ -171,32 +224,40 @@ async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
             duration_secs: snap.duration,
             requested_by: meta.map(|m| m.user.clone()),
             requester_role: meta.map(|m| m.role.clone()),
-            from_gift: meta.is_some_and(|m| m.from_gift),
+            from_gift: false,
+            is_request: meta.is_some(),
+            boosted: meta.is_some_and(|m| m.boosted),
         })
     });
 
-    let up_next: Vec<MusicTrack> = snap
-        .up_next
-        .into_iter()
-        .take(50)
-        .map(|q| {
-            let entry_occ = occ.entry(q.id.clone()).or_insert(0);
-            let meta = tracker.lookup_requester(&q.id, *entry_occ);
-            *entry_occ += 1;
-            MusicTrack {
-                id: q.id,
-                index: Some(q.index),
-                title: q.title,
-                artist: q.artist,
-                album: None,
-                cover_url: q.cover_url,
-                duration_secs: q.duration.unwrap_or(0) as u64,
-                requested_by: meta.map(|m| m.user.clone()),
-                requester_role: meta.map(|m| m.role.clone()),
-                from_gift: meta.is_some_and(|m| m.from_gift),
-            }
-        })
-        .collect();
+    // Separate Aeri up_next into PRIORITY request_queue vs background playlist_queue!
+    let mut request_queue: Vec<MusicTrack> = Vec::new();
+    let mut playlist_queue: Vec<MusicTrack> = Vec::new();
+    for q in snap.up_next.into_iter().take(60) {
+        let entry_occ = occ.entry(q.id.clone()).or_insert(0);
+        let meta = tracker.lookup_requester(&q.id, *entry_occ);
+        *entry_occ += 1;
+        let is_req = meta.is_some();
+        let track = MusicTrack {
+            id: q.id,
+            index: Some(q.index),
+            title: q.title,
+            artist: q.artist,
+            album: None,
+            cover_url: q.cover_url,
+            duration_secs: q.duration.unwrap_or(0) as u64,
+            requested_by: meta.map(|m| m.user.clone()),
+            requester_role: meta.map(|m| m.role.clone()),
+            from_gift: false,
+            is_request: is_req,
+            boosted: meta.is_some_and(|m| m.boosted),
+        };
+        if is_req {
+            request_queue.push(track);
+        } else {
+            playlist_queue.push(track);
+        }
+    }
     drop(tracker);
 
     let maybe_broadcast = {
@@ -211,13 +272,18 @@ async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
         let prev_shuffle = m.shuffle;
         let prev_vol = m.volume;
         let prev_connected = m.aeri_connected;
+        let prev_source = m.player_source.clone();
         let prev_cur = m.current.clone();
-        let prev_next = m.up_next.clone();
+        let prev_req = m.request_queue.clone();
+        let prev_pl = m.playlist_queue.clone();
 
         m.aeri_connected = true;
         m.aeri_status = "connected".to_string();
         m.aeri_error = None;
         m.aeri_url = url.to_string();
+        m.player_source = "aeri".to_string();
+        m.ytdlp_available = ps.ytdlp_available;
+        m.ytdlp_status = ps.ytdlp_status;
         m.playing = snap.playing;
         m.liked = snap.liked;
         m.disliked = snap.disliked;
@@ -227,11 +293,14 @@ async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
         m.position_secs = snap.position;
         m.duration_secs = snap.duration;
         m.current = current;
-        m.up_next = up_next;
+        m.request_queue = request_queue;
+        m.playlist_queue = playlist_queue;
+        m.recompute_up_next();
         m.total_requests = total_requests;
-        m.gift_credit_users = gift_users;
+        m.top_gifter_name = top_gifter_name;
 
         let changed = !prev_connected
+            || prev_source != m.player_source
             || prev_pos != m.position_secs
             || prev_dur != m.duration_secs
             || prev_playing != m.playing
@@ -241,7 +310,8 @@ async fn apply_snapshot(ctx: &AppContext, snap: AeriSnapshot, url: &str) {
             || prev_shuffle != m.shuffle
             || (prev_vol - m.volume).abs() > 0.01
             || prev_cur != m.current
-            || prev_next != m.up_next;
+            || prev_req != m.request_queue
+            || prev_pl != m.playlist_queue;
 
         if changed {
             m.updated_at = Some(Utc::now());
@@ -263,6 +333,11 @@ async fn set_aeri_status(
     error: Option<String>,
     url: &str,
 ) {
+    let (local_reqs, local_pl) = {
+        let t = ctx.music_tracker.read().await;
+        (t.local_requests.clone(), t.local_playlist.clone())
+    };
+    let ps = ctx.music_player.snapshot();
     let maybe_state = {
         let mut s = ctx.state.write().await;
         let m = &mut s.music;
@@ -277,8 +352,14 @@ async fn set_aeri_status(
             m.aeri_status = status.to_string();
             m.aeri_error = error;
             m.aeri_url = url.to_string();
-            if !connected {
-                m.playing = false;
+            m.ytdlp_available = ps.ytdlp_available;
+            m.ytdlp_status = ps.ytdlp_status;
+            if !connected && m.player_source == "aeri" {
+                m.player_source = if ps.playing { "builtin".to_string() } else { "idle".to_string() };
+                m.playing = ps.playing;
+                m.request_queue = local_reqs;
+                m.playlist_queue = local_pl;
+                m.recompute_up_next();
             }
             m.updated_at = Some(Utc::now());
             Some(m.clone())
@@ -291,19 +372,237 @@ async fn set_aeri_status(
 
 pub async fn set_music_feedback(ctx: &AppContext, message: impl Into<String>, is_err: bool) {
     let text = message.into();
+    let top_gifter_name = ctx.gifters.read().await.top_gifter_no1().map(|g| g.user);
     let music_state = {
         let mut s = ctx.state.write().await;
-        let tracker_opt = ctx.music_tracker.try_read().ok();
-        if let Some(t) = tracker_opt {
+        if let Ok(t) = ctx.music_tracker.try_read() {
             s.music.total_requests = t.total_requests;
-            s.music.gift_credit_users = t.gift_credit_users_count();
         }
+        s.music.top_gifter_name = top_gifter_name;
         s.music.last_feedback = Some(text);
         s.music.last_feedback_err = is_err;
         s.music.updated_at = Some(Utc::now());
         s.music.clone()
     };
     ctx.broadcast(WsMessage::Music(music_state));
+}
+
+pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(), String> {
+    let cfg = ctx.config.read().await.music.clone();
+    {
+        let mut s = ctx.state.write().await;
+        s.music.current = Some(track.clone());
+        s.music.position_secs = 0;
+        s.music.duration_secs = track.duration_secs;
+        s.music.player_source = "builtin".to_string();
+        s.music.playing = false;
+        s.music.updated_at = Some(Utc::now());
+    }
+    sync_local_queues_to_state(ctx).await;
+
+    match ctx
+        .music_player
+        .load_and_play_youtube(track.id.clone(), track.duration_secs, cfg.builtin_volume)
+        .await
+    {
+        Ok(true) => {
+            let mut s = ctx.state.write().await;
+            s.music.player_source = "builtin".to_string();
+            s.music.playing = true;
+            s.music.updated_at = Some(Utc::now());
+            let snap = s.music.clone();
+            drop(s);
+            ctx.broadcast(WsMessage::Music(snap));
+            Ok(())
+        }
+        Ok(false) => {
+            // yt-dlp missing: switch to `/player` web mini-player embed seamlessly
+            let mut s = ctx.state.write().await;
+            s.music.player_source = "web".to_string();
+            s.music.playing = true;
+            s.music.updated_at = Some(Utc::now());
+            let snap = s.music.clone();
+            drop(s);
+            ctx.broadcast(WsMessage::Music(snap));
+            Ok(())
+        }
+        Err(e) => {
+            set_music_feedback(ctx, &e, true).await;
+            Err(e)
+        }
+    }
+}
+
+pub async fn advance_builtin_queue(ctx: &AppContext) -> Option<MusicTrack> {
+    let next = ctx.music_tracker.write().await.pop_next_local_track();
+    if let Some(ref track) = next {
+        let _ = play_track_builtin(ctx, track.clone()).await;
+    } else {
+        ctx.music_player.stop();
+        let snap = {
+            let mut s = ctx.state.write().await;
+            s.music.playing = false;
+            s.music.current = None;
+            s.music.position_secs = 0;
+            s.music.duration_secs = 0;
+            s.music.player_source = "idle".to_string();
+            s.music.request_queue.clear();
+            s.music.playlist_queue.clear();
+            s.music.recompute_up_next();
+            s.music.updated_at = Some(Utc::now());
+            s.music.clone()
+        };
+        ctx.broadcast(WsMessage::Music(snap));
+    }
+    next
+}
+
+pub async fn handle_builtin_control(ctx: &AppContext, action: &str, value: Option<f64>) -> Result<(), String> {
+    match action {
+        "toggle" => {
+            let (is_playing, has_current) = {
+                let s = ctx.state.read().await;
+                (s.music.playing, s.music.current.is_some())
+            };
+            if is_playing {
+                ctx.music_player.pause();
+                let snap = {
+                    let mut s = ctx.state.write().await;
+                    s.music.playing = false;
+                    s.music.updated_at = Some(Utc::now());
+                    s.music.clone()
+                };
+                ctx.broadcast(WsMessage::Music(snap));
+            } else if has_current {
+                ctx.music_player.resume();
+                let snap = {
+                    let mut s = ctx.state.write().await;
+                    s.music.playing = true;
+                    s.music.updated_at = Some(Utc::now());
+                    s.music.clone()
+                };
+                ctx.broadcast(WsMessage::Music(snap));
+            } else {
+                advance_builtin_queue(ctx).await;
+            }
+        }
+        "next" | "skip" => {
+            advance_builtin_queue(ctx).await;
+        }
+        "prev" => {
+            ctx.music_player.seek(0);
+            let snap = {
+                let mut s = ctx.state.write().await;
+                s.music.position_secs = 0;
+                s.music.updated_at = Some(Utc::now());
+                s.music.clone()
+            };
+            ctx.broadcast(WsMessage::Music(snap));
+        }
+        "seek" => {
+            let pos = value.unwrap_or(0.0).max(0.0) as u64;
+            ctx.music_player.seek(pos);
+            let snap = {
+                let mut s = ctx.state.write().await;
+                s.music.position_secs = pos;
+                s.music.updated_at = Some(Utc::now());
+                s.music.clone()
+            };
+            ctx.broadcast(WsMessage::Music(snap));
+        }
+        "volume" => {
+            let vol = value.unwrap_or(0.8).clamp(0.0, 1.0) as f32;
+            ctx.music_player.set_volume(vol);
+            {
+                let mut cfg = ctx.config.write().await;
+                cfg.music.builtin_volume = vol;
+            }
+            let snap = {
+                let mut s = ctx.state.write().await;
+                s.music.volume = vol;
+                s.music.updated_at = Some(Utc::now());
+                s.music.clone()
+            };
+            ctx.broadcast(WsMessage::Music(snap));
+        }
+        "stop" => {
+            ctx.music_player.stop();
+            let snap = {
+                let mut s = ctx.state.write().await;
+                s.music.playing = false;
+                s.music.position_secs = 0;
+                s.music.updated_at = Some(Utc::now());
+                s.music.clone()
+            };
+            ctx.broadcast(WsMessage::Music(snap));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Polls native built-in player progress at 1 Hz *only while actively playing* (sleeps at 0% CPU when idle).
+pub fn spawn_builtin_player_monitor(ctx: AppContext) {
+    tokio::spawn(async move {
+        let mut last_pos = u64::MAX;
+        let mut last_playing = false;
+        let mut last_err: Option<String> = None;
+        loop {
+            let aeri_conn = ctx.state.read().await.music.aeri_connected;
+            let ps = ctx.music_player.snapshot();
+
+            if !aeri_conn {
+                if let Some(_finished) = ctx.music_player.take_ended_track() {
+                    advance_builtin_queue(&ctx).await;
+                    last_pos = u64::MAX;
+                    last_playing = false;
+                    continue;
+                }
+                if ps.error != last_err && ps.error.is_some() {
+                    last_err = ps.error.clone();
+                    if let Some(ref e) = last_err {
+                        set_music_feedback(&ctx, e, true).await;
+                    }
+                }
+                if ps.playing && (ps.position_secs != last_pos || !last_playing) {
+                    last_pos = ps.position_secs;
+                    last_playing = true;
+                    let snap = {
+                        let mut s = ctx.state.write().await;
+                        s.music.playing = true;
+                        s.music.position_secs = ps.position_secs;
+                        if ps.duration_secs > 0 {
+                            s.music.duration_secs = ps.duration_secs;
+                        }
+                        s.music.player_source = if ps.web_player_active && !ps.ytdlp_available {
+                            "web".to_string()
+                        } else {
+                            "builtin".to_string()
+                        };
+                        s.music.ytdlp_available = ps.ytdlp_available;
+                        s.music.ytdlp_status = ps.ytdlp_status;
+                        s.music.updated_at = Some(Utc::now());
+                        s.music.clone()
+                    };
+                    ctx.broadcast(WsMessage::Music(snap));
+                } else if !ps.playing && last_playing {
+                    last_playing = false;
+                    let snap = {
+                        let mut s = ctx.state.write().await;
+                        if s.music.player_source == "builtin" {
+                            s.music.playing = false;
+                            s.music.updated_at = Some(Utc::now());
+                        }
+                        s.music.clone()
+                    };
+                    ctx.broadcast(WsMessage::Music(snap));
+                }
+            }
+
+            let sleep_ms = if ps.playing || ps.loading { 1000 } else { 2500 };
+            tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
+        }
+    });
 }
 
 /// Background worker syncing with Aeri over local WebSocket (`ws://127.0.0.1:26540`).
@@ -323,7 +622,6 @@ pub fn spawn_aeri_client(
 
             if !enabled {
                 set_aeri_status(&ctx, false, "disabled", None, &url).await;
-                // Drain stale commands without waking sockets while disabled.
                 loop {
                     tokio::select! {
                         r = reload_rx.changed() => {
@@ -333,7 +631,7 @@ pub fn spawn_aeri_client(
                         }
                         cmd = cmd_rx.recv() => {
                             if cmd.is_none() { return; }
-                            set_music_feedback(&ctx, "Integrasi Aeri sedang nonaktif. Aktifkan dulu di halaman Musik.", true).await;
+                            set_music_feedback(&ctx, "Sinkronisasi Aeri nonaktif — gunakan Built-in Player atau aktifkan Aeri.", true).await;
                         }
                     }
                 }
@@ -348,7 +646,7 @@ pub fn spawn_aeri_client(
                     continue;
                 }
                 res = tokio::time::timeout(
-                    Duration::from_secs(4),
+                    Duration::from_secs(3),
                     tokio_tungstenite::connect_async(&url),
                 ) => res,
             };
@@ -360,8 +658,8 @@ pub fn spawn_aeri_client(
                     ws
                 }
                 Ok(Err(e)) => {
-                    let msg = format!("Aeri belum terjangkau di {url} ({e})");
-                    tracing::debug!("[aeri] {msg}");
+                    let msg = format!("Aeri asli tidak terbuka ({url}) — Built-in Player siap dipakai.");
+                    tracing::debug!("[aeri] {e}");
                     set_aeri_status(&ctx, false, "error", Some(msg), &url).await;
                     let delay = Duration::from_secs(backoff_secs);
                     backoff_secs = (backoff_secs * 2).min(15);
@@ -369,14 +667,13 @@ pub fn spawn_aeri_client(
                         r = reload_rx.changed() => { if r.is_err() { return; } backoff_secs = 2; }
                         cmd = cmd_rx.recv() => {
                             if cmd.is_none() { return; }
-                            set_music_feedback(&ctx, "Aeri belum terhubung — pastikan Aeri terbuka & Remote Control aktif.", true).await;
                         }
                         _ = tokio::time::sleep(delay) => {}
                     }
                     continue;
                 }
                 Err(_) => {
-                    let msg = format!("Timeout koneksi ke Aeri ({url})");
+                    let msg = format!("Timeout koneksi Aeri ({url})");
                     set_aeri_status(&ctx, false, "error", Some(msg), &url).await;
                     let delay = Duration::from_secs(backoff_secs);
                     backoff_secs = (backoff_secs * 2).min(15);
@@ -418,7 +715,7 @@ pub fn spawn_aeri_client(
                             }
                             Some(Ok(Message::Close(_))) | None => {
                                 tracing::info!("[aeri] Connection closed");
-                                set_aeri_status(&ctx, false, "connecting", Some("Koneksi Aeri terputus, mencoba ulang...".to_string()), &url).await;
+                                set_aeri_status(&ctx, false, "connecting", Some("Aeri asli ditutup — kembali ke Built-in Player.".to_string()), &url).await;
                                 break;
                             }
                             Some(Ok(_)) => {}
@@ -444,22 +741,28 @@ pub async fn handle_song_request(
     bypass_permissions: bool,
 ) -> Result<String, String> {
     let cfg = ctx.config.read().await.music.clone();
-    if !cfg.enabled && !bypass_permissions {
+    if !cfg.enabled && !cfg.builtin_player_enabled && !bypass_permissions {
         return Err("Fitur request lagu sedang nonaktif.".to_string());
     }
 
-    let (aeri_connected, current_id, queue_len, duplicate_exists) = {
+    // max_queue_size applies STRICTLY to request_queue (NOT background playlist recommendations!).
+    let (aeri_connected, current_id, req_len, existing_req_ids, has_playing) = {
         let s = ctx.state.read().await;
-        let q_len = s.music.up_next.len();
-        (s.music.aeri_connected, s.music.current.as_ref().map(|t| t.id.clone()), q_len, s.music.up_next.iter().map(|t| t.id.clone()).collect::<Vec<_>>())
+        (
+            s.music.aeri_connected,
+            s.music.current.as_ref().map(|t| t.id.clone()),
+            s.music.request_queue.len(),
+            s.music.request_queue.iter().map(|t| t.id.clone()).collect::<Vec<_>>(),
+            s.music.current.is_some() && s.music.playing,
+        )
     };
 
     if !bypass_permissions {
         if !cfg.requests_enabled {
             return Err("Request lagu dari chat sedang ditutup.".to_string());
         }
-        if queue_len >= cfg.max_queue_size as usize {
-            let msg = format!("Antrean penuh (maks {} lagu).", cfg.max_queue_size);
+        if req_len >= cfg.max_queue_size as usize {
+            let msg = format!("Antrean request penuh (maks {} lagu).", cfg.max_queue_size);
             set_music_feedback(ctx, &msg, true).await;
             return Err(msg);
         }
@@ -475,31 +778,15 @@ pub async fn handle_song_request(
         }
     }
 
-    let uses_gift_credit = if bypass_permissions {
-        false
-    } else {
-        ctx.music_tracker
-            .read()
-            .await
-            .check_request_permission(user, roles, &cfg)
-            .unwrap_or(false)
-    };
-
-    // Clone search cache handle quickly without holding lock during HTTP request.
-    let cache_key_q = query.trim().to_string();
-    let cached = ctx.music_tracker.read().await.search_cache.get(&format!("{}:{cache_key_q}", cfg.max_duration_secs));
+    let cache_key = format!("{}:{}", cfg.max_duration_secs, query.trim());
+    let cached = ctx.music_tracker.read().await.search_cache.get(&cache_key);
     let resolved = if let Some(hit) = cached {
         hit
     } else {
         let temp_cache = crate::music_resolver::SearchCache::default();
-        let res = resolve_request_query(&ctx.http_client, &temp_cache, &cache_key_q, cfg.max_duration_secs).await;
-        match res {
+        match resolve_request_query(&ctx.http_client, &temp_cache, query, cfg.max_duration_secs).await {
             Ok(track) => {
-                ctx.music_tracker
-                    .read()
-                    .await
-                    .search_cache
-                    .insert(&format!("{}:{cache_key_q}", cfg.max_duration_secs), track.clone());
+                ctx.music_tracker.read().await.search_cache.insert(&cache_key, track.clone());
                 track
             }
             Err(e) => {
@@ -511,50 +798,60 @@ pub async fn handle_song_request(
 
     if cfg.anti_duplicate {
         let dup_playing = current_id.as_deref() == Some(resolved.video_id.as_str());
-        let dup_queue = duplicate_exists.iter().any(|id| id == &resolved.video_id);
+        let dup_queue = existing_req_ids.iter().any(|id| id == &resolved.video_id);
         if dup_playing || dup_queue {
-            let msg = format!("\"{}\" sudah ada di antrean / sedang diputar.", resolved.title);
+            let msg = format!("\"{}\" sudah ada di antrean request / sedang diputar.", resolved.title);
             set_music_feedback(ctx, &msg, true).await;
             return Err(msg);
         }
     }
 
-    if !aeri_connected {
-        let msg = format!(
-            "Ditemukan: {} - {} (tapi Aeri belum terhubung di {}).",
-            resolved.title, resolved.artist, normalize_aeri_ws_url(&cfg.aeri_ws_url)
-        );
-        set_music_feedback(ctx, &msg, true).await;
-        return Err(msg);
-    }
+    let new_track = MusicTrack {
+        id: resolved.video_id.clone(),
+        index: Some(req_len),
+        title: resolved.title.clone(),
+        artist: resolved.artist.clone(),
+        album: None,
+        cover_url: resolved.cover_url.clone(),
+        duration_secs: resolved.duration_secs.unwrap_or(0),
+        requested_by: Some(user.trim().to_string()),
+        requester_role: Some(roles.badge_label().to_string()),
+        from_gift: false,
+        is_request: true,
+        boosted: false,
+    };
 
     {
         let mut tracker = ctx.music_tracker.write().await;
-        if uses_gift_credit {
-            tracker.consume_gift_access(user, &cfg);
-        }
         if !bypass_permissions {
             tracker.mark_cooldown(user);
         }
-        tracker.record_requester(
-            &resolved.video_id,
-            user,
-            roles.badge_label(),
-            uses_gift_credit,
-        );
+        tracker.record_requester(&resolved.video_id, user, roles.badge_label(), false);
+        if !aeri_connected {
+            tracker.push_local_request(new_track.clone());
+        }
     }
 
-    let send_res = ctx
-        .aeri_cmd_tx
-        .send(AeriCommand::Enqueue {
-            id: resolved.video_id.clone(),
-            next: false,
-        })
-        .await;
-    if send_res.is_err() {
-        let msg = "Channel Aeri tidak aktif.".to_string();
-        set_music_feedback(ctx, &msg, true).await;
-        return Err(msg);
+    if aeri_connected {
+        // Place viewer request BEFORE background playlist tracks when Aeri asli is active.
+        let send_next = req_len == 0;
+        if ctx
+            .aeri_cmd_tx
+            .send(AeriCommand::Enqueue {
+                id: resolved.video_id.clone(),
+                next: send_next,
+            })
+            .await
+            .is_err()
+        {
+            set_music_feedback(ctx, "Channel Aeri tidak aktif.", true).await;
+            return Err("Channel Aeri tidak aktif.".to_string());
+        }
+    } else if !has_playing && cfg.builtin_player_enabled {
+        // Immediately start playback if idle on built-in player!
+        let _ = advance_builtin_queue(ctx).await;
+    } else {
+        sync_local_queues_to_state(ctx).await;
     }
 
     let source_tag = match resolved.source.as_str() {
@@ -562,10 +859,18 @@ pub async fn handle_song_request(
         "youtube_url" => "YouTube URL",
         _ => "Search",
     };
-    let ok_msg = format!("{} - {} ({source_tag}) ditambahkan oleh @{user}", resolved.title, resolved.artist);
+    let ok_msg = format!(
+        "{} - {} ({source_tag}) masuk Antrean Request oleh @{user}",
+        resolved.title, resolved.artist
+    );
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log("music", user.to_string(), format!("!req {} - {}", resolved.title, resolved.artist), simulated);
+        let entry = s.push_log(
+            "music",
+            user.to_string(),
+            format!("!req {} - {}", resolved.title, resolved.artist),
+            simulated,
+        );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
     set_music_feedback(ctx, &ok_msg, false).await;
@@ -580,7 +885,7 @@ pub async fn handle_skip_command(
     bypass_permissions: bool,
 ) -> Result<String, String> {
     let cfg = ctx.config.read().await.music.clone();
-    let (connected, cur_req, cur_title) = {
+    let (aeri_connected, cur_req, cur_title) = {
         let s = ctx.state.read().await;
         (
             s.music.aeri_connected,
@@ -589,17 +894,18 @@ pub async fn handle_skip_command(
         )
     };
     if !bypass_permissions {
-        if let Err(err) = crate::music::MusicTracker::check_skip_permission(user, roles, cur_req.as_deref(), &cfg) {
+        if let Err(err) =
+            crate::music::MusicTracker::check_skip_permission(user, roles, cur_req.as_deref(), &cfg)
+        {
             set_music_feedback(ctx, &err, true).await;
             return Err(err);
         }
     }
-    if !connected {
-        let msg = "Aeri belum terhubung.".to_string();
-        set_music_feedback(ctx, &msg, true).await;
-        return Err(msg);
+    if aeri_connected {
+        let _ = ctx.aeri_cmd_tx.send(AeriCommand::Next).await;
+    } else {
+        advance_builtin_queue(ctx).await;
     }
-    let _ = ctx.aeri_cmd_tx.send(AeriCommand::Next).await;
     let msg = format!("@{user} melewati lagu: {cur_title}");
     {
         let mut s = ctx.state.write().await;
@@ -618,64 +924,196 @@ pub async fn handle_remove_command(
     simulated: bool,
     bypass_permissions: bool,
 ) -> Result<String, String> {
-    let (connected, queue) = {
+    let cfg = ctx.config.read().await.music.clone();
+    let (aeri_connected, req_queue) = {
         let s = ctx.state.read().await;
-        (s.music.aeri_connected, s.music.up_next.clone())
+        (s.music.aeri_connected, s.music.request_queue.clone())
     };
-    if !connected {
-        let msg = "Aeri belum terhubung.".to_string();
-        set_music_feedback(ctx, &msg, true).await;
-        return Err(msg);
-    }
     let user_low = user.trim().to_ascii_lowercase();
-    let is_mod = bypass_permissions || roles.is_moderator || roles.is_anchor;
 
-    let target = if let Some(n) = pos_1based {
-        let item = queue.get(n.saturating_sub(1)).cloned().ok_or_else(|| {
-            format!("Nomor antrean #{n} tidak ditemukan.")
-        })?;
-        let owns_it = item
-            .requested_by
-            .as_deref()
-            .is_some_and(|r| r.trim().to_ascii_lowercase() == user_low);
-        if !is_mod && !owns_it {
-            let msg = format!("@{user} hanya bisa menghapus request milik sendiri.");
-            set_music_feedback(ctx, &msg, true).await;
-            return Err(msg);
-        }
-        item
+    let (local_idx, target) = if let Some(n) = pos_1based {
+        let idx = n.saturating_sub(1);
+        let item = req_queue
+            .get(idx)
+            .cloned()
+            .ok_or_else(|| format!("Nomor antrean request #{n} tidak ditemukan."))?;
+        (idx, item)
     } else {
-        // Remove caller's latest queued request
-        queue
+        req_queue
             .iter()
+            .enumerate()
             .rev()
-            .find(|item| {
+            .find(|(_, item)| {
                 item.requested_by
                     .as_deref()
                     .is_some_and(|r| r.trim().to_ascii_lowercase() == user_low)
             })
-            .cloned()
+            .map(|(i, t)| (i, t.clone()))
             .ok_or_else(|| format!("Tidak ada request milik @{user} di antrean."))?
     };
 
-    let q_index = target.index.unwrap_or(0);
-    let _ = ctx
-        .aeri_cmd_tx
-        .send(AeriCommand::Remove {
-            index: q_index,
-            id: Some(target.id.clone()),
-        })
-        .await;
-    ctx.music_tracker.write().await.remove_requester_for(&target.id);
+    if !bypass_permissions {
+        if let Err(err) = crate::music::MusicTracker::check_revoke_permission(
+            user,
+            roles,
+            target.requested_by.as_deref(),
+            &cfg,
+        ) {
+            set_music_feedback(ctx, &err, true).await;
+            return Err(err);
+        }
+    }
 
-    let msg = format!("@{user} menghapus \"{}\" dari antrean.", target.title);
+    if aeri_connected {
+        let q_index = target.index.unwrap_or(0);
+        let _ = ctx
+            .aeri_cmd_tx
+            .send(AeriCommand::Remove {
+                index: q_index,
+                id: Some(target.id.clone()),
+            })
+            .await;
+        ctx.music_tracker.write().await.remove_requester_for(&target.id);
+    } else {
+        let mut tracker = ctx.music_tracker.write().await;
+        tracker.remove_local_request(local_idx);
+        tracker.remove_requester_for(&target.id);
+        drop(tracker);
+        sync_local_queues_to_state(ctx).await;
+    }
+
+    let msg = format!("@{user} menghapus \"{}\" dari antrean request.", target.title);
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log("music", user.to_string(), format!("!remove {}", target.title), simulated);
+        let entry = s.push_log(
+            "music",
+            user.to_string(),
+            format!("!revoke {}", target.title),
+            simulated,
+        );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
     set_music_feedback(ctx, &msg, false).await;
     Ok(msg)
+}
+
+/// Boosts a song upward in the request queue (`!up` / `;up`) — strictly Top Gift No.1 or Host.
+pub async fn handle_up_command(
+    ctx: &AppContext,
+    user: &str,
+    roles: &ViewerRoles,
+    pos_1based: Option<usize>,
+    simulated: bool,
+    bypass_permissions: bool,
+) -> Result<String, String> {
+    let cfg = ctx.config.read().await.music.clone();
+    if !bypass_permissions {
+        if let Err(err) = crate::music::MusicTracker::check_up_permission(user, roles, &cfg) {
+            set_music_feedback(ctx, &err, true).await;
+            return Err(err);
+        }
+    }
+
+    let (aeri_connected, req_queue) = {
+        let s = ctx.state.read().await;
+        (s.music.aeri_connected, s.music.request_queue.clone())
+    };
+    if req_queue.is_empty() {
+        let msg = "Antrean request masih kosong.".to_string();
+        set_music_feedback(ctx, &msg, true).await;
+        return Err(msg);
+    }
+
+    let user_low = user.trim().to_ascii_lowercase();
+    let from_idx = if let Some(n) = pos_1based {
+        let idx = n.saturating_sub(1);
+        if idx >= req_queue.len() {
+            let msg = format!("Nomor antrean request #{n} tidak ditemukan.");
+            set_music_feedback(ctx, &msg, true).await;
+            return Err(msg);
+        }
+        idx
+    } else {
+        // Default: caller's own latest request, or the last request in queue
+        req_queue
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, item)| {
+                item.requested_by
+                    .as_deref()
+                    .is_some_and(|r| r.trim().to_ascii_lowercase() == user_low)
+            })
+            .map(|(i, _)| i)
+            .unwrap_or(req_queue.len() - 1)
+    };
+
+    let target_title = req_queue[from_idx].title.clone();
+    let target_id = req_queue[from_idx].id.clone();
+
+    if aeri_connected {
+        let dest_idx = if cfg.up_mode == "step" {
+            from_idx.saturating_sub(1)
+        } else {
+            0
+        };
+        let aeri_from = req_queue[from_idx].index.unwrap_or(from_idx);
+        let aeri_to = req_queue[dest_idx].index.unwrap_or(dest_idx);
+        ctx.music_tracker.write().await.mark_requester_boosted(&target_id, true);
+        let _ = ctx
+            .aeri_cmd_tx
+            .send(AeriCommand::Move {
+                from: aeri_from,
+                to: aeri_to,
+                id: Some(target_id),
+            })
+            .await;
+    } else {
+        let mode = cfg.up_mode.clone();
+        ctx.music_tracker.write().await.boost_request(from_idx, &mode);
+        sync_local_queues_to_state(ctx).await;
+    }
+
+    let label = if cfg.up_mode == "step" { "naik 1 posisi" } else { "ke #1" };
+    let msg = format!("⚡ @{user} (Top #1) menaikkan \"{target_title}\" {label}!");
+    {
+        let mut s = ctx.state.write().await;
+        let entry = s.push_log("music", user.to_string(), format!("!up {target_title}"), simulated);
+        ctx.broadcast(WsMessage::EventLog(entry));
+    }
+    set_music_feedback(ctx, &msg, false).await;
+    Ok(msg)
+}
+
+/// Host-only drag-and-drop / arrow reorder on `request_queue`.
+pub async fn handle_reorder_queue(ctx: &AppContext, from: usize, to: usize) -> Result<(), String> {
+    let (aeri_connected, req_queue) = {
+        let s = ctx.state.read().await;
+        (s.music.aeri_connected, s.music.request_queue.clone())
+    };
+    if from >= req_queue.len() || to >= req_queue.len() {
+        return Err("Posisi antrean tidak valid.".to_string());
+    }
+    if from == to {
+        return Ok(());
+    }
+    if aeri_connected {
+        let aeri_from = req_queue[from].index.unwrap_or(from);
+        let aeri_to = req_queue[to].index.unwrap_or(to);
+        let vid = req_queue[from].id.clone();
+        ctx.aeri_cmd_tx
+            .send(AeriCommand::Move {
+                from: aeri_from,
+                to: aeri_to,
+                id: Some(vid),
+            })
+            .await
+            .map_err(|_| "Channel Aeri tidak aktif.".to_string())?;
+    } else {
+        ctx.music_tracker.write().await.reorder_request(from, to);
+        sync_local_queues_to_state(ctx).await;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

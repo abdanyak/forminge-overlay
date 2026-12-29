@@ -421,24 +421,38 @@ pub struct MusicOverlayConfig {
     pub enabled: bool,
     pub requests_enabled: bool,
     pub aeri_ws_url: String,
+    pub builtin_player_enabled: bool,
+    pub builtin_volume: f32,
     pub req_prefix: String,
     pub skip_prefix: String,
     pub remove_prefix: String,
-    // Viewer categories allowed to request songs (!play / !req)
+    pub up_prefix: String,
+    // Viewer categories allowed to request songs (!play / !req) — 6 categories, NO gift/coin method
     pub allow_everyone: bool,
     pub allow_follower: bool,
     pub allow_friend: bool,
     pub allow_subscriber: bool,
     pub allow_moderator: bool,
-    pub allow_gift: bool,
-    pub gift_min_coins: u64,
-    pub gift_required_name: String,
-    pub gift_consume_credit: bool,
-    // !skip permissions
-    pub skip_allow_requester: bool,
-    pub skip_allow_moderator: bool,
-    pub skip_allow_subscriber: bool,
+    pub allow_top_gifter: bool,
+    // !skip permissions (same 6 categories + optional requester)
     pub skip_allow_everyone: bool,
+    pub skip_allow_follower: bool,
+    pub skip_allow_friend: bool,
+    pub skip_allow_subscriber: bool,
+    pub skip_allow_moderator: bool,
+    pub skip_allow_top_gifter: bool,
+    pub skip_allow_requester: bool,
+    // !revoke / !remove / !cancel / ;revoke / ;remove / ;cancel permissions (same 6 + optional owner)
+    pub revoke_allow_everyone: bool,
+    pub revoke_allow_follower: bool,
+    pub revoke_allow_friend: bool,
+    pub revoke_allow_subscriber: bool,
+    pub revoke_allow_moderator: bool,
+    pub revoke_allow_top_gifter: bool,
+    pub revoke_allow_requester: bool,
+    // !up / ;up (ONLY Top Gift No.1 or Host)
+    pub up_enabled: bool,
+    pub up_mode: String, // "top" | "step"
     // Queue & moderation limits
     pub cooldown_secs: u64,
     pub max_queue_size: u32,
@@ -465,22 +479,34 @@ impl Default for MusicOverlayConfig {
             enabled: false,
             requests_enabled: true,
             aeri_ws_url: "ws://127.0.0.1:26540".to_string(),
+            builtin_player_enabled: true,
+            builtin_volume: 0.8,
             req_prefix: "!req".to_string(),
             skip_prefix: "!skip".to_string(),
             remove_prefix: "!remove".to_string(),
+            up_prefix: "!up".to_string(),
             allow_everyone: true,
             allow_follower: true,
             allow_friend: true,
             allow_subscriber: true,
             allow_moderator: true,
-            allow_gift: false,
-            gift_min_coins: 1,
-            gift_required_name: String::new(),
-            gift_consume_credit: true,
-            skip_allow_requester: true,
-            skip_allow_moderator: true,
-            skip_allow_subscriber: false,
+            allow_top_gifter: true,
             skip_allow_everyone: false,
+            skip_allow_follower: false,
+            skip_allow_friend: false,
+            skip_allow_subscriber: false,
+            skip_allow_moderator: true,
+            skip_allow_top_gifter: true,
+            skip_allow_requester: true,
+            revoke_allow_everyone: false,
+            revoke_allow_follower: false,
+            revoke_allow_friend: false,
+            revoke_allow_subscriber: false,
+            revoke_allow_moderator: true,
+            revoke_allow_top_gifter: true,
+            revoke_allow_requester: true,
+            up_enabled: true,
+            up_mode: "top".to_string(),
             cooldown_secs: 15,
             max_queue_size: 20,
             max_duration_secs: 600,
@@ -503,6 +529,42 @@ impl Default for MusicOverlayConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct GiftersOverlayConfig {
+    pub title: String,
+    pub mode: String, // "leaderboard" | "marquee"
+    pub visible_count: u32,
+    pub show_gift_count: bool,
+    pub show_last_gift: bool,
+    pub marquee_speed_secs: u32,
+    pub accent_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub border_radius: u32,
+    pub font_size: u32,
+}
+
+impl Default for GiftersOverlayConfig {
+    fn default() -> Self {
+        Self {
+            title: "TOP GIFTERS".to_string(),
+            mode: "leaderboard".to_string(),
+            visible_count: 5,
+            show_gift_count: true,
+            show_last_gift: true,
+            marquee_speed_secs: 22,
+            accent_color: "#111111".to_string(),
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            border_radius: 18,
+            font_size: 18,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ThemeConfig {
     pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical" | "bc-asta" | "bc-yuno" | "bc-yami" | "transparent-minimal"
     pub likes: String,    // "inherit" | theme id
@@ -511,6 +573,7 @@ pub struct ThemeConfig {
     pub valorant: String,
     pub mlbb: String,
     pub music: String,
+    pub gifters: String,
 }
 
 impl Default for ThemeConfig {
@@ -523,6 +586,7 @@ impl Default for ThemeConfig {
             valorant: "inherit".to_string(),
             mlbb: "inherit".to_string(),
             music: "inherit".to_string(),
+            gifters: "inherit".to_string(),
         }
     }
 }
@@ -609,6 +673,7 @@ pub struct CanvasConfig {
     pub mlbb: CanvasItem,
     pub avatar: CanvasItem,
     pub music: CanvasItem,
+    pub gifters: CanvasItem,
 }
 
 impl Default for CanvasConfig {
@@ -668,6 +733,15 @@ impl Default for CanvasConfig {
                 y: 800.0,
                 w: 440.0,
                 h: 248.0,
+                scale: 1.0,
+                z: 2,
+            },
+            gifters: CanvasItem {
+                visible: false,
+                x: 1448.0,
+                y: 220.0,
+                w: 440.0,
+                h: 260.0,
                 scale: 1.0,
                 z: 2,
             },
@@ -736,6 +810,7 @@ pub struct AppConfig {
     pub valorant: ValorantOverlayConfig,
     pub mlbb: MlbbOverlayConfig,
     pub music: MusicOverlayConfig,
+    pub gifters: GiftersOverlayConfig,
     pub themes: ThemeConfig,
     pub tts: TtsConfig,
     pub canvas: CanvasConfig,
@@ -756,6 +831,7 @@ impl Default for AppConfig {
             valorant: ValorantOverlayConfig::default(),
             mlbb: MlbbOverlayConfig::default(),
             music: MusicOverlayConfig::default(),
+            gifters: GiftersOverlayConfig::default(),
             themes: ThemeConfig::default(),
             tts: TtsConfig::default(),
             canvas: CanvasConfig::default(),
@@ -794,6 +870,7 @@ impl AppConfig {
             "avatar": self.avatar,
             "mlbb": self.mlbb,
             "music": self.music,
+            "gifters": self.gifters,
             "canvas": self.canvas,
             "valorant": {
                 "riot_name": self.valorant.riot_name,
@@ -827,6 +904,7 @@ impl AppConfig {
         self.themes.valorant = sanitize_theme_id(&self.themes.valorant, true);
         self.themes.mlbb = sanitize_theme_id(&self.themes.mlbb, true);
         self.themes.music = sanitize_theme_id(&self.themes.music, true);
+        self.themes.gifters = sanitize_theme_id(&self.themes.gifters, true);
 
         self.likes.bg_opacity = self.likes.bg_opacity.clamp(0.0, 1.0);
         self.likes.font_size = self.likes.font_size.clamp(12, 64);
@@ -904,17 +982,29 @@ impl AppConfig {
         self.tts.comment_tts_voice = crate::tts::normalize_voice(&self.tts.comment_tts_voice).to_string();
 
         self.music.aeri_ws_url = crate::aeri::normalize_aeri_ws_url(&self.music.aeri_ws_url);
+        self.music.builtin_volume = self.music.builtin_volume.clamp(0.0, 1.0);
+        if self.music.up_mode != "step" {
+            self.music.up_mode = "top".to_string();
+        }
         self.music.cooldown_secs = self.music.cooldown_secs.clamp(0, 600);
         self.music.max_queue_size = self.music.max_queue_size.clamp(1, 50);
         self.music.max_duration_secs = self.music.max_duration_secs.clamp(0, 3600);
         self.music.queue_visible_count = self.music.queue_visible_count.clamp(1, 10);
-        self.music.gift_min_coins = self.music.gift_min_coins.clamp(1, 100_000);
         self.music.bg_opacity = self.music.bg_opacity.clamp(0.0, 1.0);
         self.music.font_size = self.music.font_size.clamp(12, 40);
         self.music.border_radius = self.music.border_radius.clamp(0, 64);
         if !matches!(self.music.layout.as_str(), "card" | "compact" | "pill") {
             self.music.layout = "card".to_string();
         }
+
+        if self.gifters.mode != "marquee" {
+            self.gifters.mode = "leaderboard".to_string();
+        }
+        self.gifters.visible_count = self.gifters.visible_count.clamp(1, 20);
+        self.gifters.marquee_speed_secs = self.gifters.marquee_speed_secs.clamp(10, 60);
+        self.gifters.bg_opacity = self.gifters.bg_opacity.clamp(0.0, 1.0);
+        self.gifters.font_size = self.gifters.font_size.clamp(12, 40);
+        self.gifters.border_radius = self.gifters.border_radius.clamp(0, 64);
 
         if self.canvas.orientation != "portrait" {
             self.canvas.orientation = "landscape".to_string();
@@ -940,6 +1030,7 @@ impl AppConfig {
             &mut self.canvas.mlbb,
             &mut self.canvas.avatar,
             &mut self.canvas.music,
+            &mut self.canvas.gifters,
         ] {
             item.w = item.w.clamp(120.0, max_dim);
             item.h = item.h.clamp(60.0, max_dim);

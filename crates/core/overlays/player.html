@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Built-in Web Music Player</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0a0a0a;
+      color: #f4f4f5;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #27272a;
+      color: #f4f4f5;
+    }
+    .badge.ok { background: #16a34a; color: #fff; }
+    .badge.aeri { background: #f59e0b; color: #111; }
+    #player { width: 100%; flex: 1; min-height: 220px; border-radius: 10px; overflow: hidden; background: #111; }
+    .hint { font-size: 11px; color: #a1a1aa; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <strong id="nowTitle">Menunggu antrean lagu...</strong>
+    <span class="badge" id="srcBadge">IDLE</span>
+  </div>
+  <div id="player"></div>
+  <div class="hint">Player web cadangan (otomatis nonaktif/pause saat Aeri asli terbuka & terhubung).</div>
+
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const nowTitle = document.getElementById('nowTitle');
+    const srcBadge = document.getElementById('srcBadge');
+    let ytPlayer = null;
+    let ytReady = false;
+    let currentVid = null;
+    let desiredPlaying = false;
+    let aeriConnected = false;
+    let syncTimer = null;
+
+    function reportEvent(payload) {
+      fetch('/api/music/player-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+
+    function applyMusicState(m) {
+      if (!m) return;
+      aeriConnected = Boolean(m.aeri_connected);
+      const cur = m.current || null;
+      desiredPlaying = Boolean(m.playing && cur && !aeriConnected);
+
+      if (aeriConnected) {
+        srcBadge.textContent = 'AERI PRIORITAS';
+        srcBadge.className = 'badge aeri';
+        nowTitle.textContent = cur ? `${cur.title} — ${cur.artist} (diputar Aeri)` : 'Aeri asli aktif';
+        if (ytReady && ytPlayer) ytPlayer.pauseVideo();
+        return;
+      }
+
+      if (!cur) {
+        srcBadge.textContent = 'IDLE';
+        srcBadge.className = 'badge';
+        nowTitle.textContent = 'Antrean kosong';
+        currentVid = null;
+        if (ytReady && ytPlayer) ytPlayer.stopVideo();
+        return;
+      }
+
+      srcBadge.textContent = desiredPlaying ? 'MEMUTAR (WEB)' : 'PAUSED';
+      srcBadge.className = desiredPlaying ? 'badge ok' : 'badge';
+      nowTitle.textContent = `${cur.title} — ${cur.artist || 'YouTube'}`;
+
+      if (ytReady && ytPlayer) {
+        const vol = Math.round(Math.max(0, Math.min(1, Number(m.volume) || 0.8)) * 100);
+        ytPlayer.setVolume(vol);
+        if (cur.id !== currentVid && cur.id.length === 11) {
+          currentVid = cur.id;
+          if (desiredPlaying) ytPlayer.loadVideoById(currentVid);
+          else ytPlayer.cueVideoById(currentVid);
+        } else if (desiredPlaying) {
+          ytPlayer.playVideo();
+        } else {
+          ytPlayer.pauseVideo();
+        }
+      } else {
+        currentVid = cur.id;
+      }
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new YT.Player('player', {
+        height: '100%',
+        width: '100%',
+        videoId: currentVid && currentVid.length === 11 ? currentVid : undefined,
+        playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1 },
+        events: {
+          onReady() {
+            ytReady = true;
+            if (currentVid && currentVid.length === 11 && desiredPlaying && !aeriConnected) {
+              ytPlayer.loadVideoById(currentVid);
+            }
+            if (!syncTimer) {
+              syncTimer = setInterval(() => {
+                if (!ytReady || !ytPlayer || aeriConnected) return;
+                const st = ytPlayer.getPlayerState();
+                if (st === YT.PlayerState.PLAYING) {
+                  reportEvent({
+                    track_id: currentVid,
+                    playing: true,
+                    position_secs: Math.floor(ytPlayer.getCurrentTime() || 0),
+                    duration_secs: Math.floor(ytPlayer.getDuration() || 0),
+                    ended: false,
+                  });
+                }
+              }, 1500);
+            }
+          },
+          onStateChange(ev) {
+            if (aeriConnected) return;
+            if (ev.data === YT.PlayerState.ENDED) {
+              reportEvent({ track_id: currentVid, playing: false, ended: true });
+            } else if (ev.data === YT.PlayerState.PAUSED) {
+              reportEvent({
+                track_id: currentVid,
+                playing: false,
+                position_secs: Math.floor(ytPlayer.getCurrentTime() || 0),
+                duration_secs: Math.floor(ytPlayer.getDuration() || 0),
+                ended: false,
+              });
+            }
+          },
+        },
+      });
+    };
+
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+
+    Forminge.connectWS({
+      onMessage(type, data) {
+        if (type === 'snapshot' && data.state && data.state.music) applyMusicState(data.state.music);
+        else if (type === 'music') applyMusicState(data);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -260,14 +260,69 @@
       padding: 2px 2px 0;
     }
 
-    /* Compact & Pill layouts */
-    .widget.layout-compact { padding: 10px 12px; gap: 7px; }
-    .widget.layout-compact .cover-wrap { width: 46px; height: 46px; }
-    .widget.layout-pill { padding: 7px 14px; gap: 0; border-radius: 999px; }
-    .widget.layout-pill .cover-wrap { width: 34px; height: 34px; border-radius: 50%; }
+    /* Compact & Pill layouts — unmistakably distinct from Card */
+    .widget.layout-compact {
+      max-width: 340px;
+      padding: 7px 10px;
+      gap: 6px;
+    }
+    .widget.layout-compact .cover-wrap { width: 38px; height: 38px; border-radius: 7px; }
+    .widget.layout-compact .top-line { gap: 4px; }
+    .widget.layout-compact .status-pill { font-size: 0.48em; padding: 1px 5px; }
+    .widget.layout-compact .req-badge { display: none !important; }
+    .widget.layout-compact .title { font-size: 0.84em; }
+    .widget.layout-compact .artist { font-size: 0.64em; }
+    .widget.layout-compact .bar-track { height: 4px; }
+    .widget.layout-compact .time-row,
+    .widget.layout-compact .queue-section { display: none !important; }
+    .compact-q-pill {
+      display: none;
+      margin-left: auto;
+      font-size: 0.56em;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: var(--fm-pill-bg, rgba(0,0,0,0.08));
+      color: var(--fm-accent, #111111);
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .widget.layout-compact .compact-q-pill { display: inline-flex; }
+
+    .widget.layout-pill {
+      max-width: 300px;
+      padding: 5px 12px 5px 6px;
+      gap: 0;
+      border-radius: 999px;
+    }
+    .widget.layout-pill .cover-wrap { width: 30px; height: 30px; border-radius: 50%; }
+    .widget.layout-pill .track-meta { flex-direction: row; align-items: center; gap: 5px; }
+    .widget.layout-pill .title { font-size: 0.76em; max-width: 145px; }
+    .widget.layout-pill .artist { font-size: 0.66em; max-width: 90px; }
+    .widget.layout-pill .artist::before { content: "• "; opacity: 0.6; }
+    .widget.layout-pill .top-line,
     .widget.layout-pill .progress-wrap,
     .widget.layout-pill .queue-section,
-    .widget.layout-pill .status-pill { display: none !important; }
+    .widget.layout-pill .status-pill,
+    .widget.layout-pill .compact-q-pill { display: none !important; }
+
+    .q-item.is-req {
+      border-left: 3px solid var(--fm-accent, #111111);
+    }
+    .q-badge-req {
+      font-size: 0.52em;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--fm-badge-bg, #111111);
+      color: var(--fm-badge-color, #ffffff);
+      flex-shrink: 0;
+      letter-spacing: 0.04em;
+    }
+    .q-badge-up {
+      background: #f59e0b !important;
+      color: #111111 !important;
+    }
 
     /* =====================================================================
        DISTINCT PER-THEME ARCHITECTURES (10 THEMES)
@@ -402,13 +457,14 @@
             <div class="top-line">
               <span class="status-pill" id="statusPill">
                 <span class="eq"><i></i><i></i><i></i></span>
-                <span id="statusLabel">AERI</span>
+                <span id="statusLabel">PLAYER</span>
               </span>
               <span class="req-badge" id="reqBadge" style="display:none"></span>
             </div>
-            <div class="title" id="trackTitle">Menunggu lagu dari Aeri...</div>
+            <div class="title" id="trackTitle">Menunggu lagu...</div>
             <div class="artist" id="trackArtist">Ketik !play / !req judul atau link</div>
           </div>
+          <span class="compact-q-pill" id="compactQ">Q: 0</span>
         </div>
 
         <div class="progress-wrap" id="progressWrap">
@@ -445,6 +501,7 @@
     const coverFallback = document.getElementById('coverFallback');
     const statusLabel = document.getElementById('statusLabel');
     const reqBadge = document.getElementById('reqBadge');
+    const compactQ = document.getElementById('compactQ');
     const trackTitle = document.getElementById('trackTitle');
     const trackArtist = document.getElementById('trackArtist');
     const progressWrap = document.getElementById('progressWrap');
@@ -485,8 +542,9 @@
       const fs = Number(m.font_size) || 18;
       widget.style.fontSize = fs + 'px';
 
+      const lay = params.get('layout') || m.layout || 'card';
       widget.classList.remove('layout-card', 'layout-compact', 'layout-pill');
-      widget.classList.add('layout-' + (m.layout || 'card'));
+      widget.classList.add('layout-' + lay);
 
       if (t.id === 'transparent-minimal') {
         widget.style.removeProperty('--fm-card-bg');
@@ -540,10 +598,11 @@
       const isPlaying = Boolean(st.playing && cur);
       widget.classList.toggle('is-playing', isPlaying);
 
+      const srcTxt = st.aeri_connected ? 'AERI' : (st.player_source === 'web' ? 'WEB' : 'BUILTIN');
       if (cur && (cur.title || cur.id)) {
-        statusLabel.textContent = isPlaying ? 'NOW PLAYING' : 'PAUSED';
+        statusLabel.textContent = isPlaying ? `${srcTxt} • PLAYING` : `${srcTxt} • PAUSED`;
         trackTitle.textContent = cur.title || cur.id;
-        trackArtist.textContent = cur.artist || 'Aeri';
+        trackArtist.textContent = cur.artist || srcTxt;
         if (cur.cover_url && mCfg.show_cover !== false) {
           if (coverImg.getAttribute('src') !== cur.cover_url) {
             coverImg.src = cur.cover_url;
@@ -555,16 +614,16 @@
           coverFallback.style.display = 'block';
         }
         if (cur.requested_by && mCfg.show_requester !== false) {
-          const giftMark = cur.from_gift ? '🎁 ' : '';
+          const boostMark = cur.boosted ? '⚡ ' : '';
           const role = cur.requester_role ? ` · ${cur.requester_role}` : '';
-          reqBadge.textContent = `${giftMark}@${cur.requested_by}${role}`;
+          reqBadge.textContent = `${boostMark}@${cur.requested_by}${role}`;
           reqBadge.style.display = 'inline-block';
         } else {
           reqBadge.style.display = 'none';
         }
       } else {
-        statusLabel.textContent = st.aeri_connected ? 'AERI READY' : 'AERI OFFLINE';
-        trackTitle.textContent = st.aeri_connected ? 'Belum ada lagu diputar' : 'Menunggu koneksi Aeri...';
+        statusLabel.textContent = st.aeri_connected ? 'AERI READY' : 'PLAYER READY';
+        trackTitle.textContent = 'Belum ada lagu diputar';
         trackArtist.textContent = 'Ketik !play / !req judul atau link';
         coverImg.style.display = 'none';
         coverFallback.style.display = 'block';
@@ -576,19 +635,24 @@
       updateProgressUI();
       syncTicker(isPlaying);
 
-      const list = Array.isArray(st.up_next) ? st.up_next : [];
+      const reqList = Array.isArray(st.request_queue) ? st.request_queue : [];
+      const plList = Array.isArray(st.playlist_queue) ? st.playlist_queue : [];
+      const combined = (reqList.length > 0 || plList.length > 0)
+        ? [...reqList.map(x => ({ ...x, is_request: true })), ...plList]
+        : (Array.isArray(st.up_next) ? st.up_next : []);
       const limit = Math.max(1, Math.min(10, Number(mCfg.queue_visible_count) || 5));
-      queueCount.textContent = String(list.length);
+      compactQ.textContent = `Q: ${combined.length}`;
+      queueCount.textContent = reqList.length > 0 ? `${reqList.length} REQ · ${plList.length} PL` : String(combined.length);
       queueList.innerHTML = '';
-      if (list.length === 0) {
+      if (combined.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'q-empty';
         empty.textContent = 'Belum ada lagu di antrean';
         queueList.appendChild(empty);
       } else {
-        list.slice(0, limit).forEach((item, i) => {
+        combined.slice(0, limit).forEach((item, i) => {
           const row = document.createElement('div');
-          row.className = 'q-item';
+          row.className = 'q-item' + (item.is_request ? ' is-req' : '');
           const num = document.createElement('span');
           num.className = 'q-num';
           num.textContent = `#${i + 1}`;
@@ -599,15 +663,21 @@
           ti.textContent = item.title || item.id;
           const sub = document.createElement('div');
           sub.className = 'q-sub';
-          const reqTxt = item.requested_by ? ` • req @${item.requested_by}` : '';
+          const reqTxt = item.requested_by ? ` • req @${item.requested_by}` : ' • playlist';
           sub.textContent = (item.artist || 'YouTube') + reqTxt;
           info.appendChild(ti);
           info.appendChild(sub);
+          row.appendChild(num);
+          row.appendChild(info);
+          if (item.is_request) {
+            const b = document.createElement('span');
+            b.className = 'q-badge-req' + (item.boosted ? ' q-badge-up' : '');
+            b.textContent = item.boosted ? '⚡UP' : 'REQ';
+            row.appendChild(b);
+          }
           const dur = document.createElement('span');
           dur.className = 'q-dur';
           dur.textContent = item.duration_secs > 0 ? fmtTime(item.duration_secs) : '--:--';
-          row.appendChild(num);
-          row.appendChild(info);
           row.appendChild(dur);
           queueList.appendChild(row);
         });
@@ -617,7 +687,8 @@
 
     if (params.get('preview') === '1') {
       music = {
-        aeri_connected: true,
+        aeri_connected: false,
+        player_source: 'builtin',
         playing: true,
         position_secs: 64,
         duration_secs: 194,
@@ -625,18 +696,24 @@
           id: 'preview',
           title: 'Evaluasi',
           artist: 'Hindia',
-          requested_by: 'NadiaChan',
-          requester_role: 'Sub/SF',
-          from_gift: false,
+          requested_by: 'SultanValo',
+          requester_role: 'Top #1',
+          boosted: true,
+          is_request: true,
           duration_secs: 194,
         },
-        up_next: [
-          { id: '1', title: 'Secukupnya', artist: 'Hindia', duration_secs: 205, requested_by: 'RizkyGaming' },
-          { id: '2', title: 'Yellow', artist: 'Coldplay', duration_secs: 266, requested_by: 'Tasha_ID' },
-          { id: '3', title: 'Kembali Pulang', artist: 'Suara Kayu', duration_secs: 198, requested_by: 'DimasValo' },
+        request_queue: [
+          { id: '1', title: 'Secukupnya', artist: 'Hindia', duration_secs: 205, requested_by: 'RizkyGaming', is_request: true, boosted: true },
+          { id: '2', title: 'Yellow', artist: 'Coldplay', duration_secs: 266, requested_by: 'Tasha_ID', is_request: true },
+        ],
+        playlist_queue: [
+          { id: '3', title: 'Kembali Pulang', artist: 'Suara Kayu', duration_secs: 198, is_request: false },
         ],
       };
-      applyConfig({ themes: { global: params.get('theme') || 'flork-mono' }, music: {} });
+      applyConfig({
+        themes: { global: params.get('theme') || 'flork-mono' },
+        music: { layout: params.get('layout') || 'card' },
+      });
     } else {
       Forminge.connectWS({
         onMessage(type, data) {

@@ -1,0 +1,220 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, MiniBtn, ModernInput, ModernSlider, ToggleSwitch } from "../components.slint";
+
+export component GiftersPage inherits VerticalLayout {
+    spacing: 12px;
+    padding: 18px;
+    alignment: start;
+
+    PageHeader {
+        title: Bridge.is-en ? "Gifter Records & Leaderboard" : "Record Gifter & Leaderboard";
+        subtitle: Bridge.is-en
+            ? "Accumulates every coin sent by viewers. #1 automatically unlocks Top Gift No.1 music commands (!req, !skip, !revoke, !up)."
+            : "Merekam akumulasi seluruh koin gift penonton. Peringkat #1 otomatis mendapat izin Top Gift No.1 (!req, !skip, !revoke, !up).";
+        badge: Bridge.gifters-total-users + " GIFTER";
+    }
+
+    // Summary Banner
+    HorizontalLayout {
+        spacing: 10px;
+        Card {
+            horizontal-stretch: 2; min-width: 0px;
+            pad: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Rectangle {
+                    width: 42px; height: 42px; border-radius: 10px;
+                    background: #FEF3C7; border-width: 1px; border-color: #F59E0B;
+                    Text { text: "👑"; font-size: 19px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1; min-width: 0px;
+                    spacing: 1px; alignment: center;
+                    Text { text: "TOP GIFT NO.1"; font-size: 9.5px; font-weight: 800; color: Palette.amber-text; }
+                    Text {
+                        text: Bridge.gifters-top1-name != "" ? Bridge.gifters-top1-name : (Bridge.is-en ? "None yet" : "Belum ada");
+                        font-size: 15px; font-weight: 800; color: Palette.ink; overflow: elide;
+                    }
+                    Text {
+                        text: Bridge.gifters-top1-coins + (Bridge.is-en ? " coins total" : " total koin");
+                        font-size: 11px; color: Palette.muted;
+                    }
+                }
+            }
+        }
+        Card {
+            horizontal-stretch: 1; min-width: 0px;
+            pad: 12px;
+            VerticalLayout {
+                spacing: 2px; alignment: center;
+                FieldLabel { text: Bridge.is-en ? "Total Coins" : "Total Koin"; }
+                Text { text: Bridge.gifters-total-coins; font-size: 20px; font-weight: 800; color: Palette.ink; }
+            }
+        }
+        Card {
+            horizontal-stretch: 1; min-width: 0px;
+            pad: 12px;
+            VerticalLayout {
+                spacing: 2px; alignment: center;
+                FieldLabel { text: Bridge.is-en ? "Total Gifts" : "Total Gift"; }
+                Text { text: Bridge.gifters-total-gifts; font-size: 20px; font-weight: 800; color: Palette.ink; }
+            }
+        }
+    }
+
+    // Controls + Manual Entry
+    HorizontalLayout {
+        spacing: 10px;
+        Card {
+            horizontal-stretch: 1; min-width: 0px;
+            pad: 13px;
+            SectionTitle { text: Bridge.is-en ? "Overlay Settings (/overlay/gifters)" : "Pengaturan Overlay (/overlay/gifters)"; }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    FieldLabel { text: Bridge.is-en ? "Title" : "Judul"; }
+                    ModernInput { min-width: 60px; text <=> Bridge.gifters-title; }
+                }
+                VerticalLayout {
+                    spacing: 3px; width: 148px;
+                    FieldLabel { text: "Mode Overlay"; }
+                    ComboBox { model: ["Leaderboard", "Running Text"]; current-index <=> Bridge.gifters-mode-idx; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    FieldLabel { text: (Bridge.is-en ? "Visible Rows: " : "Jumlah Tampil: ") + Bridge.gifters-visible-count; }
+                    ModernSlider { min-width: 60px; minimum: 1; maximum: 20; value: Bridge.gifters-visible-count; changed(v) => { Bridge.gifters-visible-count = Math.round(v); } }
+                }
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    FieldLabel { text: (Bridge.is-en ? "Scroll Speed (s): " : "Kecepatan (s): ") + Bridge.gifters-speed; }
+                    ModernSlider { min-width: 60px; minimum: 10; maximum: 60; value: Bridge.gifters-speed; changed(v) => { Bridge.gifters-speed = Math.round(v); } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.gifters-show-count; label: Bridge.is-en ? "Gift Count" : "Jml Gift"; }
+                ToggleSwitch { checked <=> Bridge.gifters-show-last; label: Bridge.is-en ? "Last Gift" : "Gift Terakhir"; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Copy URL" : "Salin URL";
+                    clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/gifters", "Gifters Overlay"); }
+                }
+                PrimaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Save Overlay" : "Simpan Overlay";
+                    clicked => { Bridge.save-gifters(); }
+                }
+            }
+        }
+
+        Card {
+            horizontal-stretch: 1; min-width: 0px;
+            pad: 13px;
+            SectionTitle { text: Bridge.is-en ? "Manual Adjust / Reset" : "Tambah Manual / Reset"; }
+            HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 2; min-width: 0px;
+                    FieldLabel { text: "Username"; }
+                    ModernInput { min-width: 56px; text <=> Bridge.gifters-add-user; placeholder: "SultanValo"; }
+                }
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    FieldLabel { text: Bridge.is-en ? "Coins" : "Koin"; }
+                    ModernInput { min-width: 48px; text <=> Bridge.gifters-add-coins; placeholder: "100"; }
+                }
+                VerticalLayout {
+                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    FieldLabel { text: "Gift"; }
+                    ModernInput { min-width: 48px; text <=> Bridge.gifters-add-gift; placeholder: "Rose"; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                PrimaryBtn { height: 30px; text: Bridge.is-en ? "+ Add Coins" : "+ Tambah Koin"; clicked => { Bridge.gifters-add-manual(); } }
+                SecondaryBtn { height: 30px; text: Bridge.is-en ? "Reset All" : "Reset Semua"; clicked => { Bridge.gifters-reset(); } }
+            }
+            Text {
+                text: Bridge.is-en
+                    ? "Real TikTok gifts are persisted automatically in gifters.json. Simulated gifts stay in memory only until cleared."
+                    : "Gift asli TikTok otomatis tersimpan permanen di gifters.json. Gift simulasi hanya tampil sementara.";
+                font-size: 11px; color: Palette.muted; wrap: word-wrap;
+            }
+        }
+    }
+
+    // Leaderboard List (capped height, scrollable when >10 gifters)
+    Card {
+        min-width: 0px;
+        pad: 13px;
+        HorizontalLayout {
+            SectionTitle { horizontal-stretch: 1; text: Bridge.is-en ? "Accumulated Coin Leaderboard" : "Daftar Akumulasi Gift Penonton"; }
+            Text { text: Bridge.gifters-total-users + " user"; font-size: 11.5px; color: Palette.muted; vertical-alignment: center; }
+        }
+        if Bridge.gifters-rows.length == 0 : Text {
+            text: Bridge.is-en ? "No gifts recorded yet." : "Belum ada gift yang tercatat.";
+            font-size: 12px; color: Palette.muted;
+        }
+        if Bridge.gifters-rows.length > 0 : Flickable {
+            height: min(400px, Bridge.gifters-rows.length * 45px);
+            content-width: self.width;
+            content-height: g-col.preferred-height;
+            g-col := VerticalLayout {
+                width: parent.width;
+                spacing: 5px;
+                for row in Bridge.gifters-rows : Rectangle {
+                    height: 40px;
+                    border-radius: 8px;
+                    background: row.rank == 1 ? #FEF3C7 : Palette.surface-alt;
+                    border-width: 1px;
+                    border-color: row.rank == 1 ? #F59E0B : Palette.border;
+                    HorizontalLayout {
+                        padding-left: 10px; padding-right: 8px; spacing: 10px;
+                        Text {
+                            text: row.rank == 1 ? "👑" : "#" + row.rank;
+                            width: 28px; font-size: 12px; font-weight: 800;
+                            color: row.rank == 1 ? Palette.amber-text : Palette.ink;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 1px;
+                            Text {
+                                text: row.user + (row.simulated ? " (SIM)" : "");
+                                font-size: 12.5px; font-weight: 700; color: Palette.ink; overflow: elide;
+                            }
+                            Text {
+                                text: row.gifts + " gift" + (row.last-gift != "" ? " • " + row.last-gift : "");
+                                font-size: 10.5px; color: Palette.muted; overflow: elide;
+                            }
+                        }
+                        Text {
+                            text: row.coins + " koin";
+                            font-size: 12.5px; font-weight: 800; color: Palette.ink; vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            MiniBtn {
+                                text: "×";
+                                clicked => { Bridge.gifters-remove(row.user); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

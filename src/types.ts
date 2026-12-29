@@ -5,6 +5,7 @@ export type PageId =
   | 'themes'
   | 'likes'
   | 'alerts'
+  | 'gifters'
   | 'avatar'
   | 'valorant'
   | 'mlbb'
@@ -35,6 +36,7 @@ export interface ThemeConfig {
   valorant: ThemeOverride;
   mlbb: ThemeOverride;
   music: ThemeOverride;
+  gifters?: ThemeOverride;
 }
 
 export interface TikTokGiftItem {
@@ -227,22 +229,34 @@ export interface MusicOverlayConfig {
   enabled: boolean;
   requests_enabled: boolean;
   aeri_ws_url: string;
+  builtin_player_enabled: boolean;
+  builtin_volume: number;
   req_prefix: string;
   skip_prefix: string;
   remove_prefix: string;
+  up_prefix: string;
   allow_everyone: boolean;
   allow_follower: boolean;
   allow_friend: boolean;
   allow_subscriber: boolean;
   allow_moderator: boolean;
-  allow_gift: boolean;
-  gift_min_coins: number;
-  gift_required_name: string;
-  gift_consume_credit: boolean;
-  skip_allow_requester: boolean;
-  skip_allow_moderator: boolean;
-  skip_allow_subscriber: boolean;
+  allow_top_gifter: boolean;
   skip_allow_everyone: boolean;
+  skip_allow_follower: boolean;
+  skip_allow_friend: boolean;
+  skip_allow_subscriber: boolean;
+  skip_allow_moderator: boolean;
+  skip_allow_top_gifter: boolean;
+  skip_allow_requester: boolean;
+  revoke_allow_everyone: boolean;
+  revoke_allow_follower: boolean;
+  revoke_allow_friend: boolean;
+  revoke_allow_subscriber: boolean;
+  revoke_allow_moderator: boolean;
+  revoke_allow_top_gifter: boolean;
+  revoke_allow_requester: boolean;
+  up_enabled: boolean;
+  up_mode: 'top' | 'step';
   cooldown_secs: number;
   max_queue_size: number;
   max_duration_secs: number;
@@ -261,6 +275,21 @@ export interface MusicOverlayConfig {
   font_size: number;
 }
 
+export interface GiftersOverlayConfig {
+  title: string;
+  mode: 'leaderboard' | 'marquee';
+  visible_count: number;
+  show_gift_count: boolean;
+  show_last_gift: boolean;
+  marquee_speed_secs: number;
+  accent_color: string;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  border_radius: number;
+  font_size: number;
+}
+
 export interface CanvasConfig {
   orientation: 'landscape' | 'portrait';
   width: number;
@@ -271,6 +300,7 @@ export interface CanvasConfig {
   mlbb: CanvasItem;
   avatar: CanvasItem;
   music: CanvasItem;
+  gifters?: CanvasItem;
 }
 
 export interface UpdaterConfig {
@@ -302,6 +332,7 @@ export interface AppConfig {
   valorant: ValorantOverlayConfig;
   mlbb: MlbbOverlayConfig;
   music: MusicOverlayConfig;
+  gifters?: GiftersOverlayConfig;
   themes: ThemeConfig;
   tts: TtsConfig;
   canvas: CanvasConfig;
@@ -392,7 +423,18 @@ export interface MusicTrack {
   duration_secs: number;
   requested_by: string | null;
   requester_role: string | null;
-  from_gift: boolean;
+  from_gift?: boolean;
+  is_request?: boolean;
+  boosted?: boolean;
+}
+
+export interface MusicSearchCandidate {
+  video_id: string;
+  title: string;
+  artist: string;
+  duration_secs: number;
+  cover_url: string | null;
+  source: string;
 }
 
 export interface MusicState {
@@ -400,6 +442,9 @@ export interface MusicState {
   aeri_status: string;
   aeri_error: string | null;
   aeri_url: string;
+  player_source: 'idle' | 'aeri' | 'builtin' | 'web' | string;
+  ytdlp_available: boolean;
+  ytdlp_status: string;
   playing: boolean;
   liked: boolean;
   disliked: boolean;
@@ -409,12 +454,31 @@ export interface MusicState {
   position_secs: number;
   duration_secs: number;
   current: MusicTrack | null;
+  request_queue: MusicTrack[];
+  playlist_queue: MusicTrack[];
   up_next: MusicTrack[];
   last_feedback: string | null;
   last_feedback_err: boolean;
   total_requests: number;
-  gift_credit_users: number;
+  top_gifter_name: string | null;
   updated_at: string | null;
+}
+
+export interface GifterRecord {
+  user: string;
+  total_coins: number;
+  total_gifts: number;
+  last_gift_name: string | null;
+  last_gift_at: string;
+  simulated?: boolean;
+}
+
+export interface GiftersSnapshot {
+  top_gifter_no1: GifterRecord | null;
+  leaderboard: GifterRecord[];
+  total_users: number;
+  total_coins_all: number;
+  total_gifts_all: number;
 }
 
 export interface RuntimeState {
@@ -442,6 +506,11 @@ export interface UpdateCheckResult {
   update_available: boolean;
   release_url: string | null;
   release_notes: string | null;
+  installer_url?: string | null;
+  installer_name?: string | null;
+  installer_size?: number | null;
+  installer_sha256?: string | null;
+  edition?: string;
   error: string | null;
 }
 

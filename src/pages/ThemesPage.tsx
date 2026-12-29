@@ -115,10 +115,11 @@ const THEME_LIST: ThemeMeta[] = [
 const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: string; labelEn: string }> = [
   { key: 'likes', labelId: 'Like Counter', labelEn: 'Like Counter' },
   { key: 'alerts', labelId: 'Live Alerts', labelEn: 'Live Alerts' },
+  { key: 'gifters', labelId: 'Record Gifter', labelEn: 'Gifter Records' },
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar' },
   { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank' },
   { key: 'mlbb', labelId: 'Mobile Legends Rank', labelEn: 'Mobile Legends Rank' },
-  { key: 'music', labelId: 'Musik & Request (Aeri)', labelEn: 'Music & Request (Aeri)' },
+  { key: 'music', labelId: 'Musik & Request', labelEn: 'Music & Request' },
 ];
 
 const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string; radius: number; opacity: number }> = {
@@ -143,6 +144,9 @@ function applyPaletteToConfig(cfg: AppConfig, target: keyof Omit<ThemeConfig, 'g
   if (target === 'all' || target === 'alerts') {
     next.alerts = { ...next.alerts, bg_color: p.bg, text_color: p.text, border_radius: p.radius, bg_opacity: p.opacity };
   }
+  if ((target === 'all' || target === 'gifters') && next.gifters) {
+    next.gifters = { ...next.gifters, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
+  }
   if (target === 'all' || target === 'valorant') {
     next.valorant = { ...next.valorant, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
   }
@@ -161,6 +165,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
       global: 'flork-mono',
       likes: 'inherit',
       alerts: 'inherit',
+      gifters: 'inherit',
       avatar: 'inherit',
       valorant: 'inherit',
       mlbb: 'inherit',
@@ -176,6 +181,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
         global: id,
         likes: 'inherit',
         alerts: 'inherit',
+        gifters: 'inherit',
         avatar: 'inherit',
         valorant: 'inherit',
         mlbb: 'inherit',

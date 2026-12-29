@@ -10,7 +10,8 @@ interface Props {
   notify: (msg: string) => void;
 }
 
-type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'mlbb' | 'avatar' | 'music';
+type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'mlbb' | 'avatar' | 'music' | 'gifters';
+type NormalizedCanvas = Omit<CanvasConfig, 'gifters'> & { gifters: CanvasItem };
 type HandleMode = 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'resize-e' | 'resize-s';
 
 const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; path: string }> = [
@@ -20,6 +21,7 @@ const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; pat
   { key: 'mlbb', labelId: 'MLBB Rank', labelEn: 'MLBB Rank', path: '/overlay/mlbb?tight=1' },
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar?tight=1' },
   { key: 'music', labelId: 'Musik & Request', labelEn: 'Music & Request', path: '/overlay/music?tight=1' },
+  { key: 'gifters', labelId: 'Record Gifter', labelEn: 'Gifter Records', path: '/overlay/gifters?tight=1' },
 ];
 
 interface ResPreset {
@@ -38,7 +40,7 @@ const RES_PRESETS: ResPreset[] = [
   { id: 'p720', label: '9:16 · 720×1280 (TikTok HD)', orientation: 'portrait', width: 720, height: 1280 },
 ];
 
-function defaultLandscape(width = 1920, height = 1080): CanvasConfig {
+function defaultLandscape(width = 1920, height = 1080): NormalizedCanvas {
   const sx = width / 1920;
   const sy = height / 1080;
   const sc = Math.min(sx, sy);
@@ -52,10 +54,11 @@ function defaultLandscape(width = 1920, height = 1080): CanvasConfig {
     mlbb: { visible: false, x: Math.round(32 * sx), y: Math.round(height - 284 * sc - 32 * sy), w: 440, h: 132, scale: Number(sc.toFixed(2)), z: 2 },
     avatar: { visible: true, x: Math.round(width - 280 * sc - 32 * sx), y: Math.round(height - 280 * sc - 32 * sy), w: 280, h: 280, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round(496 * sx), y: Math.round(height - 248 * sc - 32 * sy), w: 440, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
+    gifters: { visible: false, x: Math.round(width - 420 * sc - 32 * sx), y: Math.round(180 * sy), w: 420, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
-function defaultPortrait(width = 1080, height = 1920): CanvasConfig {
+function defaultPortrait(width = 1080, height = 1920): NormalizedCanvas {
   const sx = width / 1080;
   const sy = height / 1920;
   const sc = Math.min(sx, sy);
@@ -69,6 +72,7 @@ function defaultPortrait(width = 1080, height = 1920): CanvasConfig {
     mlbb: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(1330 * sy), w: 560, h: 138, scale: Number(sc.toFixed(2)), z: 2 },
     avatar: { visible: true, x: Math.round((width - 360 * sc) / 2), y: Math.round(1500 * sy), w: 360, h: 360, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(880 * sy), w: 560, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
+    gifters: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(520 * sy), w: 560, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
@@ -86,13 +90,14 @@ function formatRatio(w: number, h: number): string {
   return `${rw}:${rh}`;
 }
 
-function normalizeCanvas(c: CanvasConfig): CanvasConfig {
+function normalizeCanvas(c: CanvasConfig): NormalizedCanvas {
   const portrait = c.orientation === 'portrait';
   const width = c.width && c.width > 0 ? c.width : portrait ? 720 : 1280;
   const height = c.height && c.height > 0 ? c.height : portrait ? 1280 : 720;
   const mlbb = c.mlbb || { visible: false, x: 32, y: 764, w: 440, h: 132, scale: 1, z: 2 };
   const music = c.music || { visible: false, x: 496, y: 800, w: 440, h: 248, scale: 1, z: 2 };
-  return { ...c, width, height, mlbb, music };
+  const gifters = c.gifters || { visible: false, x: Math.max(32, width - 452), y: 180, w: 420, h: 260, scale: 1, z: 2 };
+  return { ...c, width, height, mlbb, music, gifters };
 }
 
 function roundSnap(val: number, step: number): number {
@@ -107,7 +112,7 @@ interface SmartGuide {
 }
 
 export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
-  const [draft, setDraft] = useState<CanvasConfig>(() => normalizeCanvas(config.canvas));
+  const [draft, setDraft] = useState<NormalizedCanvas>(() => normalizeCanvas(config.canvas));
   const [selected, setSelected] = useState<WidgetKey>('likes');
   const [bg, setBg] = useState<'checker' | 'dark' | 'light'>('checker');
   const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
@@ -160,7 +165,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as { source?: string; widget?: string; h?: number } | null;
       if (!d || d.source !== 'forminge-overlay') return;
-      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music') && typeof d.h === 'number' && d.h > 0) {
+      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music' || d.widget === 'gifters') && typeof d.h === 'number' && d.h > 0) {
         const nextH = Math.max(60, Math.min(2000, Math.ceil(d.h)));
         const wKey = d.widget;
         setDraft((prev) => {
@@ -430,6 +435,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
       valorant: scaleItem(draft.valorant),
       mlbb: scaleItem(draft.mlbb),
       music: scaleItem(draft.music),
+      gifters: scaleItem(draft.gifters),
       avatar: scaleItem(draft.avatar),
     });
   }

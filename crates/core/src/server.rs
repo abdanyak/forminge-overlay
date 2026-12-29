@@ -6,7 +6,6 @@ use crate::config::AppConfig;
 use crate::simulator::{simulate_multi_likes, start_auto_sim, stop_auto_sim, trigger_simulated_event};
 use crate::state::{AlertQueueCommand, AppContext, WsMessage, APP_VERSION};
 use crate::tiktok;
-use crate::updater::check_github_release;
 use crate::valorant::{fetch_and_update_valorant, render_rank_svg};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
@@ -28,6 +27,8 @@ const OVERLAY_AVATAR_HTML: &str = include_str!("../overlays/avatar.html");
 const OVERLAY_VALORANT_HTML: &str = include_str!("../overlays/valorant.html");
 const OVERLAY_MLBB_HTML: &str = include_str!("../overlays/mlbb.html");
 const OVERLAY_MUSIC_HTML: &str = include_str!("../overlays/music.html");
+const OVERLAY_GIFTERS_HTML: &str = include_str!("../overlays/gifters.html");
+const OVERLAY_PLAYER_HTML: &str = include_str!("../overlays/player.html");
 const OVERLAY_ALL_HTML: &str = include_str!("../overlays/all.html");
 const DEFAULT_AVATAR_IDLE: &[u8] = include_bytes!("../overlays/defaults/avatar-idle.png");
 const DEFAULT_AVATAR_TALKING: &[u8] = include_bytes!("../overlays/defaults/avatar-talking.png");
@@ -56,6 +57,7 @@ pub fn init_context(data_dir: PathBuf) -> AppContext {
     crate::audio::spawn_audio_monitor(ctx.clone(), audio_reload_rx);
     crate::valorant::spawn_valorant_poller(ctx.clone(), valorant_refresh_rx);
     crate::aeri::spawn_aeri_client(ctx.clone(), aeri_cmd_rx, aeri_reload_rx);
+    crate::aeri::spawn_builtin_player_monitor(ctx.clone());
 
     let auto_connect_user = ctx.config.try_read().ok().and_then(|cfg| {
         if cfg.tiktok.auto_connect && !cfg.tiktok.username.trim().is_empty() {
@@ -105,11 +107,19 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/mlbb/reset-session", post(mlbb_reset_session))
         .route("/mlbb/badge/{tier_id}", get(mlbb_badge_svg))
         .route("/music/state", get(music_state))
+        .route("/music/search", get(music_search))
         .route("/music/request", post(music_request))
         .route("/music/control", post(music_control))
+        .route("/music/reorder", post(music_reorder))
+        .route("/music/up", post(music_up))
+        .route("/music/playlist/add", post(music_playlist_add))
+        .route("/music/playlist/remove", post(music_playlist_remove))
+        .route("/music/player-event", post(music_player_event))
+        .route("/music/ytdlp/download", post(music_ytdlp_download))
         .route("/music/reconnect", post(music_reconnect))
-        .route("/music/clear-credits", post(music_clear_credits))
-        .route("/music/grant-credit", post(music_grant_credit))
+        .route("/gifters", get(gifters_get))
+        .route("/gifters/adjust", post(gifters_adjust))
+        .route("/gifters/reset", post(gifters_reset))
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
         .route("/simulator/likes-multi", post(simulator_likes_multi))
@@ -140,7 +150,9 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/overlay/valorant", get(|| async { Html(OVERLAY_VALORANT_HTML) }))
         .route("/overlay/mlbb", get(|| async { Html(OVERLAY_MLBB_HTML) }))
         .route("/overlay/music", get(|| async { Html(OVERLAY_MUSIC_HTML) }))
+        .route("/overlay/gifters", get(|| async { Html(OVERLAY_GIFTERS_HTML) }))
         .route("/overlay/all", get(|| async { Html(OVERLAY_ALL_HTML) }))
+        .route("/player", get(|| async { Html(OVERLAY_PLAYER_HTML) }))
         .route("/overlay/defaults/avatar-idle.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_IDLE) }))
         .route("/overlay/defaults/avatar-talking.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_TALKING) }))
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES + 256 * 1024))
@@ -706,8 +718,17 @@ async fn serve_default_sound(Path(event): Path<String>) -> Response {
         .into_response()
 }
 
-async fn update_check(State(ctx): State<AppContext>) -> Json<crate::updater::UpdateCheckResult> {
-    Json(check_github_release(&ctx).await)
+#[derive(Deserialize)]
+struct UpdateCheckQuery {
+    edition: Option<String>,
+}
+
+async fn update_check(
+    State(ctx): State<AppContext>,
+    axum::extract::Query(q): axum::extract::Query<UpdateCheckQuery>,
+) -> Json<crate::updater::UpdateCheckResult> {
+    let edition = q.edition.as_deref().unwrap_or("slint");
+    Json(crate::updater::check_github_release_for(&ctx, edition).await)
 }
 
 async fn logs_recent(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
@@ -830,12 +851,16 @@ async fn handle_ws(socket: WebSocket, ctx: AppContext) {
     let (mut sender, mut receiver) = socket.split();
     let mut rx = ctx.ws_tx.subscribe();
 
-    // Send initial snapshot immediately
+    // Send initial snapshot immediately, followed by accumulated gifters snapshot
     let snap = ctx.snapshot_message().await;
     if let Ok(json) = serde_json::to_string(&snap) {
         if sender.send(Message::Text(json.into())).await.is_err() {
             return;
         }
+    }
+    let gifters_snap = WsMessage::Gifters(ctx.gifters.read().await.snapshot(50));
+    if let Ok(json) = serde_json::to_string(&gifters_snap) {
+        let _ = sender.send(Message::Text(json.into())).await;
     }
 
     let send_task = tokio::spawn(async move {
@@ -869,6 +894,64 @@ async fn music_state(State(ctx): State<AppContext>) -> Json<crate::music::MusicS
 }
 
 #[derive(Deserialize)]
+struct MusicSearchQuery {
+    q: String,
+    limit: Option<usize>,
+}
+
+async fn music_search(
+    State(ctx): State<AppContext>,
+    axum::extract::Query(params): axum::extract::Query<MusicSearchQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let query = params.q.trim();
+    if query.is_empty() {
+        return Ok(Json(serde_json::json!({ "results": [] })));
+    }
+    let max_dur = ctx.config.read().await.music.max_duration_secs;
+    // Direct YouTube/Spotify URL resolves immediately as single result; plain text returns multi candidates!
+    if crate::music_resolver::extract_youtube_video_id(query).is_some()
+        || crate::music_resolver::extract_spotify_track_id(query).is_some()
+    {
+        let cache = crate::music_resolver::SearchCache::default();
+        let track = crate::music_resolver::resolve_request_query(&ctx.http_client, &cache, query, max_dur)
+            .await
+            .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+        return Ok(Json(serde_json::json!({
+            "results": [{
+                "video_id": track.video_id,
+                "title": track.title,
+                "artist": track.artist,
+                "duration_secs": track.duration_secs.unwrap_or(0),
+                "cover_url": track.cover_url,
+                "source": track.source,
+            }]
+        })));
+    }
+    let items = crate::music_resolver::search_youtube_candidates(
+        &ctx.http_client,
+        query,
+        max_dur,
+        params.limit.unwrap_or(8),
+    )
+    .await
+    .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    let json_items: Vec<serde_json::Value> = items
+        .into_iter()
+        .map(|t| {
+            serde_json::json!({
+                "video_id": t.video_id,
+                "title": t.title,
+                "artist": t.artist,
+                "duration_secs": t.duration_secs.unwrap_or(0),
+                "cover_url": t.cover_url,
+                "source": t.source,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({ "results": json_items })))
+}
+
+#[derive(Deserialize)]
 struct MusicRequestBody {
     query: String,
     user: Option<String>,
@@ -886,10 +969,13 @@ async fn music_request(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or("Host");
-    let roles = match body.role.as_deref() {
+    let mut roles = match body.role.as_deref() {
         Some(r) => crate::music::ViewerRoles::from_role_key(r),
         None => crate::music::ViewerRoles::from_role_key("host"),
     };
+    if ctx.gifters.read().await.is_top_gifter_no1(user) {
+        roles.is_top_gifter = true;
+    }
     let bypass = body.bypass.unwrap_or(body.role.is_none());
     let msg = crate::aeri::handle_song_request(&ctx, user, &roles, &body.query, bypass, bypass)
         .await
@@ -910,7 +996,48 @@ async fn music_control(
     Json(body): Json<MusicControlBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     use crate::aeri::AeriCommand;
-    let cmd = match body.action.trim().to_ascii_lowercase().as_str() {
+    let action_low = body.action.trim().to_ascii_lowercase();
+    let aeri_connected = ctx.state.read().await.music.aeri_connected;
+
+    if !aeri_connected {
+        match action_low.as_str() {
+            "toggle" | "next" | "skip" | "prev" | "seek" | "volume" | "stop" => {
+                crate::aeri::handle_builtin_control(&ctx, &action_low, body.value)
+                    .await
+                    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+                return Ok(Json(serde_json::json!({ "ok": true, "mode": "builtin" })));
+            }
+            "remove" => {
+                let idx = body.value.unwrap_or(0.0).max(0.0) as usize;
+                let mut tracker = ctx.music_tracker.write().await;
+                if let Some(removed) = tracker.remove_local_request(idx) {
+                    tracker.remove_requester_for(&removed.id);
+                }
+                drop(tracker);
+                crate::aeri::sync_local_queues_to_state(&ctx).await;
+                return Ok(Json(serde_json::json!({ "ok": true, "mode": "builtin" })));
+            }
+            "move" => {
+                let from = body.value.unwrap_or(0.0).max(0.0) as usize;
+                let to = body.to.unwrap_or(0);
+                crate::aeri::handle_reorder_queue(&ctx, from, to)
+                    .await
+                    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+                return Ok(Json(serde_json::json!({ "ok": true, "mode": "builtin" })));
+            }
+            "jump" => {
+                let idx = body.value.unwrap_or(0.0).max(0.0) as usize;
+                let target = ctx.music_tracker.write().await.remove_local_request(idx);
+                if let Some(t) = target {
+                    let _ = crate::aeri::play_track_builtin(&ctx, t).await;
+                }
+                return Ok(Json(serde_json::json!({ "ok": true, "mode": "builtin" })));
+            }
+            _ => {}
+        }
+    }
+
+    let cmd = match action_low.as_str() {
         "toggle" => AeriCommand::Toggle,
         "next" | "skip" => AeriCommand::Next,
         "prev" => AeriCommand::Prev,
@@ -944,7 +1071,204 @@ async fn music_control(
         .send(cmd)
         .await
         .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Aeri worker unavailable".to_string()))?;
+    Ok(Json(serde_json::json!({ "ok": true, "mode": "aeri" })))
+}
+
+#[derive(Deserialize)]
+struct MusicReorderBody {
+    from: usize,
+    to: usize,
+}
+
+async fn music_reorder(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MusicReorderBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    crate::aeri::handle_reorder_queue(&ctx, body.from, body.to)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct MusicUpBody {
+    index: Option<usize>,
+    user: Option<String>,
+    role: Option<String>,
+    bypass: Option<bool>,
+}
+
+async fn music_up(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MusicUpBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let user = body
+        .user
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Host");
+    let mut roles = match body.role.as_deref() {
+        Some(r) => crate::music::ViewerRoles::from_role_key(r),
+        None => crate::music::ViewerRoles::from_role_key("host"),
+    };
+    if ctx.gifters.read().await.is_top_gifter_no1(user) {
+        roles.is_top_gifter = true;
+    }
+    let bypass = body.bypass.unwrap_or(body.role.is_none());
+    let msg = crate::aeri::handle_up_command(&ctx, user, &roles, body.index, bypass, bypass)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true, "message": msg })))
+}
+
+#[derive(Deserialize)]
+struct PlaylistAddBody {
+    query: String,
+    video_id: Option<String>,
+    title: Option<String>,
+    artist: Option<String>,
+    duration_secs: Option<u64>,
+    cover_url: Option<String>,
+}
+
+async fn music_playlist_add(
+    State(ctx): State<AppContext>,
+    Json(body): Json<PlaylistAddBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let track = if let (Some(vid), Some(title)) = (body.video_id.filter(|s| crate::music_resolver::is_valid_video_id(s)), body.title.filter(|s| !s.trim().is_empty())) {
+        crate::music::MusicTrack {
+            id: vid,
+            index: None,
+            title: title.trim().to_string(),
+            artist: body.artist.unwrap_or_else(|| "YouTube".to_string()),
+            album: None,
+            cover_url: body.cover_url,
+            duration_secs: body.duration_secs.unwrap_or(0),
+            requested_by: None,
+            requester_role: None,
+            from_gift: false,
+            is_request: false,
+            boosted: false,
+        }
+    } else {
+        let max_dur = ctx.config.read().await.music.max_duration_secs;
+        let cache = crate::music_resolver::SearchCache::default();
+        let resolved = crate::music_resolver::resolve_request_query(&ctx.http_client, &cache, &body.query, max_dur)
+            .await
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        crate::music::MusicTrack {
+            id: resolved.video_id,
+            index: None,
+            title: resolved.title,
+            artist: resolved.artist,
+            album: None,
+            cover_url: resolved.cover_url,
+            duration_secs: resolved.duration_secs.unwrap_or(0),
+            requested_by: None,
+            requester_role: None,
+            from_gift: false,
+            is_request: false,
+            boosted: false,
+        }
+    };
+
+    let title = track.title.clone();
+    ctx.music_tracker.write().await.push_local_playlist(track);
+    let (aeri_conn, has_current) = {
+        let s = ctx.state.read().await;
+        (s.music.aeri_connected, s.music.current.is_some() && s.music.playing)
+    };
+    if !aeri_conn && !has_current && ctx.config.read().await.music.builtin_player_enabled {
+        let _ = crate::aeri::advance_builtin_queue(&ctx).await;
+    } else {
+        crate::aeri::sync_local_queues_to_state(&ctx).await;
+    }
+    Ok(Json(serde_json::json!({ "ok": true, "title": title })))
+}
+
+#[derive(Deserialize)]
+struct PlaylistRemoveBody {
+    index: usize,
+}
+
+async fn music_playlist_remove(
+    State(ctx): State<AppContext>,
+    Json(body): Json<PlaylistRemoveBody>,
+) -> Json<serde_json::Value> {
+    ctx.music_tracker.write().await.remove_local_playlist(body.index);
+    crate::aeri::sync_local_queues_to_state(&ctx).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct PlayerEventBody {
+    track_id: Option<String>,
+    playing: Option<bool>,
+    position_secs: Option<u64>,
+    duration_secs: Option<u64>,
+    ended: Option<bool>,
+}
+
+async fn music_player_event(
+    State(ctx): State<AppContext>,
+    Json(body): Json<PlayerEventBody>,
+) -> Json<serde_json::Value> {
+    let aeri_conn = ctx.state.read().await.music.aeri_connected;
+    if !aeri_conn {
+        ctx.music_player.apply_web_player_event(
+            body.track_id,
+            body.playing.unwrap_or(false),
+            body.position_secs.unwrap_or(0),
+            body.duration_secs.unwrap_or(0),
+            body.ended.unwrap_or(false),
+        );
+        if body.ended.unwrap_or(false) {
+            let _ = ctx.music_player.take_ended_track();
+            let _ = crate::aeri::advance_builtin_queue(&ctx).await;
+        } else {
+            let snap = {
+                let mut s = ctx.state.write().await;
+                let ps = ctx.music_player.snapshot();
+                s.music.playing = ps.playing;
+                s.music.position_secs = ps.position_secs;
+                if ps.duration_secs > 0 {
+                    s.music.duration_secs = ps.duration_secs;
+                }
+                if !ps.ytdlp_available {
+                    s.music.player_source = "web".to_string();
+                }
+                s.music.updated_at = Some(chrono::Utc::now());
+                s.music.clone()
+            };
+            ctx.broadcast(WsMessage::Music(snap));
+        }
+    }
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn music_ytdlp_download(
+    State(ctx): State<AppContext>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    ctx.music_player.set_ytdlp_status(false, "downloading", None);
+    crate::aeri::set_music_feedback(&ctx, "Mengunduh yt-dlp resmi dari GitHub...", false).await;
+    match crate::music_player::download_ytdlp(&ctx.http_client, &ctx.data_dir).await {
+        Ok(path) => {
+            ctx.music_player.set_ytdlp_status(true, "ready", None);
+            crate::aeri::set_music_feedback(
+                &ctx,
+                format!("yt-dlp siap dipakai ({}). Built-in Player aktif!", path.file_name().unwrap_or_default().to_string_lossy()),
+                false,
+            )
+            .await;
+            Ok(Json(serde_json::json!({ "ok": true, "path": path.to_string_lossy() })))
+        }
+        Err(e) => {
+            ctx.music_player.set_ytdlp_status(false, "error", Some(e.clone()));
+            crate::aeri::set_music_feedback(&ctx, &e, true).await;
+            Err((StatusCode::BAD_GATEWAY, e))
+        }
+    }
 }
 
 async fn music_reconnect(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
@@ -953,46 +1277,67 @@ async fn music_reconnect(State(ctx): State<AppContext>) -> Json<serde_json::Valu
     Json(serde_json::json!({ "ok": true }))
 }
 
-async fn music_clear_credits(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
-    ctx.music_tracker.write().await.clear_gift_credits();
-    let music_snap = {
-        let mut s = ctx.state.write().await;
-        s.music.gift_credit_users = 0;
-        s.music.clone()
-    };
-    ctx.broadcast(WsMessage::Music(music_snap));
-    Json(serde_json::json!({ "ok": true }))
+async fn gifters_get(State(ctx): State<AppContext>) -> Json<crate::gifters::GiftersSnapshot> {
+    let snap = ctx.gifters.read().await.snapshot(100);
+    Json(snap)
 }
 
 #[derive(Deserialize)]
-struct MusicGrantBody {
+struct GiftersAdjustBody {
     user: String,
-    gift_name: Option<String>,
     coins: Option<u64>,
+    count: Option<u64>,
+    gift_name: Option<String>,
+    remove: Option<bool>,
 }
 
-async fn music_grant_credit(
+async fn gifters_adjust(
     State(ctx): State<AppContext>,
-    Json(body): Json<MusicGrantBody>,
-) -> Json<serde_json::Value> {
-    let cfg = ctx.config.read().await.music.clone();
-    let cnt = {
-        let mut t = ctx.music_tracker.write().await;
-        t.grant_simulated_gift(
-            &body.user,
-            body.gift_name.as_deref().unwrap_or("Rose"),
-            body.coins.unwrap_or(cfg.gift_min_coins.max(1)),
-            &cfg,
-        );
-        t.gift_credit_users_count()
+    Json(body): Json<GiftersAdjustBody>,
+) -> Json<crate::gifters::GiftersSnapshot> {
+    let (snap, top_name) = {
+        let mut g = ctx.gifters.write().await;
+        if body.remove.unwrap_or(false) {
+            g.remove_user(&body.user);
+        } else {
+            g.record_gift(
+                &body.user,
+                body.gift_name.as_deref().or(Some("Gift")),
+                body.coins.unwrap_or(10),
+                body.count.unwrap_or(1),
+                false,
+            );
+        }
+        g.save_to_dir(&ctx.data_dir);
+        let snap = g.snapshot(100);
+        let top = snap.top_gifter_no1.as_ref().map(|r| r.user.clone());
+        (snap, top)
     };
+    ctx.broadcast(WsMessage::Gifters(snap.clone()));
     let music_snap = {
         let mut s = ctx.state.write().await;
-        s.music.gift_credit_users = cnt;
+        s.music.top_gifter_name = top_name;
         s.music.clone()
     };
     ctx.broadcast(WsMessage::Music(music_snap));
-    Json(serde_json::json!({ "ok": true, "gift_credit_users": cnt }))
+    Json(snap)
+}
+
+async fn gifters_reset(State(ctx): State<AppContext>) -> Json<crate::gifters::GiftersSnapshot> {
+    let snap = {
+        let mut g = ctx.gifters.write().await;
+        g.clear_all();
+        g.save_to_dir(&ctx.data_dir);
+        g.snapshot(100)
+    };
+    ctx.broadcast(WsMessage::Gifters(snap.clone()));
+    let music_snap = {
+        let mut s = ctx.state.write().await;
+        s.music.top_gifter_name = None;
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_snap));
+    Json(snap)
 }
 
 async fn reports_get(State(ctx): State<AppContext>) -> Json<crate::reports::ReportsSummary> {

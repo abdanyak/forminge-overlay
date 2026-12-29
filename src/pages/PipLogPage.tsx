@@ -43,6 +43,7 @@ function tagColor(kind: string, simulated: boolean): string {
 export function PipLogPage() {
   const [events, setEvents] = useState<EventLogEntry[]>([]);
   const [pip, setPip] = useState<PipLogConfig>(DEFAULT_PIP);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
@@ -57,8 +58,8 @@ export function PipLogPage() {
         if (!mounted) return;
         setEvents(st.state.recent_events || []);
         setPip(cfg);
-      } catch {
-        // ignore initial offline error
+      } catch (err) {
+        if (mounted) setErrorMsg(err instanceof Error ? err.message : String(err));
       }
     })();
 
@@ -110,26 +111,37 @@ export function PipLogPage() {
     return events.filter((e) => f === 'all' || e.kind.toLowerCase() === f).slice(0, 40);
   }, [events, pip.filter]);
 
-  async function patchPip(patch: Partial<PipLogConfig>) {
+  async function patchPip(patch: Partial<PipLogConfig>): Promise<boolean> {
     setPip((prev) => ({ ...prev, ...patch }));
     try {
       const updated = await api.updatePipLog(patch);
       setPip(updated);
-    } catch {
-      // ignore
+      setErrorMsg(null);
+      return true;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      return false;
     }
   }
 
   async function handlePin() {
-    await patchPip({ pinned: true });
-    await setPipLogPinnedNative(true);
+    try {
+      await setPipLogPinnedNative(true);
+      await patchPip({ open: true, pinned: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      await patchPip({ pinned: false });
+    }
   }
 
   async function handleClose() {
-    await patchPip({ open: false, pinned: false });
-    await setPipLogPinnedNative(false);
-    await closePipLogWindow();
-    window.close();
+    try {
+      await setPipLogPinnedNative(false).catch(() => {});
+      await patchPip({ open: false, pinned: false });
+      await closePipLogWindow();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
   }
 
   const bgAlpha = pip.transparent_bg ? Math.max(0.18, Math.min(0.95, pip.opacity * 0.72)) : Math.max(0.75, pip.opacity);
@@ -151,6 +163,20 @@ export function PipLogPage() {
 
   return (
     <div style={containerStyle}>
+      {errorMsg && !pip.pinned && (
+        <div
+          style={{
+            background: '#991b1b',
+            color: '#fff',
+            fontSize: 10.5,
+            padding: '4px 8px',
+            flexShrink: 0,
+            wordBreak: 'break-word',
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
       {!pip.pinned ? (
         <>
           <div

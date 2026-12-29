@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, isTauri, runTauriUpdater, wsUrl } from './api';
 import {
   IconBell,
+  IconGift,
   IconHeadphones,
   IconHeart,
   IconHome,
@@ -19,6 +20,7 @@ import { AlertsPage } from './pages/AlertsPage';
 import { AvatarPage } from './pages/AvatarPage';
 import { CanvasPage } from './pages/CanvasPage';
 import { Dashboard } from './pages/Dashboard';
+import { GiftersPage } from './pages/GiftersPage';
 import { LikesPage } from './pages/LikesPage';
 import { MlbbPage } from './pages/MlbbPage';
 import { MusicPage } from './pages/MusicPage';
@@ -27,13 +29,14 @@ import { SimulatorPage } from './pages/SimulatorPage';
 import { ThemesPage } from './pages/ThemesPage';
 import { ValorantPage } from './pages/ValorantPage';
 import { VoicePage } from './pages/VoicePage';
-import type { AppConfig, ChatEntry, Language, PageId, ReportsSummary, RuntimeState, UpdateCheckResult } from './types';
+import type { AppConfig, ChatEntry, GiftersSnapshot, Language, PageId, ReportsSummary, RuntimeState, UpdateCheckResult } from './types';
 
 const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: TranslationKey; icon: () => React.JSX.Element }> = [
   { id: 'dashboard', label: 'nav_dashboard', descKey: 'dash_desc', icon: IconHome },
   { id: 'themes', label: 'nav_themes', descKey: 'themes_desc', icon: IconPalette },
   { id: 'likes', label: 'nav_likes', descKey: 'likes_desc', icon: IconHeart },
   { id: 'alerts', label: 'nav_alerts', descKey: 'alerts_desc', icon: IconBell },
+  { id: 'gifters', label: 'nav_gifters', descKey: 'gifters_desc', icon: IconGift },
   { id: 'avatar', label: 'nav_avatar', descKey: 'avatar_desc', icon: IconMic },
   { id: 'valorant', label: 'nav_valorant', descKey: 'val_desc', icon: IconTrophy },
   { id: 'mlbb', label: 'nav_mlbb', descKey: 'mlbb_desc', icon: IconShield },
@@ -44,13 +47,22 @@ const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: Translation
   { id: 'settings', label: 'nav_settings', descKey: 'set_desc', icon: IconSettings },
 ];
 
+const EMPTY_GIFTERS: GiftersSnapshot = {
+  top_gifter_no1: null,
+  leaderboard: [],
+  total_users: 0,
+  total_coins_all: 0,
+  total_gifts_all: 0,
+};
+
 export function App() {
   const [page, setPage] = useState<PageId>('dashboard');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [reports, setReports] = useState<ReportsSummary | null>(null);
+  const [gifters, setGifters] = useState<GiftersSnapshot>(EMPTY_GIFTERS);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('1.3.0');
+  const [version, setVersion] = useState('1.4.0');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
@@ -72,16 +84,18 @@ export function App() {
     let mounted = true;
     void (async () => {
       try {
-        const [cfg, st, rep] = await Promise.all([
+        const [cfg, st, rep, gf] = await Promise.all([
           api.getConfig(),
           api.getState(),
           api.getReports().catch(() => null),
+          api.getGifters().catch(() => null),
         ]);
         if (!mounted) return;
         setConfig(cfg);
         setState(st.state);
         setVersion(st.version);
         if (rep) setReports(rep);
+        if (gf) setGifters(gf);
 
         if (cfg.updater.auto_check) {
           void api
@@ -168,6 +182,8 @@ export function App() {
           setState((prev) => (prev ? { ...prev, mlbb: msg.data } : prev));
         } else if (msg.type === 'music') {
           setState((prev) => (prev ? { ...prev, music: msg.data } : prev));
+        } else if (msg.type === 'gifters') {
+          setGifters(msg.data as GiftersSnapshot);
         } else if (msg.type === 'avatar') {
           setState((prev) =>
             prev
@@ -355,6 +371,16 @@ export function App() {
           )}
           {page === 'alerts' && (
             <AlertsPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
+          )}
+          {page === 'gifters' && (
+            <GiftersPage
+              lang={lang}
+              config={config}
+              gifters={gifters}
+              onGiftersChange={setGifters}
+              onSaveConfig={saveConfig}
+              notify={notify}
+            />
           )}
           {page === 'avatar' && (
             <AvatarPage lang={lang} config={config} audio={state.audio} onSaveConfig={saveConfig} notify={notify} />

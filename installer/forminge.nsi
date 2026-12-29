@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.4.0"
 !endif
 
 Name "Forminge Overlay v${VERSION}"
@@ -10,6 +10,16 @@ InstallDir "$LOCALAPPDATA\Forminge Overlay"
 InstallDirRegKey HKCU "Software\FormingeOverlay" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+
+VIProductVersion "${VERSION}.0"
+VIFileVersion "${VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Forminge Overlay"
+VIAddVersionKey /LANG=1033 "CompanyName" "abdanyak"
+VIAddVersionKey /LANG=1033 "FileDescription" "Forminge Overlay Stream Studio Installer"
+VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (c) 2026 abdanyak (MIT License)"
+VIAddVersionKey /LANG=1033 "OriginalFilename" "Forminge.Overlay_${VERSION}_x64-setup.exe"
 
 !define MUI_ICON "..\src-tauri\icons\icon.ico"
 !define MUI_UNICON "..\src-tauri\icons\icon.ico"
