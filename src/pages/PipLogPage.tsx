@@ -40,9 +40,9 @@ interface ThemeStyle {
 
 const THEME_STYLES: Record<string, ThemeStyle> = {
   'flork-mono': {
-    bubbleBg: 'rgba(255,255,255,0.92)',
+    bubbleBg: '#ffffff',
     bubbleText: '#111111',
-    bubbleMuted: 'rgba(17,17,17,0.78)',
+    bubbleMuted: '#3f3f46',
     border: '#111111',
     radius: 10,
     font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
@@ -51,10 +51,10 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: true,
   },
   'neon-cyber': {
-    bubbleBg: 'rgba(7,11,24,0.88)',
+    bubbleBg: '#070b18',
     bubbleText: '#e0f2fe',
-    bubbleMuted: 'rgba(186,230,253,0.9)',
-    border: 'rgba(34,211,238,0.6)',
+    bubbleMuted: '#bae6fd',
+    border: '#22d3ee',
     radius: 4,
     font: "'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace",
     accent: '#22d3ee',
@@ -62,10 +62,10 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: false,
   },
   'pastel-anime': {
-    bubbleBg: 'rgba(255,244,248,0.92)',
+    bubbleBg: '#fff4f8',
     bubbleText: '#581c59',
-    bubbleMuted: 'rgba(88,28,89,0.85)',
-    border: '#f9a8d4',
+    bubbleMuted: '#701a75',
+    border: '#f472b6',
     radius: 16,
     font: "'Nunito', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
     accent: '#ec4899',
@@ -73,9 +73,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: true,
   },
   'manga-shonen': {
-    bubbleBg: 'rgba(250,250,250,0.94)',
+    bubbleBg: '#fafafa',
     bubbleText: '#0a0a0a',
-    bubbleMuted: 'rgba(24,24,27,0.86)',
+    bubbleMuted: '#27272a',
     border: '#0a0a0a',
     radius: 2,
     font: "'Bahnschrift', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
@@ -84,9 +84,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: true,
   },
   'eva-mecha': {
-    bubbleBg: 'rgba(17,10,31,0.9)',
+    bubbleBg: '#110a1f',
     bubbleText: '#f5f3ff',
-    bubbleMuted: 'rgba(221,214,254,0.9)',
+    bubbleMuted: '#ddd6fe',
     border: '#84cc16',
     radius: 2,
     font: "'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace",
@@ -95,9 +95,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: false,
   },
   'ghibli-botanical': {
-    bubbleBg: 'rgba(251,246,236,0.93)',
+    bubbleBg: '#fbf6ec',
     bubbleText: '#2f2419',
-    bubbleMuted: 'rgba(74,59,44,0.86)',
+    bubbleMuted: '#4a3b2c',
     border: '#5f7f67',
     radius: 12,
     font: "'Palatino Linotype', 'Georgia', 'Plus Jakarta Sans', serif",
@@ -106,9 +106,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: true,
   },
   'bc-asta': {
-    bubbleBg: 'rgba(20,17,20,0.9)',
+    bubbleBg: '#141114',
     bubbleText: '#f5f5f4',
-    bubbleMuted: 'rgba(231,229,228,0.9)',
+    bubbleMuted: '#e7e5e4',
     border: '#dc2626',
     radius: 3,
     font: "'Plus Jakarta Sans', 'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
@@ -117,9 +117,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: false,
   },
   'bc-yuno': {
-    bubbleBg: 'rgba(242,251,247,0.93)',
+    bubbleBg: '#f2fbf7',
     bubbleText: '#0f3d32',
-    bubbleMuted: 'rgba(15,61,50,0.86)',
+    bubbleMuted: '#115e4b',
     border: '#10b981',
     radius: 12,
     font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
@@ -128,9 +128,9 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: true,
   },
   'bc-yami': {
-    bubbleBg: 'rgba(8,5,15,0.9)',
+    bubbleBg: '#08050f',
     bubbleText: '#f8f5ff',
-    bubbleMuted: 'rgba(233,213,255,0.92)',
+    bubbleMuted: '#e9d5ff',
     border: '#eab308',
     radius: 4,
     font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
@@ -139,10 +139,10 @@ const THEME_STYLES: Record<string, ThemeStyle> = {
     isLight: false,
   },
   'transparent-minimal': {
-    bubbleBg: 'rgba(10,10,16,0.58)',
+    bubbleBg: '#111118',
     bubbleText: '#ffffff',
-    bubbleMuted: 'rgba(244,244,245,0.94)',
-    border: 'rgba(255,255,255,0.28)',
+    bubbleMuted: '#e4e4e7',
+    border: '#52525b',
     radius: 12,
     font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
     accent: '#f5c84b',
@@ -603,9 +603,20 @@ export function PipLogPage() {
             const tint = theme.isLight ? role.tintLight : role.tintDark;
             const bubbleBackground = isNeutral
               ? theme.bubbleBg
+              : `linear-gradient(135deg, ${tint}, transparent), ${theme.bubbleBg}`;
+            const lightRoleText: Record<string, string> = {
+              '#f43f5e': '#be123c',
+              '#f59e0b': '#b45309',
+              '#10b981': '#047857',
+              '#a855f7': '#7e22ce',
+              '#06b6d4': '#0e7490',
+              '#3b82f6': '#1d4ed8',
+            };
+            const nameColor = isNeutral
+              ? theme.bubbleText
               : theme.isLight
-              ? `linear-gradient(135deg, ${tint}, ${theme.bubbleBg})`
-              : `linear-gradient(135deg, ${tint}, ${theme.bubbleBg})`;
+              ? lightRoleText[role.color] || role.color
+              : role.color;
             const tagBg = tagColor(ev.kind, ev.simulated);
 
             return (
@@ -645,7 +656,7 @@ export function PipLogPage() {
                       style={{
                         fontSize: fontSize,
                         fontWeight: 800,
-                        color: isNeutral ? theme.bubbleText : role.color === '#f59e0b' && theme.isLight ? '#b45309' : role.color,
+                        color: nameColor,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',

@@ -822,10 +822,10 @@ impl AppStore {
 
         let tm = find_theme_meta(&self.config.themes.global);
         if tm.transparent {
-            b.set_pip_bubble_bg(slint::Color::from_argb_u8(168, 12, 12, 18));
+            b.set_pip_bubble_bg(slint::Color::from_rgb_u8(17, 17, 24));
             b.set_pip_bubble_text(slint::Color::from_rgb_u8(255, 255, 255));
-            b.set_pip_bubble_muted(slint::Color::from_rgb_u8(230, 230, 235));
-            b.set_pip_bubble_border(slint::Color::from_argb_u8(90, 255, 255, 255));
+            b.set_pip_bubble_muted(slint::Color::from_rgb_u8(228, 228, 231));
+            b.set_pip_bubble_border(slint::Color::from_rgb_u8(113, 113, 122));
             b.set_pip_bubble_radius(12.0);
             b.set_pip_theme_accent(slint::Color::from_rgb_u8(245, 200, 75));
         } else {
@@ -833,9 +833,9 @@ impl AppStore {
             let txt = parse_hex_color(tm.text, slint::Color::from_rgb_u8(17, 17, 17));
             let acc = parse_hex_color(tm.accent, slint::Color::from_rgb_u8(17, 17, 17));
             let brd = parse_hex_color(tm.border, acc);
-            b.set_pip_bubble_bg(slint::Color::from_argb_u8(238, bg.red(), bg.green(), bg.blue()));
+            b.set_pip_bubble_bg(slint::Color::from_rgb_u8(bg.red(), bg.green(), bg.blue()));
             b.set_pip_bubble_text(txt);
-            b.set_pip_bubble_muted(slint::Color::from_argb_u8(215, txt.red(), txt.green(), txt.blue()));
+            b.set_pip_bubble_muted(slint::Color::from_rgb_u8(txt.red(), txt.green(), txt.blue()));
             b.set_pip_bubble_border(brd);
             b.set_pip_bubble_radius(tm.radius.min(18) as f32);
             b.set_pip_theme_accent(acc);
