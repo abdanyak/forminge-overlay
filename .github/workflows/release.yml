@@ -142,11 +142,8 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **Custom Top Gift Rank (`1–N`)**: Batas peringkat Top Gift di **Musik & Req** kini bisa diatur bebas (`Top 1`, `Top 1–3`, `Top 1–5`, `Top 1–10`, atau input `1–20`) untuk `!req`, `!skip`, `!revoke`/`;revoke`, dan `!up`/`;up`.
-            - **Fix Popup PiP Log Event WebView2**: Perintah `pip_log_open` diubah menjadi **`async`** (memperbaiki deadlock pembuatan jendela WebView2 di Windows), fallback otomatis jika mode transparan gagal, log diagnostik terperinci, dan kontrol `Log Event Terbaru` disamakan rapi dengan gaya Slint (`Popup PiP` / `Tutup PiP`, `Pin / Klik Tembus`, switch `Transparan`).
-            - **Simulasi & Penjelasan Record Gifter**: Menambahkan tombol **`Simulasi Gifter`** (6 contoh gifter bertanda `SIM`, tidak mencemari `gifters.json`) & **`Hapus SIM`**, serta penjelasan isi daftar akumulasi gifter.
-            - **Auto-Install Updater (`Slint` & `WebView2`)**: Setelah unduhan lolos verifikasi **SHA-256**, installer NSIS kini dijalankan otomatis dengan mode senyap **`/S`** dan langsung membuka ulang aplikasi tanpa klik wizard manual.
-            - **Fix Fit Canvas Studio Musik (`compact` & `pill`)**: `music.html` kini melaporkan lebar & tinggi asli kartu sehingga kotak putus-putus Canvas Studio membungkus pas tanpa ruang kosong di kanan.
+            - **Fix Overlay Record Gifter (`gifters.html` & `GiftersPage`)**: Menghapus data dummy hardcoded (`SultanValo` / `14.250 koin`) saat mode `?preview=1` sehingga pratinjau & `/overlay/gifters` selalu menampilkan **data asli/simulasi dari WebSocket**, perubahan **Judul** (dan mode/opsi) langsung tampil real-time di overlay, serta mengganti emoji koin yang kotak (`▯`) dengan ikon koin **SVG** tajam.
+            - **Fix Error PiP WebView2 (`HRESULT 0x8007139F`)**: Jendela `pip-log` kini mewarisi **`additionalBrowserArgs`** yang persis sama dengan jendela utama di `tauri.conf.json` (mencegah `ERROR_INVALID_STATE` pada shared WebView2 `UserDataFolder`), dengan fallback berlapis ke mode non-transparan dan folder data terisolasi **`webview-pip`**.
             - *Catatan jujur keamanan:* Installer ini **belum ditandatangani sertifikat EV/OV Authenticode berbayar**, sehingga Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`.
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false

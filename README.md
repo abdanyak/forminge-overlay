@@ -19,20 +19,17 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.1 — Built-in Music Stability, Custom Top Gift `1–N`, Async PiP & Silent Auto-Update
+## v1.4.2 — Fix Live Gifters Overlay & Title Sync, WebView2 PiP `0x8007139F`
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.1_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.1_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan, popup PiP async & silent updater SHA-256 via `latest-webview.json` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.2_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.2_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan, popup PiP async & silent updater SHA-256 via `latest-webview.json` |
 
-**Pembaruan `v1.4.1`:**
-- **Fix Crash Pemutar Musik (`rodio` `symphonia.rs:44`) & Auto `yt-dlp`**: Mengganti decoder `rodio 0.19` dengan decoder **`symphonia` langsung** yang aman dari panic (`SeekError`) saat memutar `.m4a`/AAC YouTube, ditambah `catch_unwind`, retry `player_client=android,web`, dan **unduhan otomatis `yt-dlp` 1× saat putar pertama** (tidak perlu buka Aeri asli; jika Aeri asli terbuka otomatis sinkron & diberi prioritas).
-- **Custom Top Gift Rank (`1–N`)**: Atur bebas batas peringkat Top Gift (`Top 1`, `Top 1–3`, `Top 1–5`, `Top 1–10`, atau `1–20`) untuk `!req`, `!skip`, `!revoke`/`;revoke`, dan `!up`/`;up`.
-- **Fix Popup PiP Log Event WebView2**: `pip_log_open` dijadikan **`async`** (mengatasi deadlock pembuatan jendela WebView2 di Windows), fallback otomatis non-transparan, serta kontrol `Log Event Terbaru` dirapikan seperti edisi Slint.
-- **Simulasi Record Gifter**: Tambah tombol **`Simulasi Gifter`** (6 contoh data bertanda `SIM`, tidak ikut tersimpan ke `gifters.json`) & **`Hapus SIM`**.
-- **Auto-Install Updater (`/S`)**: Setelah verifikasi **SHA-256**, installer Slint & WebView2 kini langsung terpasang otomatis secara senyap dan membuka ulang aplikasi.
-- **Fit Canvas Studio Musik (`compact` & `pill`)**: Kotak putus-putus Canvas Studio kini membungkus pas lebar & tinggi kartu musik pada mode `compact` maupun `pill`.
+**Pembaruan `v1.4.2`:**
+- **Fix Overlay Record Gifter (Data Asli, Judul Real-Time & Ikon Koin SVG)**: Menghapus data dummy hardcoded (`SultanValo` / `14.250 koin`) pada pratinjau `/overlay/gifters` agar selalu mencerminkan **data asli/simulasi WebSocket**, perubahan **Judul** (dan mode/opsi) langsung tampil real-time via `postMessage` & tersinkron saat disimpan, serta mengganti emoji koin (`▯`) dengan ikon koin **SVG**.
+- **Fix Popup PiP WebView2 (`HRESULT 0x8007139F`)**: `pip-log` kini mewarisi **`additionalBrowserArgs`** yang sama persis dengan jendela utama di `tauri.conf.json` untuk mencegah `ERROR_INVALID_STATE` pada WebView2 shared `UserDataFolder`, ditambah fallback berlapis ke mode non-transparan dan folder data terisolasi **`webview-pip`**.
+- *Termasuk seluruh perbaikan `v1.4.1`:* decoder **`symphonia` langsung** anti-panic + auto `yt-dlp`, custom **Top Gift Rank (`1–N`)**, **Simulasi Gifter**, auto-install updater **`/S`**, serta fit kotak Canvas Studio mode **`compact` & `pill`**.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

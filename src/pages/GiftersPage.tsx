@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, overlayBaseUrl } from '../api';
 import type { AppConfig, GiftersOverlayConfig, GiftersSnapshot, Language } from '../types';
 
@@ -36,6 +36,24 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
   const [addUser, setAddUser] = useState('');
   const [addCoins, setAddCoins] = useState(100);
   const [addGift, setAddGift] = useState('Rose');
+  const previewRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    setDraft({
+      ...DEFAULT_GIFTERS_CFG,
+      ...(config.gifters || {}),
+    });
+  }, [config.gifters]);
+
+  const postDraftToPreview = useCallback((nextDraft: GiftersOverlayConfig) => {
+    const win = previewRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage({ source: 'forminge-host', type: 'gifters-draft', gifters: nextDraft }, '*');
+  }, []);
+
+  useEffect(() => {
+    postDraftToPreview(draft);
+  }, [draft, postDraftToPreview]);
 
   const patch = <K extends keyof GiftersOverlayConfig>(key: K, val: GiftersOverlayConfig[K]) => {
     setDraft((prev) => ({ ...prev, [key]: val }));
@@ -109,7 +127,7 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
 
   const base = overlayBaseUrl(config.server_port);
   const overlayUrl = `${base}/overlay/gifters`;
-  const previewUrl = `${base}/overlay/gifters?preview=1&mode=${draft.mode}&theme=${config.themes.gifters && config.themes.gifters !== 'inherit' ? config.themes.gifters : config.themes.global}`;
+  const previewUrl = overlayUrl;
   const top1 = gifters.top_gifter_no1;
   const maxCoins = Math.max(1, gifters.leaderboard[0]?.total_coins || 1);
   const maxRankCfg = Math.max(1, Math.min(20, config.music?.top_gifter_max_rank || 1));
@@ -189,8 +207,14 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
               <span>{en ? 'Show Last Gift' : 'Gift Terakhir'}</span>
             </label>
           </div>
-          <div style={{ borderRadius: 10, overflow: 'hidden', border: '1px solid #e4e4e7', background: '#18181b11', height: draft.mode === 'marquee' ? 88 : 220 }}>
-            <iframe title="Gifters Preview" src={previewUrl} style={{ width: '100%', height: '100%', border: 0 }} />
+          <div style={{ borderRadius: 10, overflow: 'hidden', border: '1px solid #e4e4e7', background: '#18181b11', height: draft.mode === 'marquee' ? 88 : 268 }}>
+            <iframe
+              ref={previewRef}
+              title="Gifters Preview"
+              src={previewUrl}
+              onLoad={() => postDraftToPreview(draft)}
+              style={{ width: '100%', height: '100%', border: 0 }}
+            />
           </div>
         </div>
 

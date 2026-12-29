@@ -128,11 +128,20 @@
     }
     .coins {
       position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 0.78em;
       font-weight: 900;
       color: var(--fm-accent, #111111);
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    .coin-ico {
+      width: 0.95em;
+      height: 0.95em;
+      flex-shrink: 0;
+      display: inline-block;
     }
     .empty {
       font-size: 0.7em;
@@ -293,10 +302,37 @@
     const marqueeTrack = document.getElementById('marqueeTrack');
 
     let cfg = null;
+    let draftOverride = null;
     let data = { leaderboard: [], total_coins_all: 0, total_gifts_all: 0 };
 
     function fmtNum(n) {
       return Math.floor(Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function createCoinIcon() {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'coin-ico');
+      svg.setAttribute('aria-hidden', 'true');
+      const outer = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      outer.setAttribute('cx', '12');
+      outer.setAttribute('cy', '12');
+      outer.setAttribute('r', '10');
+      outer.setAttribute('fill', '#f59e0b');
+      outer.setAttribute('stroke', '#b45309');
+      outer.setAttribute('stroke-width', '2');
+      const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      inner.setAttribute('cx', '12');
+      inner.setAttribute('cy', '12');
+      inner.setAttribute('r', '6');
+      inner.setAttribute('fill', '#fde68a');
+      svg.appendChild(outer);
+      svg.appendChild(inner);
+      return svg;
+    }
+
+    function effectiveGifters() {
+      return Object.assign({}, (cfg && cfg.gifters) || {}, draftOverride || {});
     }
 
     function reportHeight() {
@@ -311,7 +347,7 @@
       cfg = c || {};
       const t = Forminge.resolveTheme(cfg, 'gifters');
       Forminge.applyThemeVars(t);
-      const g = cfg.gifters || {};
+      const g = effectiveGifters();
 
       widget.style.fontSize = (Number(g.font_size) || 18) + 'px';
       const mode = params.get('mode') || g.mode || 'leaderboard';
@@ -339,8 +375,8 @@
     }
 
     function render() {
-      const g = (cfg && cfg.gifters) || {};
-      const title = g.title || 'TOP GIFTERS';
+      const g = effectiveGifters();
+      const title = (typeof g.title === 'string' && g.title.trim()) ? g.title.trim() : 'TOP GIFTERS';
       titleTxt.textContent = '👑 ' + title;
       marqueeTag.textContent = title;
       totalPill.textContent = fmtNum(data.total_coins_all) + ' koin';
@@ -390,7 +426,8 @@
 
           const coins = document.createElement('span');
           coins.className = 'coins';
-          coins.textContent = `${fmtNum(item.total_coins)} 🪙`;
+          coins.appendChild(document.createTextNode(fmtNum(item.total_coins)));
+          coins.appendChild(createCoinIcon());
 
           row.appendChild(bar);
           row.appendChild(rank);
@@ -405,30 +442,38 @@
       requestAnimationFrame(reportHeight);
     }
 
-    if (params.get('preview') === '1') {
-      data = {
-        total_coins_all: 14250,
-        total_gifts_all: 42,
-        leaderboard: [
-          { user: 'SultanValo', total_coins: 8500, total_gifts: 14, last_gift_name: 'Galaxy' },
-          { user: 'NadiaChan', total_coins: 3200, total_gifts: 12, last_gift_name: 'Hand Heart' },
-          { user: 'RizkyGaming', total_coins: 1650, total_gifts: 9, last_gift_name: 'Doughnut' },
-          { user: 'DimasFPS', total_coins: 900, total_gifts: 7, last_gift_name: 'Rose' },
-        ],
-      };
-      applyConfig({
-        themes: { global: params.get('theme') || 'flork-mono' },
-        gifters: { mode: params.get('mode') || 'leaderboard' },
-      });
-    } else {
-      Forminge.connectWS({
-        onMessage(type, payload) {
-          if (type === 'snapshot' && payload.config) applyConfig(payload.config);
-          else if (type === 'config_updated') applyConfig(payload);
-          else if (type === 'gifters') { data = payload; render(); }
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || msg.source !== 'forminge-host' || msg.type !== 'gifters-draft' || !msg.gifters) return;
+      const incoming = msg.gifters;
+      draftOverride = {};
+      if (typeof incoming.title === 'string') draftOverride.title = incoming.title;
+      if (incoming.mode === 'leaderboard' || incoming.mode === 'marquee') draftOverride.mode = incoming.mode;
+      if (typeof incoming.visible_count === 'number') draftOverride.visible_count = incoming.visible_count;
+      if (typeof incoming.marquee_speed_secs === 'number') draftOverride.marquee_speed_secs = incoming.marquee_speed_secs;
+      if (typeof incoming.show_gift_count === 'boolean') draftOverride.show_gift_count = incoming.show_gift_count;
+      if (typeof incoming.show_last_gift === 'boolean') draftOverride.show_last_gift = incoming.show_last_gift;
+      if (typeof incoming.accent_color === 'string') draftOverride.accent_color = incoming.accent_color;
+      if (typeof incoming.bg_color === 'string') draftOverride.bg_color = incoming.bg_color;
+      if (typeof incoming.text_color === 'string') draftOverride.text_color = incoming.text_color;
+      if (typeof incoming.bg_opacity === 'number') draftOverride.bg_opacity = incoming.bg_opacity;
+      if (typeof incoming.border_radius === 'number') draftOverride.border_radius = incoming.border_radius;
+      if (typeof incoming.font_size === 'number') draftOverride.font_size = incoming.font_size;
+      applyConfig(cfg || {});
+    });
+
+    Forminge.connectWS({
+      onMessage(type, payload) {
+        if (type === 'snapshot' && payload.config) applyConfig(payload.config);
+        else if (type === 'config_updated') {
+          draftOverride = null;
+          applyConfig(payload);
+        } else if (type === 'gifters') {
+          data = payload;
+          render();
         }
-      });
-    }
+      }
+    });
   </script>
 </body>
 </html>

@@ -155,50 +155,83 @@ async fn pip_log_open(app: tauri::AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    tracing::info!("Creating detached pip-log window ({w}x{h} at {px},{py})...");
-    // Use clean WebviewUrl::App("index.html") + initialization_script instead of `?view=pip-log`
-    // because Tauri v2 asset protocol treats query strings inside App path as literal filenames!
-    let build_res = WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
-        .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
-        .title("Forminge Log PiP")
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .shadow(false)
-        .focused(false)
-        .visible(true)
-        .inner_size(w as f64, h as f64)
-        .position(px, py)
-        .build();
+    let main_browser_args: Option<String> =
+        serde_json::from_str::<serde_json::Value>(include_str!("../tauri.conf.json"))
+            .ok()
+            .and_then(|v| {
+                v.pointer("/app/windows/0/additionalBrowserArgs")
+                    .and_then(|s| s.as_str())
+                    .map(|s| s.trim().to_string())
+            })
+            .filter(|s| !s.is_empty());
+    let pip_data_dir = data_dir.join("webview-pip");
 
-    let win = match build_res {
-        Ok(w) => w,
-        Err(first_err) => {
-            tracing::warn!("Transparent pip-log build failed ({first_err}); retrying opaque fallback");
+    // In WebView2, all windows sharing the default UserDataFolder MUST pass the exact same
+    // `additional_browser_args` or WebView2 fails with HRESULT(0x8007139F) (ERROR_INVALID_STATE).
+    // If sharing the environment still fails (e.g. OneDrive lock), fall back to an isolated data_directory.
+    let try_build = |transparent: bool,
+                     browser_args: Option<&str>,
+                     isolated_dir: Option<&std::path::Path>|
+     -> tauri::Result<tauri::WebviewWindow> {
+        let mut builder =
             WebviewWindowBuilder::new(&app, "pip-log", WebviewUrl::App("index.html".into()))
                 .initialization_script("window.__FORMINGE_VIEW__ = 'pip-log';")
                 .title("Forminge Log PiP")
                 .decorations(false)
-                .transparent(false)
+                .transparent(transparent)
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .focused(false)
                 .visible(true)
                 .inner_size(w as f64, h as f64)
-                .position(px, py)
-                .build()
-                .map_err(|e| {
-                    tracing::error!("pip-log window failed completely: {e}");
-                    format!("Gagal membuka jendela PiP: {e}")
-                })?
+                .position(px, py);
+        if transparent {
+            builder = builder.shadow(false);
         }
+        if let Some(args) = browser_args {
+            builder = builder.additional_browser_args(args);
+        }
+        if let Some(dir) = isolated_dir {
+            let _ = std::fs::create_dir_all(dir);
+            builder = builder.data_directory(dir.to_path_buf());
+        }
+        builder.build()
     };
+
+    tracing::info!("Creating detached pip-log window ({w}x{h} at {px},{py})...");
+    // Use clean WebviewUrl::App("index.html") + initialization_script instead of `?view=pip-log`
+    // because Tauri v2 asset protocol treats query strings inside App path as literal filenames!
+    let attempts: [(&str, bool, Option<&str>, Option<&std::path::Path>); 4] = [
+        ("shared-env transparent", true, main_browser_args.as_deref(), None),
+        ("shared-env opaque", false, main_browser_args.as_deref(), None),
+        ("isolated-dir transparent", true, main_browser_args.as_deref(), Some(&pip_data_dir)),
+        ("isolated-dir opaque default-args", false, None, Some(&pip_data_dir)),
+    ];
+
+    let mut created = None;
+    let mut last_err = String::new();
+    for (label, transparent, args, dir) in attempts {
+        match try_build(transparent, args, dir) {
+            Ok(w) => {
+                tracing::info!("Detached pip-log window opened via strategy: {label}");
+                created = Some(w);
+                break;
+            }
+            Err(e) => {
+                last_err = e.to_string();
+                tracing::warn!("pip-log build attempt '{label}' failed: {e}");
+            }
+        }
+    }
+
+    let win = created.ok_or_else(|| {
+        tracing::error!("pip-log window failed all strategies: {last_err}");
+        format!("Gagal membuka jendela PiP: {last_err}")
+    })?;
 
     let _ = win.show();
     // Never spawn stuck in click-through mode right on open if config had stale pinned state
     apply_pip_window_flags(&win, false);
-    tracing::info!("Detached pip-log window opened successfully");
     Ok(())
 }
 
