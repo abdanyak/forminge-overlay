@@ -38,6 +38,22 @@ jobs:
       - name: Build Slint pure Rust desktop app (zero WebView2)
         run: cargo build --release -p forminge-desktop
 
+      - name: Download & verify official yt-dlp.exe for offline music
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "target\release" | Out-Null
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile "target\release\yt-dlp.exe"
+          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile "$env:TEMP\ytdlp-sums.txt"
+          $line = Get-Content "$env:TEMP\ytdlp-sums.txt" | Where-Object { $_ -match '[\s\*]yt-dlp\.exe$' } | Select-Object -First 1
+          if (-not $line) { throw "yt-dlp.exe entry not found in SHA2-256SUMS" }
+          $expected = ($line -split '\s+')[0].Trim().ToLower()
+          $actual = (Get-FileHash -Path "target\release\yt-dlp.exe" -Algorithm SHA256).Hash.ToLower()
+          if ($expected.Length -ne 64 -or $actual -ne $expected) {
+            throw "yt-dlp.exe SHA-256 mismatch! expected=$expected actual=$actual"
+          }
+          Write-Host "Verified official yt-dlp.exe (sha256=$actual)"
+
       - name: Ensure NSIS is installed
         shell: pwsh
         run: |
@@ -90,11 +106,28 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-save @tauri-apps/cli@^2
 
+      - name: Download & verify official yt-dlp.exe for offline music
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri\resources" | Out-Null
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile "src-tauri\resources\yt-dlp.exe"
+          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile "$env:TEMP\ytdlp-sums.txt"
+          $line = Get-Content "$env:TEMP\ytdlp-sums.txt" | Where-Object { $_ -match '[\s\*]yt-dlp\.exe$' } | Select-Object -First 1
+          if (-not $line) { throw "yt-dlp.exe entry not found in SHA2-256SUMS" }
+          $expected = ($line -split '\s+')[0].Trim().ToLower()
+          $actual = (Get-FileHash -Path "src-tauri\resources\yt-dlp.exe" -Algorithm SHA256).Hash.ToLower()
+          if ($expected.Length -ne 64 -or $actual -ne $expected) {
+            throw "yt-dlp.exe SHA-256 mismatch! expected=$expected actual=$actual"
+          }
+          Set-Content -Path "src-tauri\tauri.bundle-ytdlp.json" -Value '{"bundle":{"resources":["resources/yt-dlp.exe"]}}' -Encoding utf8
+          Write-Host "Verified official yt-dlp.exe (sha256=$actual)"
+
       - name: Build Tauri v2 WebView2 Windows NSIS installer
         shell: pwsh
         run: |
           $ver = "${{ needs.meta.outputs.version }}"
-          npx tauri build --bundles nsis
+          npx tauri build --bundles nsis --config src-tauri\tauri.bundle-ytdlp.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $found = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $found) { throw "No NSIS setup exe produced by Tauri" }
@@ -138,13 +171,16 @@ jobs:
           name: "Forminge Overlay ${{ needs.meta.outputs.tag }}"
           body: |
             Dua edisi Windows 10/11 dalam satu rilis:
-            1. **Pure Rust (`Slint 1.19`)** — `Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe` (tanpa WebView2, ultra-hemat RAM, target < 150 MB).
+            1. **Pure Rust (`Slint 1.19`)** — `Forminge.Overlay_${{ needs.meta.outputs.version }}_x64-setup.exe` (tanpa WebView2, ultra-hemat RAM ~48 MB).
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **Fix Overlay Record Gifter (`gifters.html` & `GiftersPage`)**: Menghapus data dummy hardcoded (`SultanValo` / `14.250 koin`) saat mode `?preview=1` sehingga pratinjau & `/overlay/gifters` selalu menampilkan **data asli/simulasi dari WebSocket**, perubahan **Judul** (dan mode/opsi) langsung tampil real-time di overlay, serta mengganti emoji koin yang kotak (`▯`) dengan ikon koin **SVG** tajam.
-            - **Fix Error PiP WebView2 (`HRESULT 0x8007139F`)**: Jendela `pip-log` kini mewarisi **`additionalBrowserArgs`** yang persis sama dengan jendela utama di `tauri.conf.json` (mencegah `ERROR_INVALID_STATE` pada shared WebView2 `UserDataFolder`), dengan fallback berlapis ke mode non-transparan dan folder data terisolasi **`webview-pip`**.
-            - *Catatan jujur keamanan:* Installer ini **belum ditandatangani sertifikat EV/OV Authenticode berbayar**, sehingga Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`.
+            - **PiP Log Transparan 0% (Bubble Only)**: Slider opasitas sekarang turun sampai **`0%`** sehingga hanya bubble chat yang melayang (WebView2 alpha per-piksel, Slint `LWA_COLORKEY` `#010203`).
+            - **PiP Bubble Tema, Status Penonton, Foto Profil & Zoom**: Bubble mengikuti **10 tema**, membedakan warna/badge status (**`👑 TOP #1`**, **`HOST`**, **`MOD`**, **`SUB/SF`**, **`TEMAN`**, **`FOLLOWER`**, **`VIEWER`**), menampilkan **foto profil** (WebView2) / **monogram warna** (Slint), memisahkan **nama profil** di baris atas dan **isi komentar** di bawah, serta kontrol **Zoom (`−`/`%`/`+`, 83%–200%)**.
+            - **`yt-dlp.exe` Langsung Dibundel**: Kedua installer kini menyertakan `yt-dlp.exe` resmi (terverifikasi **`SHA2-256SUMS`** saat build) sehingga musik bisa langsung diputar tanpa download manual dan tanpa membuka Aeri.
+            - **Pembersihan UI Musik**: Menghapus tombol `"Samakan dgn !req"` dan menyatukan istilah Indonesia menjadi **`Pemilik Request`** (English: `Requester`).
+            - **Optimasi RAM & Antivirus**: Buffer log dirampingkan (`100 → 60`), WebView2 diberi flag cache/RAM rendah (`--max-old-space-size=48`, disk/media cache `1 MB`), dan NSIS beralih dari `/SOLID lzma` ke **`zlib`** untuk menekan false positive heuristic.
+            - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan kini membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
           prerelease: false

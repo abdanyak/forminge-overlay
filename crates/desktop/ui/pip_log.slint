@@ -6,37 +6,43 @@ export component PipLogWindow inherits Window {
     no-frame: true;
     always-on-top: true;
     default-font-family: "Plus Jakarta Sans";
-    preferred-width: 340px;
-    preferred-height: 420px;
+    preferred-width: 350px;
+    preferred-height: 440px;
     min-width: 220px;
     min-height: 160px;
-    background: Bridge.pip-transparent-bg ? #09090BCC : #111114F2;
+    background: Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02
+        ? #010203
+        : (Bridge.pip-transparent-bg ? #09090BCC : #111114F2);
 
     Rectangle {
         width: 100%;
         height: 100%;
-        border-radius: 10px;
-        border-width: Bridge.pip-pinned ? 1px : 1.5px;
-        border-color: Bridge.pip-pinned ? #FFFFFF22 : #FFFFFF44;
-        background: Bridge.pip-transparent-bg ? #09090BB8 : #111114F0;
+        border-radius: Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02 ? 0px : 10px;
+        border-width: Bridge.pip-pinned
+            ? (Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02 ? 0px : 1px)
+            : 1.5px;
+        border-color: Bridge.pip-pinned
+            ? (Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02 ? transparent : #FFFFFF22)
+            : #FFFFFF44;
+        background: Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02
+            ? #010203
+            : (Bridge.pip-transparent-bg ? #09090BB8 : #111114F0);
         clip: true;
 
         VerticalLayout {
-            padding: Bridge.pip-pinned ? 8px : 0px;
+            padding: Bridge.pip-pinned ? 6px : 0px;
             spacing: 0px;
 
             // Draggable Header (hidden when pinned so mouse clicks go straight through to game)
             if !Bridge.pip-pinned : Rectangle {
-                height: 36px;
+                height: 34px;
                 background: #18181BE8;
 
-                // Bottom divider
                 Rectangle {
                     x: 0; y: parent.height - 1px; width: parent.width; height: 1px;
                     background: #FFFFFF1F;
                 }
 
-                // Drag handle region behind buttons
                 TouchArea {
                     width: parent.width;
                     height: parent.height;
@@ -67,240 +73,249 @@ export component PipLogWindow inherits Window {
                     HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        Text {
-                            text: "⋮⋮";
-                            font-size: 13px;
-                            font-weight: 800;
-                            color: #A1A1AA;
-                            vertical-alignment: center;
-                        }
+                        Text { text: "⋮⋮"; font-size: 13px; font-weight: 800; color: #A1A1AA; vertical-alignment: center; }
                         Text {
                             text: Bridge.is-en ? "Live Log PiP" : "Log Live PiP";
-                            font-size: 12px;
-                            font-weight: 700;
-                            color: #FFFFFF;
-                            vertical-alignment: center;
+                            font-size: 11.5px; font-weight: 700; color: #FFFFFF; vertical-alignment: center;
                         }
                     }
 
                     HorizontalLayout {
                         spacing: 4px;
                         alignment: end;
-
                         Rectangle {
-                            height: 24px;
-                            width: 72px;
-                            border-radius: 6px;
+                            height: 23px; width: 68px; border-radius: 6px;
                             y: (parent.height - self.height) / 2;
                             background: #16A34A;
-                            Text {
-                                text: "Pin / Fix";
-                                font-size: 10.5px;
-                                font-weight: 700;
-                                color: #FFFFFF;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { Bridge.pip-set-pinned(true); }
-                            }
+                            Text { text: "Pin / Fix"; font-size: 10px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-pinned(true); } }
                         }
-
                         Rectangle {
-                            height: 24px;
-                            width: 24px;
-                            border-radius: 6px;
+                            height: 23px; width: 23px; border-radius: 6px;
                             y: (parent.height - self.height) / 2;
                             background: #FFFFFF1A;
-                            Text {
-                                text: "×";
-                                font-size: 14px;
-                                font-weight: 700;
-                                color: #FFFFFF;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { Bridge.pip-toggle-open(); }
-                            }
+                            Text { text: "×"; font-size: 13px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-toggle-open(); } }
                         }
                     }
                 }
             }
 
-            // Compact filter bar when unlocked
+            // Compact 2-row-friendly filter bar when unlocked
             if !Bridge.pip-pinned : Rectangle {
-                height: 30px;
+                height: 28px;
                 background: #0F0F12CC;
                 HorizontalLayout {
-                    padding-left: 6px;
-                    padding-right: 6px;
-                    spacing: 3px;
-                    alignment: start;
-
+                    padding-left: 6px; padding-right: 6px; spacing: 3px; alignment: start;
                     for f[idx] in [
                         Bridge.is-en ? "All" : "Semua",
                         "Like", "Follow", "Gift", "Share", "Join", "Chat", "Music"
                     ] : Rectangle {
-                        height: 21px;
+                        height: 20px;
                         y: (parent.height - self.height) / 2;
                         border-radius: 5px;
-                        background: Bridge.event-filter-idx == idx ? #FFFFFF : #FFFFFF14;
+                        background: Bridge.event-filter-idx == idx ? Bridge.pip-theme-accent : #FFFFFF14;
                         HorizontalLayout {
-                            padding-left: 6px;
-                            padding-right: 6px;
+                            padding-left: 5px; padding-right: 5px;
                             Text {
-                                text: f;
-                                font-size: 9.5px;
-                                font-weight: 700;
-                                color: Bridge.event-filter-idx == idx ? #09090B : #E4E4E7;
+                                text: f; font-size: 9px; font-weight: 700;
+                                color: Bridge.event-filter-idx == idx ? #FFFFFF : #E4E4E7;
                                 vertical-alignment: center;
                             }
                         }
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { Bridge.set-event-filter(idx); }
-                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx); } }
                     }
                 }
             }
 
-            // Ultra-minimal lock status line when pinned
-            if Bridge.pip-pinned : HorizontalLayout {
+            // Status hint only when background isn't 0% bubble-only
+            if Bridge.pip-pinned && !(Bridge.pip-transparent-bg && Bridge.pip-opacity <= 0.02) : HorizontalLayout {
                 padding-bottom: 4px;
                 alignment: space-between;
                 Text {
                     text: Bridge.is-en ? "PINNED • CLICK-THROUGH" : "TERKUNCI • KLIK TEMBUS";
-                    font-size: 9px;
-                    font-weight: 800;
-                    color: #FFFFFF88;
+                    font-size: 9px; font-weight: 800; color: #FFFFFF88;
                 }
                 Text {
                     text: Bridge.pip-filter-label;
-                    font-size: 9px;
-                    font-weight: 700;
-                    color: #F5C84B;
+                    font-size: 9px; font-weight: 700; color: #F5C84B;
                 }
             }
 
-            // Scrollable / clean event feed
+            // Scrollable / clean event feed (theme-adapted bubbles + role color + avatar monogram + separated name/body)
             Flickable {
                 vertical-stretch: 1;
                 content-height: feed-col.preferred-height;
 
                 feed-col := VerticalLayout {
-                    padding: Bridge.pip-pinned ? 2px : 8px;
+                    padding: Bridge.pip-pinned ? 2px : 7px;
                     spacing: 5px;
 
                     if Bridge.event-logs.length == 0 : Text {
                         text: Bridge.is-en ? "Waiting for live events..." : "Menunggu event live...";
-                        font-size: 11px;
-                        color: #A1A1AA;
-                        horizontal-alignment: center;
+                        font-size: 11px; color: #E4E4E7; horizontal-alignment: center;
                     }
 
                     for entry in Bridge.event-logs : Rectangle {
-                        border-radius: 6px;
-                        background: Bridge.pip-transparent-bg ? #00000055 : #FFFFFF10;
+                        border-radius: Bridge.pip-bubble-radius;
+                        background: Bridge.pip-bubble-bg;
+                        border-width: 1.5px;
+                        border-color: entry.role-label != "" ? entry.role-color : Bridge.pip-bubble-border;
+
                         HorizontalLayout {
-                            padding-left: 7px;
-                            padding-right: 7px;
-                            padding-top: 4px;
-                            padding-bottom: 4px;
-                            spacing: 6px;
+                            padding-left: 8px; padding-right: 8px;
+                            padding-top: 5px; padding-bottom: 5px;
+                            spacing: 7px;
                             alignment: start;
 
+                            // Circular avatar monogram with role ring
                             Rectangle {
-                                height: 16px;
-                                border-radius: 4px;
+                                width: Math.round(Bridge.pip-font-size * 2.0) * 1px;
+                                height: Math.round(Bridge.pip-font-size * 2.0) * 1px;
+                                border-radius: Math.round(Bridge.pip-font-size * 1.0) * 1px;
+                                background: entry.role-label != "" ? entry.role-color : Bridge.pip-theme-accent;
+                                border-width: 1.5px;
+                                border-color: entry.role-label != "" ? entry.role-color : Bridge.pip-bubble-border;
                                 y: 1px;
-                                background: entry.simulated ? #D97706 : #FFFFFF26;
-                                HorizontalLayout {
-                                    padding-left: 5px;
-                                    padding-right: 5px;
-                                    Text {
-                                        text: entry.tag;
-                                        font-size: 8.5px;
-                                        font-weight: 800;
-                                        color: #FFFFFF;
-                                        vertical-alignment: center;
-                                    }
+                                Text {
+                                    text: entry.avatar-initial;
+                                    font-size: Math.max(9, Math.round(Bridge.pip-font-size * 0.9)) * 1px;
+                                    font-weight: 800;
+                                    color: #FFFFFF;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
                                 }
                             }
-                            Text {
+
+                            // Separated header (profile name + role + event tag) and body (comment/detail)
+                            VerticalLayout {
                                 horizontal-stretch: 1;
-                                text: entry.user + ": " + entry.detail;
-                                font-size: Bridge.pip-font-size * 1px;
-                                font-weight: 600;
-                                color: #F4F4F5;
-                                wrap: word-wrap;
+                                spacing: 2px;
+
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    alignment: start;
+
+                                    Text {
+                                        text: entry.user;
+                                        font-size: Bridge.pip-font-size * 1px;
+                                        font-weight: 800;
+                                        color: entry.role-label != "" ? entry.role-color : Bridge.pip-bubble-text;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    if entry.role-label != "" : Rectangle {
+                                        height: Math.max(13, Math.round(Bridge.pip-font-size * 1.15)) * 1px;
+                                        border-radius: 3px;
+                                        background: entry.role-color;
+                                        y: 1px;
+                                        HorizontalLayout {
+                                            padding-left: 4px; padding-right: 4px;
+                                            Text {
+                                                text: entry.role-label;
+                                                font-size: Math.max(7.5, Bridge.pip-font-size * 0.65) * 1px;
+                                                font-weight: 900;
+                                                color: entry.role-label == "👑 TOP #1" ? #111111 : #FFFFFF;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        height: Math.max(13, Math.round(Bridge.pip-font-size * 1.12)) * 1px;
+                                        border-radius: 3px;
+                                        background: entry.simulated ? #D97706 : #3F3F46;
+                                        y: 1px;
+                                        HorizontalLayout {
+                                            padding-left: 4px; padding-right: 4px;
+                                            Text {
+                                                text: entry.tag;
+                                                font-size: Math.max(7.5, Bridge.pip-font-size * 0.62) * 1px;
+                                                font-weight: 800;
+                                                color: #FFFFFF;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    text: entry.detail;
+                                    font-size: Math.max(10, Bridge.pip-font-size - 0.5) * 1px;
+                                    font-weight: 500;
+                                    color: Bridge.pip-bubble-muted;
+                                    wrap: word-wrap;
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Bottom subtle bar with opacity + resize grip when unlocked
+            // Bottom subtle bar with opacity, zoom (-/%/+), and resize grip when unlocked
             if !Bridge.pip-pinned : Rectangle {
-                height: 26px;
+                height: 28px;
                 background: #18181BE8;
                 HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 4px;
-                    spacing: 8px;
-                    alignment: space-between;
+                    padding-left: 7px; padding-right: 4px; spacing: 5px; alignment: space-between;
 
                     HorizontalLayout {
-                        spacing: 6px;
-                        alignment: start;
-                        Text {
-                            text: Bridge.is-en ? "Transparency:" : "Transparan:";
-                            font-size: 10px;
-                            color: #D4D4D8;
-                            vertical-alignment: center;
-                        }
+                        spacing: 4px; alignment: start;
                         Rectangle {
-                            width: 34px;
-                            height: 18px;
-                            border-radius: 4px;
+                            width: 30px; height: 18px; border-radius: 4px;
                             y: (parent.height - self.height) / 2;
                             background: Bridge.pip-transparent-bg ? #16A34A : #FFFFFF22;
                             Text {
-                                text: Bridge.pip-transparent-bg ? "ON" : "OFF";
-                                font-size: 9px;
-                                font-weight: 800;
-                                color: #FFFFFF;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                                text: Bridge.pip-transparent-bg ? "TR" : "BG";
+                                font-size: 9px; font-weight: 800; color: #FFFFFF;
+                                horizontal-alignment: center; vertical-alignment: center;
                             }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); }
-                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); } }
                         }
                         Text {
                             text: Math.round(Bridge.pip-opacity * 100) + "%";
-                            font-size: 10px;
-                            font-weight: 700;
-                            color: #F4F4F5;
-                            vertical-alignment: center;
+                            font-size: 9.5px; font-weight: 700; color: #F4F4F5; vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 19px; height: 18px; border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: #FFFFFF22;
+                            Text { text: "-"; font-size: 11px; font-weight: 800; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-opacity(Math.max(0.0, Bridge.pip-opacity - 0.1)); } }
+                        }
+                        Rectangle {
+                            width: 19px; height: 18px; border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: #FFFFFF22;
+                            Text { text: "+"; font-size: 11px; font-weight: 800; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-opacity(Math.min(1.0, Bridge.pip-opacity + 0.1)); } }
+                        }
+                        Rectangle { width: 1px; height: 14px; y: (parent.height - self.height) / 2; background: #FFFFFF24; }
+                        Rectangle {
+                            width: 19px; height: 18px; border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: #FFFFFF22;
+                            Text { text: "−"; font-size: 11px; font-weight: 800; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-font-size(Bridge.pip-font-size - 1); } }
+                        }
+                        Text {
+                            text: Math.round((Bridge.pip-font-size / 12.0) * 100) + "%";
+                            font-size: 9.5px; font-weight: 700; color: #F5C84B; vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 19px; height: 18px; border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: #FFFFFF22;
+                            Text { text: "+"; font-size: 11px; font-weight: 800; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.pip-set-font-size(Bridge.pip-font-size + 1); } }
                         }
                     }
 
                     // Bottom-right resize grip
                     Rectangle {
-                        width: 24px;
-                        height: 24px;
-                        background: transparent;
-                        Text {
-                            text: "◢";
-                            font-size: 13px;
-                            color: #A1A1AA;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
+                        width: 22px; height: 22px; background: transparent;
+                        Text { text: "◢"; font-size: 12px; color: #A1A1AA; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea {
                             mouse-cursor: nwse-resize;
                             property <length> press-x: 0px;

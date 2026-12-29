@@ -47,10 +47,10 @@ impl ViewerRoles {
     pub fn badge_label(&self) -> &'static str {
         if self.is_anchor {
             "Host"
-        } else if self.is_moderator {
-            "Mod"
         } else if self.is_top_gifter {
             "Top #1"
+        } else if self.is_moderator {
+            "Mod"
         } else if self.is_subscriber {
             "Sub/SF"
         } else if self.is_friend {
@@ -59,6 +59,24 @@ impl ViewerRoles {
             "Follower"
         } else {
             "Viewer"
+        }
+    }
+
+    pub fn role_key(&self) -> &'static str {
+        if self.is_anchor {
+            "host"
+        } else if self.is_top_gifter {
+            "top_gifter"
+        } else if self.is_moderator {
+            "moderator"
+        } else if self.is_subscriber {
+            "subscriber"
+        } else if self.is_friend {
+            "friend"
+        } else if self.is_follower {
+            "follower"
+        } else {
+            "viewer"
         }
     }
 }

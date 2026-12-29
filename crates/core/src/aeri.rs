@@ -880,11 +880,13 @@ pub async fn handle_song_request(
     );
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log(
+        let entry = s.push_log_rich(
             "music",
             user.to_string(),
             format!("!req {} - {}", resolved.title, resolved.artist),
             simulated,
+            Some(roles.role_key().to_string()),
+            None,
         );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
@@ -924,7 +926,14 @@ pub async fn handle_skip_command(
     let msg = format!("@{user} melewati lagu: {cur_title}");
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log("music", user.to_string(), format!("!skip {cur_title}"), simulated);
+        let entry = s.push_log_rich(
+            "music",
+            user.to_string(),
+            format!("!skip {cur_title}"),
+            simulated,
+            Some(roles.role_key().to_string()),
+            None,
+        );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
     set_music_feedback(ctx, &msg, false).await;
@@ -1000,11 +1009,13 @@ pub async fn handle_remove_command(
     let msg = format!("@{user} menghapus \"{}\" dari antrean request.", target.title);
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log(
+        let entry = s.push_log_rich(
             "music",
             user.to_string(),
             format!("!revoke {}", target.title),
             simulated,
+            Some(roles.role_key().to_string()),
+            None,
         );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
@@ -1093,7 +1104,14 @@ pub async fn handle_up_command(
     let msg = format!("⚡ @{user} (Top #1) menaikkan \"{target_title}\" {label}!");
     {
         let mut s = ctx.state.write().await;
-        let entry = s.push_log("music", user.to_string(), format!("!up {target_title}"), simulated);
+        let entry = s.push_log_rich(
+            "music",
+            user.to_string(),
+            format!("!up {target_title}"),
+            simulated,
+            Some(roles.role_key().to_string()),
+            None,
+        );
         ctx.broadcast(WsMessage::EventLog(entry));
     }
     set_music_feedback(ctx, &msg, false).await;

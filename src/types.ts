@@ -397,6 +397,8 @@ export interface EventLogEntry {
   user: string;
   detail: string;
   simulated: boolean;
+  viewer_role?: string | null;
+  avatar_url?: string | null;
   timestamp: string;
 }
 

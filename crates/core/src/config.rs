@@ -1046,8 +1046,8 @@ impl AppConfig {
 
         self.pip_log.width = self.pip_log.width.clamp(220, 1200);
         self.pip_log.height = self.pip_log.height.clamp(160, 1080);
-        self.pip_log.opacity = self.pip_log.opacity.clamp(0.2, 1.0);
-        self.pip_log.font_size = self.pip_log.font_size.clamp(10, 20);
+        self.pip_log.opacity = self.pip_log.opacity.clamp(0.0, 1.0);
+        self.pip_log.font_size = self.pip_log.font_size.clamp(10, 24);
         self.pip_log.filter = match self.pip_log.filter.trim().to_ascii_lowercase().as_str() {
             "like" | "follow" | "gift" | "share" | "join" | "chat" | "music" => {
                 self.pip_log.filter.trim().to_ascii_lowercase()

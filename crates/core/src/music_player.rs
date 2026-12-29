@@ -280,11 +280,30 @@ pub fn ytdlp_local_path(data_dir: &Path) -> PathBuf {
 }
 
 pub fn detect_ytdlp(data_dir: &Path) -> Option<PathBuf> {
+    let fname = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+
+    // 1. Check bundled binary packaged with the installer next to the executable
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            for cand in [
+                exe_dir.join(fname),
+                exe_dir.join("resources").join(fname),
+                exe_dir.join("bin").join(fname),
+            ] {
+                if cand.is_file() {
+                    return Some(cand);
+                }
+            }
+        }
+    }
+
+    // 2. Check user data directory cache
     let local = ytdlp_local_path(data_dir);
     if local.is_file() {
         return Some(local);
     }
-    let fname = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+
+    // 3. Fallback to system PATH
     if let Some(paths) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&paths) {
             let cand = dir.join(fname);

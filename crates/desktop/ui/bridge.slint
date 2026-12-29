@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.2";
+    in-out property <string> app-version: "1.4.3";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -46,6 +46,12 @@ export global Bridge {
     in-out property <float> pip-opacity: 0.78;
     in-out property <bool> pip-transparent-bg: true;
     in-out property <int> pip-font-size: 12;
+    in-out property <color> pip-bubble-bg: #FFFFFFEB;
+    in-out property <color> pip-bubble-text: #111111;
+    in-out property <color> pip-bubble-muted: #3F3F46;
+    in-out property <color> pip-bubble-border: #111111;
+    in-out property <length> pip-bubble-radius: 10px;
+    in-out property <color> pip-theme-accent: #111111;
 
     // Collections
     in-out property <[ObsUrlData]> obs-urls: [];
@@ -429,6 +435,7 @@ export global Bridge {
     callback pip-set-pinned(bool);
     callback pip-set-opacity(float);
     callback pip-set-transparent(bool);
+    callback pip-set-font-size(int);
     callback pip-drag-delta(float, float);
     callback pip-drag-end();
     callback pip-resize-delta(float, float);
@@ -491,7 +498,6 @@ export global Bridge {
     callback music-playlist-remove(int);
     callback music-download-ytdlp();
     callback music-open-web-player();
-    callback music-sync-skip-with-req();
     callback music-submit-request(bool); // bool = bypass_permissions (host add vs sim viewer)
     callback save-music();
 

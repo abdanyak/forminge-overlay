@@ -62,8 +62,8 @@ export component MusicPage inherits VerticalLayout {
         }
         Text {
             text: Bridge.is-en
-                ? "Audio plays directly inside Forminge (auto-downloads yt-dlp once on first play). External Aeri auto-syncs with priority when open. 'Web Backup' is optional fallback only."
-                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (otomatis unduh yt-dlp 1× di awal). Saat Aeri asli dibuka, otomatis sinkron & prioritas penuh. 'Cadangan Web' hanya opsi cadangan.";
+                ? "Audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). External Aeri auto-syncs with priority when open. 'Web Backup' is optional fallback only."
+                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Saat Aeri asli dibuka, otomatis sinkron & prioritas penuh. 'Cadangan Web' hanya opsi cadangan.";
             font-size: 10.5px; color: Palette.muted; wrap: word-wrap;
         }
         if Bridge.music-error != "" : Text {
@@ -307,10 +307,7 @@ export component MusicPage inherits VerticalLayout {
             }
 
             Rectangle { height: 1px; background: Palette.border; }
-            HorizontalLayout {
-                SectionTitle { horizontal-stretch: 1; text: "Izin !skip"; vertical-alignment: center; }
-                SecondaryBtn { height: 24px; text: "Samakan dgn !req"; clicked => { Bridge.music-sync-skip-with-req(); } }
-            }
+            SectionTitle { text: "Izin !skip"; }
             HorizontalLayout { spacing: 8px; alignment: start;
                 ToggleSwitch { checked <=> Bridge.music-skip-everyone; label: "Semua"; }
                 ToggleSwitch { checked <=> Bridge.music-skip-follower; label: "Follower"; }
@@ -320,7 +317,7 @@ export component MusicPage inherits VerticalLayout {
                 ToggleSwitch { checked <=> Bridge.music-skip-subscriber; label: "Sub/SF"; }
                 ToggleSwitch { checked <=> Bridge.music-skip-moderator; label: "Mod"; }
                 ToggleSwitch { checked <=> Bridge.music-skip-top-gifter; label: Bridge.music-top-gifter-rank == "1" ? "Top #1" : ("1-" + Bridge.music-top-gifter-rank); }
-                ToggleSwitch { checked <=> Bridge.music-skip-requester; label: "Req"; }
+                ToggleSwitch { checked <=> Bridge.music-skip-requester; label: "Pemilik"; }
             }
 
             Rectangle { height: 1px; background: Palette.border; }
@@ -367,7 +364,7 @@ export component MusicPage inherits VerticalLayout {
                 ToggleSwitch { checked <=> Bridge.music-show-progress; label: "Progress"; }
             }
             HorizontalLayout { spacing: 10px; alignment: start;
-                ToggleSwitch { checked <=> Bridge.music-show-requester; label: "Requester"; }
+                ToggleSwitch { checked <=> Bridge.music-show-requester; label: "Pemilik Req"; }
                 ToggleSwitch { checked <=> Bridge.music-show-queue; label: "Queue"; }
             }
             HorizontalLayout {

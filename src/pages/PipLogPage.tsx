@@ -26,6 +26,199 @@ const DEFAULT_PIP: PipLogConfig = {
   font_size: 12,
 };
 
+interface ThemeStyle {
+  bubbleBg: string;
+  bubbleText: string;
+  bubbleMuted: string;
+  border: string;
+  radius: number;
+  font: string;
+  accent: string;
+  panelRgb: string;
+  isLight: boolean;
+}
+
+const THEME_STYLES: Record<string, ThemeStyle> = {
+  'flork-mono': {
+    bubbleBg: 'rgba(255,255,255,0.92)',
+    bubbleText: '#111111',
+    bubbleMuted: 'rgba(17,17,17,0.78)',
+    border: '#111111',
+    radius: 10,
+    font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#111111',
+    panelRgb: '24,24,27',
+    isLight: true,
+  },
+  'neon-cyber': {
+    bubbleBg: 'rgba(7,11,24,0.88)',
+    bubbleText: '#e0f2fe',
+    bubbleMuted: 'rgba(186,230,253,0.9)',
+    border: 'rgba(34,211,238,0.6)',
+    radius: 4,
+    font: "'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace",
+    accent: '#22d3ee',
+    panelRgb: '5,8,20',
+    isLight: false,
+  },
+  'pastel-anime': {
+    bubbleBg: 'rgba(255,244,248,0.92)',
+    bubbleText: '#581c59',
+    bubbleMuted: 'rgba(88,28,89,0.85)',
+    border: '#f9a8d4',
+    radius: 16,
+    font: "'Nunito', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#ec4899',
+    panelRgb: '68,24,62',
+    isLight: true,
+  },
+  'manga-shonen': {
+    bubbleBg: 'rgba(250,250,250,0.94)',
+    bubbleText: '#0a0a0a',
+    bubbleMuted: 'rgba(24,24,27,0.86)',
+    border: '#0a0a0a',
+    radius: 2,
+    font: "'Bahnschrift', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#dc2626',
+    panelRgb: '18,18,18',
+    isLight: true,
+  },
+  'eva-mecha': {
+    bubbleBg: 'rgba(17,10,31,0.9)',
+    bubbleText: '#f5f3ff',
+    bubbleMuted: 'rgba(221,214,254,0.9)',
+    border: '#84cc16',
+    radius: 2,
+    font: "'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace",
+    accent: '#f97316',
+    panelRgb: '11,7,20',
+    isLight: false,
+  },
+  'ghibli-botanical': {
+    bubbleBg: 'rgba(251,246,236,0.93)',
+    bubbleText: '#2f2419',
+    bubbleMuted: 'rgba(74,59,44,0.86)',
+    border: '#5f7f67',
+    radius: 12,
+    font: "'Palatino Linotype', 'Georgia', 'Plus Jakarta Sans', serif",
+    accent: '#3f6a4f',
+    panelRgb: '34,42,35',
+    isLight: true,
+  },
+  'bc-asta': {
+    bubbleBg: 'rgba(20,17,20,0.9)',
+    bubbleText: '#f5f5f4',
+    bubbleMuted: 'rgba(231,229,228,0.9)',
+    border: '#dc2626',
+    radius: 3,
+    font: "'Plus Jakarta Sans', 'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
+    accent: '#ef4444',
+    panelRgb: '12,10,12',
+    isLight: false,
+  },
+  'bc-yuno': {
+    bubbleBg: 'rgba(242,251,247,0.93)',
+    bubbleText: '#0f3d32',
+    bubbleMuted: 'rgba(15,61,50,0.86)',
+    border: '#10b981',
+    radius: 12,
+    font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#059669',
+    panelRgb: '10,36,28',
+    isLight: true,
+  },
+  'bc-yami': {
+    bubbleBg: 'rgba(8,5,15,0.9)',
+    bubbleText: '#f8f5ff',
+    bubbleMuted: 'rgba(233,213,255,0.92)',
+    border: '#eab308',
+    radius: 4,
+    font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#eab308',
+    panelRgb: '8,5,15',
+    isLight: false,
+  },
+  'transparent-minimal': {
+    bubbleBg: 'rgba(10,10,16,0.58)',
+    bubbleText: '#ffffff',
+    bubbleMuted: 'rgba(244,244,245,0.94)',
+    border: 'rgba(255,255,255,0.28)',
+    radius: 12,
+    font: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    accent: '#f5c84b',
+    panelRgb: '10,10,14',
+    isLight: false,
+  },
+};
+
+interface RoleVisual {
+  label: string;
+  color: string;
+  badgeBg: string;
+  badgeText: string;
+  tintDark: string;
+  tintLight: string;
+}
+
+const ROLE_VISUALS: Record<string, RoleVisual> = {
+  host: {
+    label: 'HOST',
+    color: '#f43f5e',
+    badgeBg: '#e11d48',
+    badgeText: '#ffffff',
+    tintDark: 'rgba(244,63,94,0.16)',
+    tintLight: 'rgba(244,63,94,0.12)',
+  },
+  top_gifter: {
+    label: '👑 TOP #1',
+    color: '#f59e0b',
+    badgeBg: 'linear-gradient(135deg,#f59e0b,#eab308)',
+    badgeText: '#111111',
+    tintDark: 'rgba(245,158,11,0.22)',
+    tintLight: 'rgba(254,243,199,0.92)',
+  },
+  moderator: {
+    label: 'MOD',
+    color: '#10b981',
+    badgeBg: '#059669',
+    badgeText: '#ffffff',
+    tintDark: 'rgba(16,185,129,0.16)',
+    tintLight: 'rgba(16,185,129,0.12)',
+  },
+  subscriber: {
+    label: 'SUB/SF',
+    color: '#a855f7',
+    badgeBg: '#9333ea',
+    badgeText: '#ffffff',
+    tintDark: 'rgba(168,85,247,0.18)',
+    tintLight: 'rgba(168,85,247,0.12)',
+  },
+  friend: {
+    label: 'TEMAN',
+    color: '#06b6d4',
+    badgeBg: '#0891b2',
+    badgeText: '#ffffff',
+    tintDark: 'rgba(6,182,212,0.16)',
+    tintLight: 'rgba(6,182,212,0.12)',
+  },
+  follower: {
+    label: 'FOLLOWER',
+    color: '#3b82f6',
+    badgeBg: '#2563eb',
+    badgeText: '#ffffff',
+    tintDark: 'rgba(59,130,246,0.16)',
+    tintLight: 'rgba(59,130,246,0.12)',
+  },
+  viewer: {
+    label: 'VIEWER',
+    color: '#71717a',
+    badgeBg: 'rgba(113,113,122,0.32)',
+    badgeText: '#f4f4f5',
+    tintDark: 'rgba(24,24,27,0)',
+    tintLight: 'rgba(255,255,255,0)',
+  },
+};
+
 function tagColor(kind: string, simulated: boolean): string {
   if (simulated) return '#d97706';
   switch (kind) {
@@ -40,9 +233,60 @@ function tagColor(kind: string, simulated: boolean): string {
   }
 }
 
+function AvatarCircle({
+  user,
+  avatarUrl,
+  size,
+  ringColor,
+}: {
+  user: string;
+  avatarUrl?: string | null;
+  size: number;
+  ringColor: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const initial = (user || '?').replace(/^@/, '').trim().slice(0, 1).toUpperCase() || '?';
+  const showImg = Boolean(avatarUrl) && !failed;
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        flexShrink: 0,
+        border: `2px solid ${ringColor}`,
+        background: showImg ? '#18181b' : ringColor,
+        color: '#ffffff',
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: Math.max(9, Math.round(size * 0.44)),
+        fontWeight: 800,
+        overflow: 'hidden',
+        boxShadow: '0 1px 4px rgba(0,0,0,0.28)',
+      }}
+    >
+      {showImg ? (
+        <img
+          src={avatarUrl!}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      ) : (
+        <span>{initial}</span>
+      )}
+    </div>
+  );
+}
+
 export function PipLogPage() {
   const [events, setEvents] = useState<EventLogEntry[]>([]);
   const [pip, setPip] = useState<PipLogConfig>(DEFAULT_PIP);
+  const [themeId, setThemeId] = useState<string>('flork-mono');
+  const [top1User, setTop1User] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,10 +298,17 @@ export function PipLogPage() {
     let mounted = true;
     void (async () => {
       try {
-        const [st, cfg] = await Promise.all([api.getState(), api.getPipLog()]);
+        const [st, cfg, appCfg, gf] = await Promise.all([
+          api.getState(),
+          api.getPipLog(),
+          api.getConfig().catch(() => null),
+          api.getGifters().catch(() => null),
+        ]);
         if (!mounted) return;
         setEvents(st.state.recent_events || []);
         setPip(cfg);
+        if (appCfg?.themes?.global) setThemeId(appCfg.themes.global);
+        if (gf?.top_gifter_no1?.user) setTop1User(gf.top_gifter_no1.user);
       } catch (err) {
         if (mounted) setErrorMsg(err instanceof Error ? err.message : String(err));
       }
@@ -79,10 +330,15 @@ export function PipLogPage() {
         if (!mounted) return;
         try {
           const msg = JSON.parse(ev.data) as { type: string; data: any };
-          if (msg.type === 'snapshot' && msg.data?.state?.recent_events) {
-            setEvents(msg.data.state.recent_events);
+          if (msg.type === 'snapshot') {
+            if (msg.data?.state?.recent_events) setEvents(msg.data.state.recent_events);
+            if (msg.data?.config?.themes?.global) setThemeId(msg.data.config.themes.global);
+          } else if (msg.type === 'config_updated' && msg.data?.themes?.global) {
+            setThemeId(msg.data.themes.global);
+          } else if (msg.type === 'gifters') {
+            setTop1User(msg.data?.top_gifter_no1?.user || null);
           } else if (msg.type === 'event_log' && msg.data) {
-            setEvents((prev) => [msg.data as EventLogEntry, ...prev].slice(0, 80));
+            setEvents((prev) => [msg.data as EventLogEntry, ...prev].slice(0, 60));
           } else if (msg.type === 'events_cleared') {
             setEvents([]);
           } else if (msg.type === 'pip_log_updated' && msg.data) {
@@ -108,7 +364,7 @@ export function PipLogPage() {
 
   const filtered = useMemo(() => {
     const f = pip.filter || 'all';
-    return events.filter((e) => f === 'all' || e.kind.toLowerCase() === f).slice(0, 40);
+    return events.filter((e) => f === 'all' || e.kind.toLowerCase() === f).slice(0, 30);
   }, [events, pip.filter]);
 
   async function patchPip(patch: Partial<PipLogConfig>): Promise<boolean> {
@@ -144,22 +400,45 @@ export function PipLogPage() {
     }
   }
 
-  const bgAlpha = pip.transparent_bg ? Math.max(0.18, Math.min(0.95, pip.opacity * 0.72)) : Math.max(0.75, pip.opacity);
+  const theme = THEME_STYLES[themeId] || THEME_STYLES['flork-mono'];
+  const fontSize = Math.max(10, Math.min(24, Number(pip.font_size) || 12));
+  const zoomPct = Math.round((fontSize / 12) * 100);
+  const avatarSize = Math.round(fontSize * 2.1);
+
+  const clampedOpacity = Math.max(0, Math.min(1, Number(pip.opacity ?? 0.78)));
+  const bgAlpha = pip.transparent_bg ? clampedOpacity : Math.max(0.75, clampedOpacity);
+  const isBubbleOnly = pip.transparent_bg && clampedOpacity <= 0.02;
+
   const containerStyle: React.CSSProperties = {
     width: '100vw',
     height: '100vh',
     display: 'flex',
     flexDirection: 'column',
-    borderRadius: 12,
+    borderRadius: isBubbleOnly ? 0 : 12,
     overflow: 'hidden',
-    background: `rgba(10, 10, 14, ${bgAlpha.toFixed(2)})`,
-    border: pip.pinned ? '1px solid rgba(255,255,255,0.12)' : '1.5px solid rgba(255,255,255,0.3)',
+    background: isBubbleOnly ? 'transparent' : `rgba(${theme.panelRgb}, ${bgAlpha.toFixed(2)})`,
+    border: pip.pinned
+      ? isBubbleOnly
+        ? '0px solid transparent'
+        : '1px solid rgba(255,255,255,0.12)'
+      : isBubbleOnly
+      ? '1px dashed rgba(255,255,255,0.28)'
+      : '1.5px solid rgba(255,255,255,0.26)',
     color: '#f4f4f5',
-    fontFamily: "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: theme.font,
     boxSizing: 'border-box',
     pointerEvents: pip.pinned ? 'none' : 'auto',
     userSelect: pip.pinned ? 'none' : 'auto',
   };
+
+  function resolveRole(ev: EventLogEntry): RoleVisual {
+    const isTop1Live =
+      top1User && ev.user && ev.user.trim().toLowerCase() === top1User.trim().toLowerCase();
+    const key = isTop1Live
+      ? 'top_gifter'
+      : (ev.viewer_role || 'viewer').toLowerCase();
+    return ROLE_VISUALS[key] || ROLE_VISUALS.viewer;
+  }
 
   return (
     <div style={containerStyle}>
@@ -186,18 +465,18 @@ export function PipLogPage() {
               void startPipLogDrag();
             }}
             style={{
-              height: 36,
+              height: 34,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               padding: '0 8px 0 10px',
-              background: 'rgba(24,24,27,0.9)',
+              background: 'rgba(18,18,22,0.88)',
               borderBottom: '1px solid rgba(255,255,255,0.12)',
               cursor: 'move',
               flexShrink: 0,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700 }}>
               <span style={{ opacity: 0.55 }}>⋮⋮</span>
               <span>Log Live PiP</span>
             </div>
@@ -207,8 +486,8 @@ export function PipLogPage() {
                 style={{
                   border: 0,
                   borderRadius: 6,
-                  padding: '4px 8px',
-                  fontSize: 10.5,
+                  padding: '3px 8px',
+                  fontSize: 10,
                   fontWeight: 700,
                   background: '#16a34a',
                   color: '#fff',
@@ -222,9 +501,9 @@ export function PipLogPage() {
                 style={{
                   border: 0,
                   borderRadius: 6,
-                  width: 24,
-                  height: 24,
-                  fontSize: 14,
+                  width: 22,
+                  height: 22,
+                  fontSize: 13,
                   fontWeight: 700,
                   background: 'rgba(255,255,255,0.14)',
                   color: '#fff',
@@ -239,10 +518,10 @@ export function PipLogPage() {
           <div
             style={{
               display: 'flex',
-              gap: 4,
-              padding: '6px 8px',
-              overflowX: 'auto',
-              background: 'rgba(15,15,19,0.75)',
+              flexWrap: 'wrap',
+              gap: 3,
+              padding: '5px 7px',
+              background: 'rgba(15,15,19,0.78)',
               flexShrink: 0,
             }}
           >
@@ -255,13 +534,13 @@ export function PipLogPage() {
                   style={{
                     border: 0,
                     borderRadius: 5,
-                    padding: '3px 7px',
-                    fontSize: 10,
+                    padding: '2.5px 6px',
+                    fontSize: 9.5,
                     fontWeight: 700,
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
-                    background: active ? '#fff' : 'rgba(255,255,255,0.12)',
-                    color: active ? '#09090b' : '#e4e4e7',
+                    background: active ? theme.accent : 'rgba(255,255,255,0.12)',
+                    color: active ? (themeId === 'neon-cyber' || themeId === 'bc-yami' || themeId === 'transparent-minimal' ? '#09090b' : '#ffffff') : '#e4e4e7',
                   }}
                 >
                   {f.label}
@@ -271,92 +550,173 @@ export function PipLogPage() {
           </div>
         </>
       ) : (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '5px 9px 2px',
-            fontSize: 9,
-            fontWeight: 800,
-            letterSpacing: '0.06em',
-            color: 'rgba(255,255,255,0.52)',
-            flexShrink: 0,
-          }}
-        >
-          <span>TERKUNCI • KLIK TEMBUS</span>
-          <span style={{ color: '#f5c84b' }}>{(pip.filter || 'all').toUpperCase()}</span>
-        </div>
+        !isBubbleOnly && (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '5px 9px 2px',
+              fontSize: 9,
+              fontWeight: 800,
+              letterSpacing: '0.06em',
+              color: 'rgba(255,255,255,0.55)',
+              flexShrink: 0,
+            }}
+          >
+            <span>TERKUNCI • KLIK TEMBUS</span>
+            <span style={{ color: '#f5c84b' }}>{(pip.filter || 'all').toUpperCase()}</span>
+          </div>
+        )
       )}
 
       <div
         style={{
           flex: 1,
           overflowY: pip.pinned ? 'hidden' : 'auto',
-          padding: pip.pinned ? '4px 8px 8px' : 8,
+          padding: pip.pinned ? (isBubbleOnly ? 4 : '4px 8px 8px') : 7,
           display: 'flex',
           flexDirection: 'column',
-          gap: 5,
+          gap: Math.max(4, Math.round(fontSize * 0.45)),
         }}
       >
         {filtered.length === 0 ? (
-          <div style={{ fontSize: 11, color: '#a1a1aa', textAlign: 'center', paddingTop: 18 }}>
+          <div
+            style={{
+              fontSize: Math.max(11, fontSize - 1),
+              color: isBubbleOnly ? '#f4f4f5' : '#a1a1aa',
+              textShadow: isBubbleOnly ? '0 1px 4px rgba(0,0,0,0.95)' : 'none',
+              textAlign: 'center',
+              paddingTop: 18,
+            }}
+          >
             Menunggu event live...
           </div>
         ) : (
-          filtered.map((ev) => (
-            <div
-              key={ev.id}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 6,
-                padding: '4px 7px',
-                borderRadius: 6,
-                background: pip.transparent_bg ? 'rgba(0,0,0,0.34)' : 'rgba(255,255,255,0.07)',
-                fontSize: pip.font_size || 12,
-                lineHeight: 1.3,
-              }}
-            >
-              <span
+          filtered.map((ev) => {
+            const role = resolveRole(ev);
+            const isNeutral = role.label === 'VIEWER';
+            const borderColor = isNeutral ? theme.border : role.color;
+            const tint = theme.isLight ? role.tintLight : role.tintDark;
+            const bubbleBackground = isNeutral
+              ? theme.bubbleBg
+              : theme.isLight
+              ? `linear-gradient(135deg, ${tint}, ${theme.bubbleBg})`
+              : `linear-gradient(135deg, ${tint}, ${theme.bubbleBg})`;
+            const tagBg = tagColor(ev.kind, ev.simulated);
+
+            return (
+              <div
+                key={ev.id}
                 style={{
-                  fontSize: 8.5,
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  padding: '2px 5px',
-                  borderRadius: 4,
-                  background: tagColor(ev.kind, ev.simulated),
-                  color: '#fff',
-                  flexShrink: 0,
-                  marginTop: 1,
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: Math.max(7, Math.round(fontSize * 0.62)),
+                  padding: `${Math.max(5, Math.round(fontSize * 0.45))}px ${Math.max(8, Math.round(fontSize * 0.7))}px`,
+                  borderRadius: theme.radius,
+                  background: bubbleBackground,
+                  border: `1.5px solid ${borderColor}`,
+                  boxShadow: isBubbleOnly
+                    ? '0 3px 12px rgba(0,0,0,0.45)'
+                    : '0 2px 6px rgba(0,0,0,0.18)',
+                  color: theme.bubbleText,
+                  fontSize,
+                  lineHeight: 1.32,
                 }}
               >
-                {ev.simulated ? `SIM:${ev.kind}` : ev.kind}
-              </span>
-              <span style={{ wordBreak: 'break-word' }}>
-                <strong style={{ color: '#fff' }}>{ev.user}</strong>{' '}
-                <span style={{ color: '#e4e4e7' }}>{ev.detail}</span>
-              </span>
-            </div>
-          ))
+                <AvatarCircle
+                  user={ev.user}
+                  avatarUrl={ev.avatar_url}
+                  size={avatarSize}
+                  ringColor={isNeutral ? theme.accent : role.color}
+                />
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      flexWrap: 'wrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    <strong
+                      style={{
+                        fontSize: fontSize,
+                        fontWeight: 800,
+                        color: isNeutral ? theme.bubbleText : role.color === '#f59e0b' && theme.isLight ? '#b45309' : role.color,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        maxWidth: '100%',
+                      }}
+                    >
+                      {ev.user}
+                    </strong>
+                    {!isNeutral && (
+                      <span
+                        style={{
+                          fontSize: Math.max(7.5, Math.round(fontSize * 0.66)),
+                          fontWeight: 900,
+                          padding: '1px 5px',
+                          borderRadius: 4,
+                          background: role.badgeBg,
+                          color: role.badgeText,
+                          letterSpacing: '0.03em',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {role.label}
+                      </span>
+                    )}
+                    <span
+                      style={{
+                        fontSize: Math.max(7.5, Math.round(fontSize * 0.64)),
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        padding: '1px 4px',
+                        borderRadius: 4,
+                        background: tagBg,
+                        color: '#fff',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {ev.simulated ? `SIM:${ev.kind}` : ev.kind}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: Math.max(10, fontSize - 0.5),
+                      color: theme.bubbleMuted,
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {ev.detail}
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
 
       {!pip.pinned && (
         <div
           style={{
-            height: 28,
+            minHeight: 30,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0 8px',
-            background: 'rgba(24,24,27,0.88)',
+            flexWrap: 'wrap',
+            gap: 6,
+            padding: '4px 8px',
+            background: 'rgba(18,18,22,0.9)',
             borderTop: '1px solid rgba(255,255,255,0.1)',
             fontSize: 10,
             flexShrink: 0,
           }}
         >
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             <input
               type="checkbox"
               checked={pip.transparent_bg}
@@ -364,21 +724,66 @@ export function PipLogPage() {
             />
             <span>Transparan</span>
           </label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <input
               type="range"
-              min={0.25}
+              min={0}
               max={1}
-              step={0.05}
-              value={pip.opacity}
+              step={0.01}
+              value={clampedOpacity}
               onChange={(e) => setPip((p) => ({ ...p, opacity: Number(e.target.value) }))}
-              onMouseUp={() => void patchPip({ opacity: pip.opacity })}
-              onTouchEnd={() => void patchPip({ opacity: pip.opacity })}
-              style={{ width: 66 }}
+              onMouseUp={() => void patchPip({ opacity: clampedOpacity })}
+              onTouchEnd={() => void patchPip({ opacity: clampedOpacity })}
+              onKeyUp={() => void patchPip({ opacity: clampedOpacity })}
+              style={{ width: 60 }}
+              title="Opasitas latar belakang (0% = hanya bubble chat)"
             />
-            <span style={{ width: 30, textAlign: 'right', fontWeight: 700 }}>
-              {Math.round(pip.opacity * 100)}%
+            <span style={{ width: 28, textAlign: 'right', fontWeight: 700 }}>
+              {Math.round(clampedOpacity * 100)}%
             </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+            <button
+              onClick={() => void patchPip({ font_size: Math.max(10, fontSize - 1) })}
+              title="Perkecil bubble chat"
+              style={{
+                border: 0,
+                borderRadius: 4,
+                width: 19,
+                height: 19,
+                fontSize: 12,
+                fontWeight: 800,
+                background: 'rgba(255,255,255,0.14)',
+                color: '#fff',
+                cursor: 'pointer',
+                lineHeight: 1,
+              }}
+            >
+              −
+            </button>
+            <span style={{ minWidth: 32, textAlign: 'center', fontWeight: 700 }} title="Zoom bubble chat">
+              {zoomPct}%
+            </span>
+            <button
+              onClick={() => void patchPip({ font_size: Math.min(24, fontSize + 1) })}
+              title="Perbesar bubble chat"
+              style={{
+                border: 0,
+                borderRadius: 4,
+                width: 19,
+                height: 19,
+                fontSize: 12,
+                fontWeight: 800,
+                background: 'rgba(255,255,255,0.14)',
+                color: '#fff',
+                cursor: 'pointer',
+                lineHeight: 1,
+              }}
+            >
+              +
+            </button>
           </div>
         </div>
       )}

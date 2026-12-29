@@ -586,7 +586,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
               </span>
               <input
                 type="range"
-                min={0.25}
+                min={0}
                 max={1}
                 step={0.01}
                 value={localOpacity}
@@ -617,9 +617,36 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                   }
                 }}
                 style={{ width: 120 }}
+                title={lang === 'en' ? '0% shows bubbles only' : '0% = hanya bubble chat tanpa background'}
               />
-              <span style={{ fontWeight: 700, minWidth: 36 }}>{Math.round(localOpacity * 100)}%</span>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, cursor: 'pointer' }}>
+              <span style={{ fontWeight: 700, minWidth: 34 }}>{Math.round(localOpacity * 100)}%</span>
+              <span style={{ color: '#71717a', fontWeight: 600, marginLeft: 4 }}>
+                {lang === 'en' ? 'Zoom:' : 'Zoom:'}
+              </span>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '2px 7px' }}
+                onClick={async () => {
+                  const nextSize = Math.max(10, (config.pip_log?.font_size ?? 12) - 1);
+                  await api.updatePipLog({ font_size: nextSize }).catch(() => {});
+                }}
+              >
+                −
+              </button>
+              <span style={{ fontWeight: 700, minWidth: 34, textAlign: 'center' }}>
+                {Math.round(((config.pip_log?.font_size ?? 12) / 12) * 100)}%
+              </span>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '2px 7px' }}
+                onClick={async () => {
+                  const nextSize = Math.min(24, (config.pip_log?.font_size ?? 12) + 1);
+                  await api.updatePipLog({ font_size: nextSize }).catch(() => {});
+                }}
+              >
+                +
+              </button>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, cursor: 'pointer', marginLeft: 4 }}>
                 <span className="switch">
                   <input
                     type="checkbox"

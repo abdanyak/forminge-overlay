@@ -1072,31 +1072,66 @@ async fn mark_connected(
     });
 }
 
+fn extract_user_roles(user: &Option<UserIdentity>) -> crate::music::ViewerRoles {
+    let mut roles = crate::music::ViewerRoles::default();
+    if let Some(ref u) = user {
+        if let Some(ref fi) = u.follow_info {
+            if fi.follow_status >= 1 {
+                roles.is_follower = true;
+            }
+            if fi.follow_status == 2 {
+                roles.is_friend = true;
+            }
+        }
+        if let Some(ref si) = u.subscribe_info {
+            if si.is_subscribe {
+                roles.is_subscriber = true;
+            }
+        }
+        if let Some(ref fc) = u.fans_club {
+            if fc.data.as_ref().is_some_and(|d| d.user_fans_club_status >= 1) {
+                roles.is_subscriber = true;
+            }
+        }
+        if let Some(ref ua) = u.user_attr {
+            if ua.is_admin || ua.is_super_admin {
+                roles.is_moderator = true;
+            }
+        }
+    }
+    roles
+}
+
 async fn handle_tiktok_event(ctx: &AppContext, _clean: &str, event: TikTokLiveEvent) {
     match event {
         TikTokLiveEvent::Like(msg) => {
-            let (user, _) = extract_user(&msg.user);
+            let (user, avatar) = extract_user(&msg.user);
+            let roles = extract_user_roles(&msg.user);
             let delta = (msg.like_count.max(1)) as u64;
             let auth_total = if msg.total_like_count > 0 {
                 Some(msg.total_like_count as u64)
             } else {
                 None
             };
-            ctx.handle_like(delta, auth_total, Some(user), false).await;
+            ctx.handle_like_with_meta(delta, auth_total, Some(user), avatar, roles, false)
+                .await;
         }
         TikTokLiveEvent::Join(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            ctx.handle_social_event(AlertKind::Join, user, None, 1, 0, 0, avatar, false)
+            let roles = extract_user_roles(&msg.user);
+            ctx.handle_social_event_with_roles(AlertKind::Join, user, None, 1, 0, 0, avatar, roles, false)
                 .await;
         }
         TikTokLiveEvent::Follow(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            ctx.handle_social_event(AlertKind::Follow, user, None, 1, 0, 0, avatar, false)
+            let roles = extract_user_roles(&msg.user);
+            ctx.handle_social_event_with_roles(AlertKind::Follow, user, None, 1, 0, 0, avatar, roles, false)
                 .await;
         }
         TikTokLiveEvent::Share(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            ctx.handle_social_event(AlertKind::Share, user, None, 1, 0, 0, avatar, false)
+            let roles = extract_user_roles(&msg.user);
+            ctx.handle_social_event_with_roles(AlertKind::Share, user, None, 1, 0, 0, avatar, roles, false)
                 .await;
         }
         TikTokLiveEvent::Gift(msg) => {
@@ -1106,6 +1141,7 @@ async fn handle_tiktok_event(ctx: &AppContext, _clean: &str, event: TikTokLiveEv
                 return;
             }
             let (user, avatar) = extract_user(&msg.user);
+            let roles = extract_user_roles(&msg.user);
             let gift_name = msg
                 .gift_details
                 .as_ref()
@@ -1119,7 +1155,7 @@ async fn handle_tiktok_event(ctx: &AppContext, _clean: &str, event: TikTokLiveEv
                 .map(|g| g.diamond_count.max(0) as u64)
                 .unwrap_or(0);
             let total_diamonds = unit_diamonds.saturating_mul(count);
-            ctx.handle_social_event(
+            ctx.handle_social_event_with_roles(
                 AlertKind::Gift,
                 user,
                 Some(gift_name),
@@ -1127,44 +1163,20 @@ async fn handle_tiktok_event(ctx: &AppContext, _clean: &str, event: TikTokLiveEv
                 total_diamonds,
                 0,
                 avatar,
+                roles,
                 false,
             )
             .await;
         }
         TikTokLiveEvent::Chat(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            let mut roles = crate::music::ViewerRoles::default();
+            let mut roles = extract_user_roles(&msg.user);
             if let Some(ref ui) = msg.user_identity {
                 roles.is_follower |= ui.is_follower_of_anchor;
                 roles.is_friend |= ui.is_mutual_following_with_anchor;
                 roles.is_subscriber |= ui.is_subscriber_of_anchor;
                 roles.is_moderator |= ui.is_moderator_of_anchor;
                 roles.is_anchor |= ui.is_anchor;
-            }
-            if let Some(ref u) = msg.user {
-                if let Some(ref fi) = u.follow_info {
-                    if fi.follow_status >= 1 {
-                        roles.is_follower = true;
-                    }
-                    if fi.follow_status == 2 {
-                        roles.is_friend = true;
-                    }
-                }
-                if let Some(ref si) = u.subscribe_info {
-                    if si.is_subscribe {
-                        roles.is_subscriber = true;
-                    }
-                }
-                if let Some(ref fc) = u.fans_club {
-                    if fc.data.as_ref().is_some_and(|d| d.user_fans_club_status >= 1) {
-                        roles.is_subscriber = true;
-                    }
-                }
-                if let Some(ref ua) = u.user_attr {
-                    if ua.is_admin || ua.is_super_admin {
-                        roles.is_moderator = true;
-                    }
-                }
             }
             ctx.handle_chat_with_roles(user, msg.comment, avatar, roles, false)
                 .await;

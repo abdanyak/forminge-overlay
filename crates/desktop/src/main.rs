@@ -799,6 +799,27 @@ impl AppStore {
         b.set_pip_opacity(p.opacity);
         b.set_pip_transparent_bg(p.transparent_bg);
         b.set_pip_font_size(p.font_size as i32);
+
+        let tm = find_theme_meta(&self.config.themes.global);
+        if tm.transparent {
+            b.set_pip_bubble_bg(slint::Color::from_argb_u8(168, 12, 12, 18));
+            b.set_pip_bubble_text(slint::Color::from_rgb_u8(255, 255, 255));
+            b.set_pip_bubble_muted(slint::Color::from_rgb_u8(230, 230, 235));
+            b.set_pip_bubble_border(slint::Color::from_argb_u8(90, 255, 255, 255));
+            b.set_pip_bubble_radius(12.0);
+            b.set_pip_theme_accent(slint::Color::from_rgb_u8(245, 200, 75));
+        } else {
+            let bg = parse_hex_color(tm.bg, slint::Color::from_rgb_u8(255, 255, 255));
+            let txt = parse_hex_color(tm.text, slint::Color::from_rgb_u8(17, 17, 17));
+            let acc = parse_hex_color(tm.accent, slint::Color::from_rgb_u8(17, 17, 17));
+            let brd = parse_hex_color(tm.border, acc);
+            b.set_pip_bubble_bg(slint::Color::from_argb_u8(238, bg.red(), bg.green(), bg.blue()));
+            b.set_pip_bubble_text(txt);
+            b.set_pip_bubble_muted(slint::Color::from_argb_u8(215, txt.red(), txt.green(), txt.blue()));
+            b.set_pip_bubble_border(brd);
+            b.set_pip_bubble_radius(tm.radius.min(18) as f32);
+            b.set_pip_theme_accent(acc);
+        }
     }
 
     fn open_or_update_pip_window(&mut self, win: &AppWindow) {
@@ -854,6 +875,7 @@ impl AppStore {
                 pw.window(),
                 self.config.pip_log.pinned,
                 self.config.pip_log.opacity,
+                self.config.pip_log.transparent_bg,
             );
         }
     }
@@ -861,18 +883,53 @@ impl AppStore {
     fn sync_logs_model(&self, win: &AppWindow) {
         let filter_idx = win.global::<Bridge>().get_event_filter_idx().max(0) as usize;
         let filter = EVENT_FILTERS.get(filter_idx).copied().unwrap_or("all");
+        let top1_name = self.gifters.top_gifter_no1.as_ref().map(|r| r.user.trim().to_ascii_lowercase());
         let items: Vec<LogEntryData> = self
             .state
             .recent_events
             .iter()
             .filter(|e| event_matches_filter(&e.kind, filter))
             .take(30)
-            .map(|e| LogEntryData {
-                time: SharedString::from(e.timestamp.format("%H:%M:%S").to_string()),
-                tag: SharedString::from(if e.simulated { format!("SIM:{}", e.kind.to_uppercase()) } else { e.kind.to_uppercase() }),
-                user: SharedString::from(e.user.clone()),
-                detail: SharedString::from(e.detail.clone()),
-                simulated: e.simulated,
+            .map(|e| {
+                let is_top1 = top1_name
+                    .as_deref()
+                    .is_some_and(|t| !t.is_empty() && e.user.trim().to_ascii_lowercase() == t);
+                let role_key = if is_top1 {
+                    "top_gifter"
+                } else {
+                    e.viewer_role.as_deref().unwrap_or("viewer")
+                };
+                let (role_label, role_color) = match role_key {
+                    "host" => ("HOST", slint::Color::from_rgb_u8(244, 63, 94)),
+                    "top_gifter" => ("👑 TOP #1", slint::Color::from_rgb_u8(245, 158, 11)),
+                    "moderator" => ("MOD", slint::Color::from_rgb_u8(16, 185, 129)),
+                    "subscriber" => ("SUB/SF", slint::Color::from_rgb_u8(168, 85, 247)),
+                    "friend" => ("TEMAN", slint::Color::from_rgb_u8(6, 182, 212)),
+                    "follower" => ("FOLLOWER", slint::Color::from_rgb_u8(59, 130, 246)),
+                    _ => ("", slint::Color::from_rgb_u8(113, 113, 122)),
+                };
+                let avatar_initial = e
+                    .user
+                    .trim_start_matches('@')
+                    .trim()
+                    .chars()
+                    .next()
+                    .map(|c| c.to_uppercase().to_string())
+                    .unwrap_or_else(|| "?".to_string());
+                LogEntryData {
+                    time: SharedString::from(e.timestamp.format("%H:%M:%S").to_string()),
+                    tag: SharedString::from(if e.simulated {
+                        format!("SIM:{}", e.kind.to_uppercase())
+                    } else {
+                        e.kind.to_uppercase()
+                    }),
+                    user: SharedString::from(e.user.clone()),
+                    detail: SharedString::from(e.detail.clone()),
+                    simulated: e.simulated,
+                    role_label: SharedString::from(role_label),
+                    role_color,
+                    avatar_initial: SharedString::from(avatar_initial),
+                }
             })
             .collect();
         win.global::<Bridge>().set_event_logs(ModelRc::new(VecModel::from(items)));
@@ -1583,10 +1640,15 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
         b.on_pip_set_opacity(move |val| {
             if let Some(w) = ww.upgrade() {
                 let mut s = st.borrow_mut();
-                s.config.pip_log.opacity = val.clamp(0.2, 1.0);
+                s.config.pip_log.opacity = val.clamp(0.0, 1.0);
                 w.global::<Bridge>().set_pip_opacity(s.config.pip_log.opacity);
                 if let Some(ref pw) = s.pip_win {
-                    win_pip::apply_pip_window_style(pw.window(), s.config.pip_log.pinned, s.config.pip_log.opacity);
+                    win_pip::apply_pip_window_style(
+                        pw.window(),
+                        s.config.pip_log.pinned,
+                        s.config.pip_log.opacity,
+                        s.config.pip_log.transparent_bg,
+                    );
                 }
             }
         });
@@ -1598,6 +1660,32 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 let mut s = st.borrow_mut();
                 s.config.pip_log.transparent_bg = val;
                 s.sync_pip_state_to_ui(&w);
+                if let Some(ref pw) = s.pip_win {
+                    win_pip::apply_pip_window_style(
+                        pw.window(),
+                        s.config.pip_log.pinned,
+                        s.config.pip_log.opacity,
+                        s.config.pip_log.transparent_bg,
+                    );
+                }
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next;
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pip_set_font_size(move |val| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let sz = val.clamp(10, 24) as u32;
+                s.config.pip_log.font_size = sz;
+                w.global::<Bridge>().set_pip_font_size(sz as i32);
                 let next = s.config.pip_log.clone();
                 let c = s.ctx_core.clone();
                 s.rt.spawn(async move {
@@ -2611,20 +2699,6 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
         b.on_music_open_web_player(move || {
             let port = st.borrow().config.server_port;
             let _ = open::that(format!("http://127.0.0.1:{port}/player"));
-        });
-    }
-    {
-        let ww = win.as_weak();
-        b.on_music_sync_skip_with_req(move || {
-            if let Some(w) = ww.upgrade() {
-                let br = w.global::<Bridge>();
-                br.set_music_skip_everyone(br.get_music_allow_everyone());
-                br.set_music_skip_follower(br.get_music_allow_follower());
-                br.set_music_skip_friend(br.get_music_allow_friend());
-                br.set_music_skip_subscriber(br.get_music_allow_subscriber());
-                br.set_music_skip_moderator(br.get_music_allow_moderator());
-                br.set_music_skip_top_gifter(br.get_music_allow_top_gifter());
-            }
         });
     }
     {

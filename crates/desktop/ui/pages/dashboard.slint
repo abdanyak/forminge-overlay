@@ -1,7 +1,7 @@
 import { Slider } from "std-widgets.slint";
 import { Palette } from "../theme.slint";
 import { Bridge } from "../bridge.slint";
-import { Card, PageHeader, SectionTitle, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, PillBadge, StatTile } from "../components.slint";
+import { Card, PageHeader, SectionTitle, PrimaryBtn, SecondaryBtn, MiniBtn, DangerBtn, ModernInput, PillBadge, StatTile } from "../components.slint";
 
 export component DashboardPage inherits VerticalLayout {
     spacing: 16px;
@@ -382,19 +382,43 @@ export component DashboardPage inherits VerticalLayout {
                 vertical-alignment: center;
             }
             Slider {
-                width: 140px;
-                minimum: 0.25;
+                width: 120px;
+                minimum: 0.0;
                 maximum: 1.0;
                 value: Bridge.pip-opacity;
                 changed(val) => { Bridge.pip-set-opacity(val); }
             }
             Text {
-                width: 42px;
+                width: 36px;
                 text: Math.round(Bridge.pip-opacity * 100) + "%";
                 font-size: 11.5px;
                 font-weight: 700;
                 color: Palette.ink;
                 vertical-alignment: center;
+            }
+            Text {
+                text: "Zoom:";
+                font-size: 11.5px;
+                font-weight: 600;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+            MiniBtn {
+                text: "-";
+                clicked => { Bridge.pip-set-font-size(Bridge.pip-font-size - 1); }
+            }
+            Text {
+                width: 36px;
+                text: Math.round((Bridge.pip-font-size / 12.0) * 100) + "%";
+                font-size: 11px;
+                font-weight: 700;
+                color: Palette.ink;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            MiniBtn {
+                text: "+";
+                clicked => { Bridge.pip-set-font-size(Bridge.pip-font-size + 1); }
             }
             SecondaryBtn {
                 height: 26px;

@@ -144,6 +144,10 @@ pub struct EventLogEntry {
     pub user: String,
     pub detail: String,
     pub simulated: bool,
+    #[serde(default)]
+    pub viewer_role: Option<String>,
+    #[serde(default)]
+    pub avatar_url: Option<String>,
     pub timestamp: DateTime<Utc>,
 }
 
@@ -263,16 +267,36 @@ impl RuntimeState {
         }
     }
 
-    pub fn push_log(&mut self, kind: impl Into<String>, user: impl Into<String>, detail: impl Into<String>, simulated: bool) -> EventLogEntry {
+    pub fn push_log(
+        &mut self,
+        kind: impl Into<String>,
+        user: impl Into<String>,
+        detail: impl Into<String>,
+        simulated: bool,
+    ) -> EventLogEntry {
+        self.push_log_rich(kind, user, detail, simulated, None, None)
+    }
+
+    pub fn push_log_rich(
+        &mut self,
+        kind: impl Into<String>,
+        user: impl Into<String>,
+        detail: impl Into<String>,
+        simulated: bool,
+        viewer_role: Option<String>,
+        avatar_url: Option<String>,
+    ) -> EventLogEntry {
         let entry = EventLogEntry {
             id: uuid::Uuid::new_v4().to_string(),
             kind: kind.into(),
             user: user.into(),
             detail: detail.into(),
             simulated,
+            viewer_role,
+            avatar_url,
             timestamp: Utc::now(),
         };
-        if self.recent_events.len() >= 100 {
+        if self.recent_events.len() >= 60 {
             self.recent_events.pop_back();
         }
         self.recent_events.push_front(entry.clone());
@@ -541,6 +565,31 @@ impl AppContext {
     }
 
     pub async fn handle_like(&self, delta: u64, authoritative_total: Option<u64>, user: Option<String>, simulated: bool) {
+        self.handle_like_with_meta(
+            delta,
+            authoritative_total,
+            user,
+            None,
+            crate::music::ViewerRoles::default(),
+            simulated,
+        )
+        .await;
+    }
+
+    pub async fn handle_like_with_meta(
+        &self,
+        delta: u64,
+        authoritative_total: Option<u64>,
+        user: Option<String>,
+        avatar_url: Option<String>,
+        mut roles: crate::music::ViewerRoles,
+        simulated: bool,
+    ) {
+        let log_user = user.clone().unwrap_or_else(|| "Viewer".to_string());
+        if self.gifters.read().await.is_top_gifter_in_rank(&log_user, 1) {
+            roles.is_top_gifter = true;
+        }
+        let role_key = Some(roles.role_key().to_string());
         let (total, actual_delta, goal, viewers, broadcast_liker, top_likers) = {
             let cfg = self.config.read().await;
             let mut state = self.state.write().await;
@@ -576,11 +625,13 @@ impl AppContext {
             } else {
                 None
             };
-            let entry = state.push_log(
+            let entry = state.push_log_rich(
                 "like",
-                user.clone().unwrap_or_else(|| "Viewer".to_string()),
+                log_user,
                 format!("+{actual_delta} likes"),
                 simulated,
+                role_key,
+                avatar_url,
             );
             let _ = self.ws_tx.send(WsMessage::EventLog(entry));
             (
@@ -617,6 +668,33 @@ impl AppContext {
         diamonds: u64,
         months: u64,
         avatar_url: Option<String>,
+        simulated: bool,
+    ) {
+        self.handle_social_event_with_roles(
+            kind,
+            user,
+            gift_name,
+            count,
+            diamonds,
+            months,
+            avatar_url,
+            crate::music::ViewerRoles::default(),
+            simulated,
+        )
+        .await;
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn handle_social_event_with_roles(
+        &self,
+        kind: AlertKind,
+        user: String,
+        gift_name: Option<String>,
+        count: u64,
+        diamonds: u64,
+        months: u64,
+        avatar_url: Option<String>,
+        mut roles: crate::music::ViewerRoles,
         simulated: bool,
     ) {
         let display_user = if user.trim().is_empty() {
@@ -660,6 +738,11 @@ impl AppContext {
             (rule, matched, cfg.alerts.enabled, cfg.tts.clone())
         };
 
+        if self.gifters.read().await.is_top_gifter_in_rank(&display_user, 1) {
+            roles.is_top_gifter = true;
+        }
+        let role_key = Some(roles.role_key().to_string());
+
         let (counters, log_entry) = {
             let mut state = self.state.write().await;
             let detail = match kind {
@@ -691,7 +774,14 @@ impl AppContext {
                 }
             };
             let kind_str = format!("{kind:?}").to_lowercase();
-            let entry = state.push_log(kind_str, display_user.clone(), detail, simulated);
+            let entry = state.push_log_rich(
+                kind_str,
+                display_user.clone(),
+                detail,
+                simulated,
+                role_key,
+                avatar_url.clone(),
+            );
             (state.counters.clone(), entry)
         };
 
@@ -888,13 +978,25 @@ impl AppContext {
             return;
         }
         let now = Utc::now();
-        let entry = {
-            let mut state = self.state.write().await;
-            state.push_log("chat", display_user.clone(), clean_comment.clone(), simulated)
-        };
         let (tts_cfg, music_cfg) = {
             let cfg = self.config.read().await;
             (cfg.tts.clone(), cfg.music.clone())
+        };
+        let mut effective_roles = roles.clone();
+        if self.gifters.read().await.is_top_gifter_in_rank(&display_user, 1) {
+            effective_roles.is_top_gifter = true;
+        }
+        let chat_role_key = Some(effective_roles.role_key().to_string());
+        let entry = {
+            let mut state = self.state.write().await;
+            state.push_log_rich(
+                "chat",
+                display_user.clone(),
+                clean_comment.clone(),
+                simulated,
+                chat_role_key,
+                avatar_url.clone(),
+            )
         };
 
         if let Some(cmd) = crate::music::parse_music_command(&clean_comment, &music_cfg) {

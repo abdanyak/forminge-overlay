@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.4.2"
+  !define VERSION "1.4.3"
 !endif
 
 Name "Forminge Overlay v${VERSION}"
@@ -9,7 +9,7 @@ OutFile "Forminge.Overlay_${VERSION}_x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Forminge Overlay"
 InstallDirRegKey HKCU "Software\FormingeOverlay" "InstallDir"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor zlib
 
 VIProductVersion "${VERSION}.0"
 VIFileVersion "${VERSION}.0"
@@ -43,6 +43,7 @@ Section "Install"
 
   SetOutPath "$INSTDIR"
   File "..\target\release\FormingeOverlay.exe"
+  File "..\target\release\yt-dlp.exe"
   File "..\src-tauri\icons\icon.ico"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -72,6 +73,7 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM FormingeOverlay.exe'
   Sleep 300
   Delete "$INSTDIR\FormingeOverlay.exe"
+  Delete "$INSTDIR\yt-dlp.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

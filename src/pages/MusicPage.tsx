@@ -262,8 +262,8 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
         </div>
         <div style={{ fontSize: 11.5, color: '#52525b', lineHeight: 1.4 }}>
           {en
-            ? 'Built-in audio plays directly inside Forminge (auto-prepares yt-dlp on first song). When external Aeri is open, it auto-syncs and gets priority. "Web Backup" is only an optional fallback if yt-dlp is blocked.'
-            : 'Musik langsung diputar di dalam Forminge tanpa perlu buka Aeri (otomatis menyiapkan yt-dlp 1× saat putar pertama). Jika Aeri asli terbuka, otomatis sinkron & diberi prioritas penuh. "Cadangan Web" hanya opsi cadangan jika yt-dlp diblokir.'}
+            ? 'Built-in audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). When external Aeri is open, it auto-syncs and gets priority. "Web Backup" is only an optional fallback if yt-dlp is blocked.'
+            : 'Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Jika Aeri asli terbuka, otomatis sinkron & diberi prioritas penuh. "Cadangan Web" hanya opsi cadangan jika yt-dlp diblokir.'}
         </div>
 
         {showWebPlayer && (
@@ -537,25 +537,7 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
                   ))}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-                  <div className="card-title">{en ? 'Who Can !skip' : 'Izin Command !skip'}</div>
-                  <button
-                    className="btn btn-sm"
-                    onClick={() =>
-                      setDraft((p) => ({
-                        ...p,
-                        skip_allow_everyone: p.allow_everyone,
-                        skip_allow_follower: p.allow_follower,
-                        skip_allow_friend: p.allow_friend,
-                        skip_allow_subscriber: p.allow_subscriber,
-                        skip_allow_moderator: p.allow_moderator,
-                        skip_allow_top_gifter: p.allow_top_gifter,
-                      }))
-                    }
-                  >
-                    {en ? 'Match !req' : 'Samakan dgn !req'}
-                  </button>
-                </div>
+                <div className="card-title" style={{ marginTop: 6 }}>{en ? 'Who Can !skip' : 'Izin Command !skip'}</div>
                 <div className="grid-2" style={{ gap: 7 }}>
                   {([
                     ['skip_allow_everyone', 'Semua Orang'],
@@ -564,7 +546,7 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
                     ['skip_allow_subscriber', 'Subscriber / SuperFan'],
                     ['skip_allow_moderator', 'Moderator'],
                     ['skip_allow_top_gifter', topLabel],
-                    ['skip_allow_requester', 'Requester'],
+                    ['skip_allow_requester', en ? 'Requester' : 'Pemilik Request'],
                   ] as const).map(([key, label]) => (
                     <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
                       <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
@@ -582,7 +564,7 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
                     ['revoke_allow_subscriber', 'Subscriber / SuperFan'],
                     ['revoke_allow_moderator', 'Moderator'],
                     ['revoke_allow_top_gifter', topLabel],
-                    ['revoke_allow_requester', 'Pemilik Request'],
+                    ['revoke_allow_requester', en ? 'Requester' : 'Pemilik Request'],
                   ] as const).map(([key, label]) => (
                     <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600 }}>
                       <input type="checkbox" checked={draft[key]} onChange={(e) => patch(key, e.target.checked)} />
@@ -624,7 +606,7 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
               ['anti_duplicate', 'Anti-Dup'],
               ['show_cover', 'Cover'],
               ['show_progress', 'Progress'],
-              ['show_requester', 'Requester'],
+              ['show_requester', en ? 'Requester' : 'Pemilik Request'],
               ['show_queue', 'List Antrean'],
             ] as const).map(([key, label]) => (
               <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>

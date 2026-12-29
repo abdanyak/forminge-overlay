@@ -19,17 +19,19 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.2 — Fix Live Gifters Overlay & Title Sync, WebView2 PiP `0x8007139F`
+## v1.4.3 — PiP 0% Bubble-Only, Role Colors, Avatar, Zoom, Bundled `yt-dlp` & RAM/AV Tuning
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.2_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.2_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan, popup PiP async & silent updater SHA-256 via `latest-webview.json` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.3_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.3_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
 
-**Pembaruan `v1.4.2`:**
-- **Fix Overlay Record Gifter (Data Asli, Judul Real-Time & Ikon Koin SVG)**: Menghapus data dummy hardcoded (`SultanValo` / `14.250 koin`) pada pratinjau `/overlay/gifters` agar selalu mencerminkan **data asli/simulasi WebSocket**, perubahan **Judul** (dan mode/opsi) langsung tampil real-time via `postMessage` & tersinkron saat disimpan, serta mengganti emoji koin (`▯`) dengan ikon koin **SVG**.
-- **Fix Popup PiP WebView2 (`HRESULT 0x8007139F`)**: `pip-log` kini mewarisi **`additionalBrowserArgs`** yang sama persis dengan jendela utama di `tauri.conf.json` untuk mencegah `ERROR_INVALID_STATE` pada WebView2 shared `UserDataFolder`, ditambah fallback berlapis ke mode non-transparan dan folder data terisolasi **`webview-pip`**.
-- *Termasuk seluruh perbaikan `v1.4.1`:* decoder **`symphonia` langsung** anti-panic + auto `yt-dlp`, custom **Top Gift Rank (`1–N`)**, **Simulasi Gifter**, auto-install updater **`/S`**, serta fit kotak Canvas Studio mode **`compact` & `pill`**.
+**Pembaruan `v1.4.3`:**
+- **PiP Log 0% Transparan (Hanya Bubble), Tema, Status Penonton, Foto Profil & Zoom**: Opasitas panel kini bisa disetel sampai **`0%`** (bubble saja), warna/border bubble mengikuti **10 tema**, dibedakan status (**`👑 TOP #1`**, **`HOST`**, **`MOD`**, **`SUB/SF`**, **`TEMAN`**, **`FOLLOWER`**, **`VIEWER`**), dilengkapi **foto profil / monogram**, baris **nama & komentar terpisah**, dan tombol **Zoom (`−`/`%`/`+`)**.
+- **`yt-dlp.exe` Dibundel di Installer**: Kedua installer Windows kini menyertakan `yt-dlp.exe` resmi (terverifikasi **`SHA2-256SUMS`** saat build) sehingga musik bawaan langsung siap tanpa download manual.
+- **Pembersihan Musik UI**: Menghapus tombol `"Samakan dgn !req"` dan menyatukan istilah ke **`Pemilik Request`** (English: `Requester`).
+- **Optimasi RAM & Antivirus**: Buffer log diperkecil (`100 → 60`), WebView2 `--max-old-space-size=48` + cache `1 MB`, dan NSIS beralih ke **`zlib`** (mengurangi false positive `/SOLID lzma`).
+- *Termasuk seluruh perbaikan `v1.4.1–v1.4.2`:* overlay Record Gifter data asli + judul real-time + ikon koin SVG, fix PiP `0x8007139F`, decoder `symphonia` anti-panic, Top Gift custom `1–N`, dan auto-install updater `/S`.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.
