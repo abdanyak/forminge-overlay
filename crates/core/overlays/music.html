@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="id" data-theme="flork-mono">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Music & Song Request Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: var(--fm-font, 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif);
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 16px;
+    }
+    body.tight .stage { padding: 0; justify-content: flex-start; }
+
+    .widget-shell {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      min-width: 0;
+    }
+    body.tight .widget-shell { max-width: 100%; }
+
+    .widget {
+      position: relative;
+      width: 100%;
+      padding: 14px 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--fm-text, #111111);
+      background: var(--fm-card-bg, var(--fm-bg, #ffffff));
+      border: var(--fm-border-w, 2.5px) solid var(--fm-border, #111111);
+      border-radius: var(--fm-radius, 12px);
+      box-shadow: var(--fm-shadow, 5px 5px 0 #111111);
+      backdrop-filter: var(--fm-backdrop, none);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    body.tight .widget { box-shadow: none; }
+
+    .hud-rail, .sparkle-corner, .eva-tape, .yami-rift { display: none; }
+
+    .now-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .cover-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--fm-track-bg, #f4f4f5);
+      border: 1.5px solid var(--fm-border, #111111);
+      display: grid;
+      place-items: center;
+    }
+    .cover-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cover-fallback {
+      width: 26px;
+      height: 26px;
+      color: var(--fm-accent, #111111);
+      opacity: 0.7;
+    }
+
+    .track-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .top-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.56em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--fm-badge-bg, #111111);
+      color: var(--fm-badge-color, #ffffff);
+      flex-shrink: 0;
+    }
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 1.5px;
+      height: 9px;
+    }
+    .eq i {
+      display: block;
+      width: 2px;
+      height: 4px;
+      background: currentColor;
+      border-radius: 1px;
+      animation: eqBounce 0.9s ease-in-out infinite;
+      animation-play-state: paused;
+    }
+    .eq i:nth-child(2) { height: 8px; animation-delay: 0.2s; }
+    .eq i:nth-child(3) { height: 5px; animation-delay: 0.4s; }
+    .widget.is-playing .eq i { animation-play-state: running; }
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+
+    .req-badge {
+      font-size: 0.58em;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--fm-pill-bg, #f4f4f5);
+      color: var(--fm-accent, #111111);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
+    }
+    .title {
+      font-size: 1.02em;
+      font-weight: 800;
+      line-height: 1.18;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .artist {
+      font-size: 0.76em;
+      font-weight: 600;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--fm-track-bg, rgba(0,0,0,0.12));
+      border: 1px solid rgba(128,128,128,0.22);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--fm-bar-grad, #111111);
+      transition: width 300ms linear;
+    }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.62em;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+    }
+
+    .queue-section {
+      border-top: 1px dashed rgba(128,128,128,0.34);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .queue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.6em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+    }
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .q-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      background: var(--fm-pill-bg, rgba(0,0,0,0.04));
+      min-width: 0;
+    }
+    .q-num {
+      font-size: 0.66em;
+      font-weight: 900;
+      color: var(--fm-accent, #111111);
+      width: 18px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .q-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .q-title {
+      font-size: 0.72em;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .q-sub {
+      font-size: 0.58em;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .q-dur {
+      font-size: 0.6em;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--fm-muted, rgba(17,17,17,0.68));
+      flex-shrink: 0;
+    }
+    .q-empty {
+      font-size: 0.64em;
+      color: var(--fm-muted, rgba(17,17,17,0.65));
+      font-style: italic;
+      padding: 2px 2px 0;
+    }
+
+    /* Compact & Pill layouts */
+    .widget.layout-compact { padding: 10px 12px; gap: 7px; }
+    .widget.layout-compact .cover-wrap { width: 46px; height: 46px; }
+    .widget.layout-pill { padding: 7px 14px; gap: 0; border-radius: 999px; }
+    .widget.layout-pill .cover-wrap { width: 34px; height: 34px; border-radius: 50%; }
+    .widget.layout-pill .progress-wrap,
+    .widget.layout-pill .queue-section,
+    .widget.layout-pill .status-pill { display: none !important; }
+
+    /* =====================================================================
+       DISTINCT PER-THEME ARCHITECTURES (10 THEMES)
+       ===================================================================== */
+    [data-theme="neon-cyber"] .widget-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 55%, #e879f9 100%);
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+    [data-theme="neon-cyber"] .widget {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+      background: repeating-linear-gradient(0deg, rgba(34,211,238,0.04) 0 1px, transparent 1px 3px), var(--fm-card-bg, rgba(7,11,24,0.96));
+    }
+    [data-theme="neon-cyber"] .hud-rail {
+      display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      background: linear-gradient(180deg, #22d3ee, #e879f9);
+    }
+    [data-theme="neon-cyber"] .cover-wrap { border-radius: 0; border-color: #22d3ee; }
+    [data-theme="neon-cyber"] .q-item { border-radius: 0; border-left: 2px solid #22d3ee; }
+
+    [data-theme="pastel-anime"] .widget {
+      background: linear-gradient(155deg, var(--fm-card-bg, #fff4f8) 0%, #f3e8ff 100%);
+      outline: 1.5px dashed rgba(236,72,153,0.36);
+      outline-offset: -6px;
+      padding-top: 20px;
+    }
+    [data-theme="pastel-anime"] .sparkle-corner {
+      display: block; position: absolute; top: 6px; right: 16px;
+      font-size: 0.56em; line-height: 1; color: #ec4899; opacity: 0.72; pointer-events: none;
+    }
+    [data-theme="pastel-anime"] .widget.layout-pill .sparkle-corner { display: none; }
+    [data-theme="pastel-anime"] .cover-wrap { border-radius: 50%; border: 2px solid #f9a8d4; }
+
+    [data-theme="manga-shonen"] .widget {
+      border: 3px solid #0a0a0a; border-radius: 0; box-shadow: 6px 6px 0 #dc2626;
+    }
+    [data-theme="manga-shonen"] .cover-wrap { border-radius: 0; border: 2.5px solid #0a0a0a; }
+    [data-theme="manga-shonen"] .q-item { border-radius: 0; border: 1.5px solid #0a0a0a; }
+
+    [data-theme="eva-mecha"] .widget {
+      border: 2px solid #84cc16; border-radius: 0;
+    }
+    [data-theme="eva-mecha"] .eva-tape {
+      display: block; position: absolute; left: 0; top: 0; right: 0; height: 4px;
+      background: repeating-linear-gradient(-45deg, #f97316 0 8px, #090612 8px 14px);
+    }
+    [data-theme="eva-mecha"] .cover-wrap { border-radius: 0; border-color: #f97316; }
+
+    [data-theme="ghibli-botanical"] .widget {
+      border: 2px solid #5f7f67;
+      outline: 1px solid rgba(176,137,70,0.45);
+      outline-offset: -5px;
+    }
+    [data-theme="ghibli-botanical"] .cover-wrap { border-radius: 10px; border-color: #b08946; }
+
+    [data-theme="bc-asta"] .widget-shell {
+      padding: 2px;
+      background: linear-gradient(135deg, #dc2626 0%, #7f1d1d 48%, #ef4444 100%);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    }
+    [data-theme="bc-asta"] .widget {
+      border: 0; border-radius: 0;
+      box-shadow: none;
+      clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px));
+      padding-left: 20px;
+      background: repeating-linear-gradient(-32deg, rgba(220,38,38,0.08) 0 2px, transparent 2px 14px), linear-gradient(135deg, var(--fm-card-bg, #141114) 0%, #090608 100%);
+    }
+    [data-theme="bc-asta"] .hud-rail {
+      display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      background: linear-gradient(180deg, #dc2626, #7f1d1d);
+    }
+    [data-theme="bc-asta"] .cover-wrap { border-radius: 0; border-color: #dc2626; }
+
+    [data-theme="bc-yuno"] .widget {
+      border: 2px solid #10b981;
+      box-shadow: 0 8px 22px rgba(16,185,129,0.22), 0 0 0 1px rgba(212,175,55,0.45);
+    }
+    [data-theme="bc-yuno"] .cover-wrap { border-color: #d4af37; }
+
+    [data-theme="bc-yami"] .widget {
+      border: 2px solid #eab308; border-radius: 2px;
+    }
+    [data-theme="bc-yami"] .yami-rift {
+      display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 4px;
+      background: linear-gradient(180deg, #eab308, #9333ea, #eab308);
+    }
+    [data-theme="bc-yami"] .cover-wrap { border-color: #eab308; border-radius: 2px; }
+
+    [data-theme="transparent-minimal"] .widget {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 4px 6px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95);
+    }
+    [data-theme="transparent-minimal"] .cover-wrap {
+      border: 1.5px solid rgba(255,255,255,0.45);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    [data-theme="transparent-minimal"] .q-item {
+      background: rgba(0,0,0,0.28);
+      padding: 3px 7px;
+    }
+    [data-theme="transparent-minimal"] .queue-section { border-top-color: rgba(255,255,255,0.25); }
+    [data-theme="transparent-minimal"] .bar-track { background: rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.25); }
+    [data-theme="transparent-minimal"] .status-pill,
+    [data-theme="transparent-minimal"] .req-badge { background: rgba(0,0,0,0.42); color: #f5c84b; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="widget-shell" id="shell">
+      <div class="widget" id="widget">
+        <div class="hud-rail"></div>
+        <div class="eva-tape"></div>
+        <div class="yami-rift"></div>
+        <div class="sparkle-corner">✦ ♪</div>
+
+        <div class="now-row">
+          <div class="cover-wrap" id="coverWrap">
+            <img class="cover-img" id="coverImg" alt="" style="display:none" />
+            <svg class="cover-fallback" id="coverFallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </div>
+          <div class="track-meta">
+            <div class="top-line">
+              <span class="status-pill" id="statusPill">
+                <span class="eq"><i></i><i></i><i></i></span>
+                <span id="statusLabel">AERI</span>
+              </span>
+              <span class="req-badge" id="reqBadge" style="display:none"></span>
+            </div>
+            <div class="title" id="trackTitle">Menunggu lagu dari Aeri...</div>
+            <div class="artist" id="trackArtist">Ketik !play / !req judul atau link</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+          <div class="time-row">
+            <span id="timePos">0:00</span>
+            <span id="timeDur">0:00</span>
+          </div>
+        </div>
+
+        <div class="queue-section" id="queueSection">
+          <div class="queue-head">
+            <span id="queueLabel">ANTREAN SELANJUTNYA</span>
+            <span id="queueCount">0</span>
+          </div>
+          <div class="queue-list" id="queueList">
+            <div class="q-empty">Belum ada lagu di antrean</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/overlay/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const tight = params.get('tight') === '1';
+    if (tight) document.body.classList.add('tight');
+
+    const shell = document.getElementById('shell');
+    const widget = document.getElementById('widget');
+    const coverWrap = document.getElementById('coverWrap');
+    const coverImg = document.getElementById('coverImg');
+    const coverFallback = document.getElementById('coverFallback');
+    const statusLabel = document.getElementById('statusLabel');
+    const reqBadge = document.getElementById('reqBadge');
+    const trackTitle = document.getElementById('trackTitle');
+    const trackArtist = document.getElementById('trackArtist');
+    const progressWrap = document.getElementById('progressWrap');
+    const barFill = document.getElementById('barFill');
+    const timePos = document.getElementById('timePos');
+    const timeDur = document.getElementById('timeDur');
+    const queueSection = document.getElementById('queueSection');
+    const queueCount = document.getElementById('queueCount');
+    const queueList = document.getElementById('queueList');
+
+    let cfg = null;
+    let music = null;
+    let lastPos = 0;
+    let lastDur = 0;
+    let tickTimer = null;
+
+    function fmtTime(secs) {
+      const s = Math.max(0, Math.floor(Number(secs) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function reportHeight() {
+      if (!tight) return;
+      const h = Math.ceil(shell.getBoundingClientRect().height);
+      if (h > 0 && window.parent && window.parent !== window) {
+        window.parent.postMessage({ source: 'forminge-overlay', widget: 'music', h }, '*');
+      }
+    }
+
+    function applyConfig(c) {
+      cfg = c || {};
+      const t = Forminge.resolveTheme(cfg, 'music');
+      Forminge.applyThemeVars(t);
+      const m = cfg.music || {};
+
+      const fs = Number(m.font_size) || 18;
+      widget.style.fontSize = fs + 'px';
+
+      widget.classList.remove('layout-card', 'layout-compact', 'layout-pill');
+      widget.classList.add('layout-' + (m.layout || 'card'));
+
+      if (t.id === 'transparent-minimal') {
+        widget.style.removeProperty('--fm-card-bg');
+        widget.style.removeProperty('color');
+        widget.style.removeProperty('border-color');
+        widget.style.removeProperty('border-radius');
+      } else {
+        const bgRes = Forminge.resolveColor(m.bg_color, t.bg, '#ffffff', t.id);
+        const txtRes = Forminge.resolveColor(m.text_color, t.text, '#111111', t.id);
+        const accRes = Forminge.resolveColor(m.accent_color, t.accent, '#111111', t.id);
+        const op = typeof m.bg_opacity === 'number' ? m.bg_opacity : 0.96;
+        widget.style.setProperty('--fm-card-bg', Forminge.hexToRgba(bgRes.hex, op));
+        widget.style.setProperty('--fm-text', txtRes.hex);
+        if (accRes.custom) widget.style.setProperty('--fm-accent', accRes.hex);
+        if (typeof m.border_radius === 'number' && t.id !== 'neon-cyber' && t.id !== 'manga-shonen' && t.id !== 'eva-mecha' && t.id !== 'bc-asta') {
+          widget.style.borderRadius = m.border_radius + 'px';
+        }
+      }
+
+      coverWrap.style.display = m.show_cover === false ? 'none' : 'grid';
+      progressWrap.style.display = m.show_progress === false ? 'none' : 'flex';
+      queueSection.style.display = m.show_queue === false ? 'none' : 'flex';
+      renderMusic();
+    }
+
+    function updateProgressUI() {
+      timePos.textContent = fmtTime(lastPos);
+      timeDur.textContent = fmtTime(lastDur);
+      const pct = lastDur > 0 ? Math.min(100, (lastPos / lastDur) * 100) : 0;
+      barFill.style.width = pct.toFixed(1) + '%';
+    }
+
+    function syncTicker(playing) {
+      if (playing && !tickTimer) {
+        tickTimer = setInterval(() => {
+          if (lastDur > 0 && lastPos < lastDur) {
+            lastPos += 1;
+            updateProgressUI();
+          }
+        }, 1000);
+      } else if (!playing && tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
+    }
+
+    function renderMusic() {
+      const mCfg = (cfg && cfg.music) || {};
+      const st = music || {};
+      const cur = st.current || null;
+      const isPlaying = Boolean(st.playing && cur);
+      widget.classList.toggle('is-playing', isPlaying);
+
+      if (cur && (cur.title || cur.id)) {
+        statusLabel.textContent = isPlaying ? 'NOW PLAYING' : 'PAUSED';
+        trackTitle.textContent = cur.title || cur.id;
+        trackArtist.textContent = cur.artist || 'Aeri';
+        if (cur.cover_url && mCfg.show_cover !== false) {
+          if (coverImg.getAttribute('src') !== cur.cover_url) {
+            coverImg.src = cur.cover_url;
+          }
+          coverImg.style.display = 'block';
+          coverFallback.style.display = 'none';
+        } else {
+          coverImg.style.display = 'none';
+          coverFallback.style.display = 'block';
+        }
+        if (cur.requested_by && mCfg.show_requester !== false) {
+          const giftMark = cur.from_gift ? '🎁 ' : '';
+          const role = cur.requester_role ? ` · ${cur.requester_role}` : '';
+          reqBadge.textContent = `${giftMark}@${cur.requested_by}${role}`;
+          reqBadge.style.display = 'inline-block';
+        } else {
+          reqBadge.style.display = 'none';
+        }
+      } else {
+        statusLabel.textContent = st.aeri_connected ? 'AERI READY' : 'AERI OFFLINE';
+        trackTitle.textContent = st.aeri_connected ? 'Belum ada lagu diputar' : 'Menunggu koneksi Aeri...';
+        trackArtist.textContent = 'Ketik !play / !req judul atau link';
+        coverImg.style.display = 'none';
+        coverFallback.style.display = 'block';
+        reqBadge.style.display = 'none';
+      }
+
+      lastPos = Number(st.position_secs) || 0;
+      lastDur = Number(st.duration_secs) || (cur ? Number(cur.duration_secs) || 0 : 0);
+      updateProgressUI();
+      syncTicker(isPlaying);
+
+      const list = Array.isArray(st.up_next) ? st.up_next : [];
+      const limit = Math.max(1, Math.min(10, Number(mCfg.queue_visible_count) || 5));
+      queueCount.textContent = String(list.length);
+      queueList.innerHTML = '';
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'q-empty';
+        empty.textContent = 'Belum ada lagu di antrean';
+        queueList.appendChild(empty);
+      } else {
+        list.slice(0, limit).forEach((item, i) => {
+          const row = document.createElement('div');
+          row.className = 'q-item';
+          const num = document.createElement('span');
+          num.className = 'q-num';
+          num.textContent = `#${i + 1}`;
+          const info = document.createElement('div');
+          info.className = 'q-info';
+          const ti = document.createElement('div');
+          ti.className = 'q-title';
+          ti.textContent = item.title || item.id;
+          const sub = document.createElement('div');
+          sub.className = 'q-sub';
+          const reqTxt = item.requested_by ? ` • req @${item.requested_by}` : '';
+          sub.textContent = (item.artist || 'YouTube') + reqTxt;
+          info.appendChild(ti);
+          info.appendChild(sub);
+          const dur = document.createElement('span');
+          dur.className = 'q-dur';
+          dur.textContent = item.duration_secs > 0 ? fmtTime(item.duration_secs) : '--:--';
+          row.appendChild(num);
+          row.appendChild(info);
+          row.appendChild(dur);
+          queueList.appendChild(row);
+        });
+      }
+      requestAnimationFrame(reportHeight);
+    }
+
+    if (params.get('preview') === '1') {
+      music = {
+        aeri_connected: true,
+        playing: true,
+        position_secs: 64,
+        duration_secs: 194,
+        current: {
+          id: 'preview',
+          title: 'Evaluasi',
+          artist: 'Hindia',
+          requested_by: 'NadiaChan',
+          requester_role: 'Sub/SF',
+          from_gift: false,
+          duration_secs: 194,
+        },
+        up_next: [
+          { id: '1', title: 'Secukupnya', artist: 'Hindia', duration_secs: 205, requested_by: 'RizkyGaming' },
+          { id: '2', title: 'Yellow', artist: 'Coldplay', duration_secs: 266, requested_by: 'Tasha_ID' },
+          { id: '3', title: 'Kembali Pulang', artist: 'Suara Kayu', duration_secs: 198, requested_by: 'DimasValo' },
+        ],
+      };
+      applyConfig({ themes: { global: params.get('theme') || 'flork-mono' }, music: {} });
+    } else {
+      Forminge.connectWS({
+        onMessage(type, data) {
+          if (type === 'snapshot') {
+            if (data.state && data.state.music) music = data.state.music;
+            if (data.config) applyConfig(data.config);
+          } else if (type === 'config_updated') {
+            applyConfig(data);
+          } else if (type === 'music') {
+            music = data;
+            renderMusic();
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>

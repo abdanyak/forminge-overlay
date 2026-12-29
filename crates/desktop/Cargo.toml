@@ -47,6 +47,7 @@ slint = { version = "1.19.1", default-features = false, features = [
     "raw-window-handle-06",
 ] }
 tray-icon = "0.19"
+raw-window-handle = "0.6"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Security",

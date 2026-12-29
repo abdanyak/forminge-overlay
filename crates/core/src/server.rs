@@ -27,6 +27,7 @@ const OVERLAY_ALERTS_HTML: &str = include_str!("../overlays/alerts.html");
 const OVERLAY_AVATAR_HTML: &str = include_str!("../overlays/avatar.html");
 const OVERLAY_VALORANT_HTML: &str = include_str!("../overlays/valorant.html");
 const OVERLAY_MLBB_HTML: &str = include_str!("../overlays/mlbb.html");
+const OVERLAY_MUSIC_HTML: &str = include_str!("../overlays/music.html");
 const OVERLAY_ALL_HTML: &str = include_str!("../overlays/all.html");
 const DEFAULT_AVATAR_IDLE: &[u8] = include_bytes!("../overlays/defaults/avatar-idle.png");
 const DEFAULT_AVATAR_TALKING: &[u8] = include_bytes!("../overlays/defaults/avatar-talking.png");
@@ -36,14 +37,25 @@ pub fn init_context(data_dir: PathBuf) -> AppContext {
     let (alert_tx, alert_rx) = mpsc::channel(128);
     let (audio_reload_tx, audio_reload_rx) = watch::channel(0u64);
     let (valorant_refresh_tx, valorant_refresh_rx) = mpsc::channel(8);
+    let (aeri_cmd_tx, aeri_cmd_rx) = mpsc::channel(64);
+    let (aeri_reload_tx, aeri_reload_rx) = watch::channel(0u64);
 
-    let ctx = AppContext::new(data_dir, config, alert_tx, audio_reload_tx, valorant_refresh_tx);
+    let ctx = AppContext::new(
+        data_dir,
+        config,
+        alert_tx,
+        audio_reload_tx,
+        valorant_refresh_tx,
+        aeri_cmd_tx,
+        aeri_reload_tx,
+    );
 
     ctx.spawn_session_flusher();
     ctx.tts_player.spawn_worker();
     crate::alerts::spawn_alert_worker(ctx.clone(), alert_rx);
     crate::audio::spawn_audio_monitor(ctx.clone(), audio_reload_rx);
     crate::valorant::spawn_valorant_poller(ctx.clone(), valorant_refresh_rx);
+    crate::aeri::spawn_aeri_client(ctx.clone(), aeri_cmd_rx, aeri_reload_rx);
 
     let auto_connect_user = ctx.config.try_read().ok().and_then(|cfg| {
         if cfg.tiktok.auto_connect && !cfg.tiktok.username.trim().is_empty() {
@@ -92,11 +104,20 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/mlbb/sync", post(mlbb_sync))
         .route("/mlbb/reset-session", post(mlbb_reset_session))
         .route("/mlbb/badge/{tier_id}", get(mlbb_badge_svg))
+        .route("/music/state", get(music_state))
+        .route("/music/request", post(music_request))
+        .route("/music/control", post(music_control))
+        .route("/music/reconnect", post(music_reconnect))
+        .route("/music/clear-credits", post(music_clear_credits))
+        .route("/music/grant-credit", post(music_grant_credit))
         .route("/simulator/fire", post(simulator_fire))
         .route("/simulator/auto", post(simulator_auto))
         .route("/simulator/likes-multi", post(simulator_likes_multi))
         .route("/counters/reset", post(counters_reset))
         .route("/events/clear", post(events_clear))
+        .route("/reports", get(reports_get))
+        .route("/reports/reset-today", post(reports_reset_today))
+        .route("/pip-log", get(pip_log_get).post(pip_log_update))
         .route("/tts/speak", get(tts_speak))
         .route("/tts/status", get(tts_status))
         .route("/tts/play", post(tts_play))
@@ -118,6 +139,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/overlay/avatar", get(|| async { Html(OVERLAY_AVATAR_HTML) }))
         .route("/overlay/valorant", get(|| async { Html(OVERLAY_VALORANT_HTML) }))
         .route("/overlay/mlbb", get(|| async { Html(OVERLAY_MLBB_HTML) }))
+        .route("/overlay/music", get(|| async { Html(OVERLAY_MUSIC_HTML) }))
         .route("/overlay/all", get(|| async { Html(OVERLAY_ALL_HTML) }))
         .route("/overlay/defaults/avatar-idle.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_IDLE) }))
         .route("/overlay/defaults/avatar-talking.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_TALKING) }))
@@ -170,11 +192,17 @@ async fn update_config(
     Json(mut incoming): Json<AppConfig>,
 ) -> Result<Json<AppConfig>, (StatusCode, String)> {
     incoming.sanitized();
-    let prev_mic = {
+    let (prev_mic, prev_music_enabled, prev_music_url) = {
         let cfg = ctx.config.read().await;
-        cfg.avatar.mic_device.clone()
+        (
+            cfg.avatar.mic_device.clone(),
+            cfg.music.enabled,
+            cfg.music.aeri_ws_url.clone(),
+        )
     };
     let mic_changed = prev_mic != incoming.avatar.mic_device;
+    let music_changed =
+        prev_music_enabled != incoming.music.enabled || prev_music_url != incoming.music.aeri_ws_url;
 
     incoming
         .save_to_dir(&ctx.data_dir)
@@ -205,6 +233,10 @@ async fn update_config(
     if mic_changed {
         let v = *ctx.audio_reload_tx.borrow();
         let _ = ctx.audio_reload_tx.send(v.wrapping_add(1));
+    }
+    if music_changed {
+        let v = *ctx.aeri_reload_tx.borrow();
+        let _ = ctx.aeri_reload_tx.send(v.wrapping_add(1));
     }
 
     Ok(Json(incoming))
@@ -830,3 +862,197 @@ async fn handle_ws(socket: WebSocket, ctx: AppContext) {
 
     send_task.abort();
 }
+
+async fn music_state(State(ctx): State<AppContext>) -> Json<crate::music::MusicState> {
+    let s = ctx.state.read().await;
+    Json(s.music.clone())
+}
+
+#[derive(Deserialize)]
+struct MusicRequestBody {
+    query: String,
+    user: Option<String>,
+    role: Option<String>,
+    bypass: Option<bool>,
+}
+
+async fn music_request(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MusicRequestBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let user = body
+        .user
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Host");
+    let roles = match body.role.as_deref() {
+        Some(r) => crate::music::ViewerRoles::from_role_key(r),
+        None => crate::music::ViewerRoles::from_role_key("host"),
+    };
+    let bypass = body.bypass.unwrap_or(body.role.is_none());
+    let msg = crate::aeri::handle_song_request(&ctx, user, &roles, &body.query, bypass, bypass)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true, "message": msg })))
+}
+
+#[derive(Deserialize)]
+struct MusicControlBody {
+    action: String,
+    value: Option<f64>,
+    to: Option<usize>,
+    id: Option<String>,
+}
+
+async fn music_control(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MusicControlBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    use crate::aeri::AeriCommand;
+    let cmd = match body.action.trim().to_ascii_lowercase().as_str() {
+        "toggle" => AeriCommand::Toggle,
+        "next" | "skip" => AeriCommand::Next,
+        "prev" => AeriCommand::Prev,
+        "like" => AeriCommand::Like,
+        "dislike" => AeriCommand::Dislike,
+        "shuffle" => AeriCommand::Shuffle,
+        "repeat" => AeriCommand::Repeat,
+        "seek" => AeriCommand::Seek(body.value.unwrap_or(0.0)),
+        "volume" => AeriCommand::SetVolume(body.value.unwrap_or(1.0) as f32),
+        "jump" => AeriCommand::Jump {
+            index: body.value.unwrap_or(0.0).max(0.0) as usize,
+            id: body.id.clone(),
+        },
+        "remove" => {
+            if let Some(ref vid) = body.id {
+                ctx.music_tracker.write().await.remove_requester_for(vid);
+            }
+            AeriCommand::Remove {
+                index: body.value.unwrap_or(0.0).max(0.0) as usize,
+                id: body.id,
+            }
+        }
+        "move" => AeriCommand::Move {
+            from: body.value.unwrap_or(0.0).max(0.0) as usize,
+            to: body.to.unwrap_or(0),
+            id: body.id,
+        },
+        other => return Err((StatusCode::BAD_REQUEST, format!("Unknown music action: {other}"))),
+    };
+    ctx.aeri_cmd_tx
+        .send(cmd)
+        .await
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Aeri worker unavailable".to_string()))?;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+async fn music_reconnect(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let v = *ctx.aeri_reload_tx.borrow();
+    let _ = ctx.aeri_reload_tx.send(v.wrapping_add(1));
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn music_clear_credits(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    ctx.music_tracker.write().await.clear_gift_credits();
+    let music_snap = {
+        let mut s = ctx.state.write().await;
+        s.music.gift_credit_users = 0;
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_snap));
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct MusicGrantBody {
+    user: String,
+    gift_name: Option<String>,
+    coins: Option<u64>,
+}
+
+async fn music_grant_credit(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MusicGrantBody>,
+) -> Json<serde_json::Value> {
+    let cfg = ctx.config.read().await.music.clone();
+    let cnt = {
+        let mut t = ctx.music_tracker.write().await;
+        t.grant_simulated_gift(
+            &body.user,
+            body.gift_name.as_deref().unwrap_or("Rose"),
+            body.coins.unwrap_or(cfg.gift_min_coins.max(1)),
+            &cfg,
+        );
+        t.gift_credit_users_count()
+    };
+    let music_snap = {
+        let mut s = ctx.state.write().await;
+        s.music.gift_credit_users = cnt;
+        s.music.clone()
+    };
+    ctx.broadcast(WsMessage::Music(music_snap));
+    Json(serde_json::json!({ "ok": true, "gift_credit_users": cnt }))
+}
+
+async fn reports_get(State(ctx): State<AppContext>) -> Json<crate::reports::ReportsSummary> {
+    let summary = ctx.reports.read().await.summary();
+    Json(summary)
+}
+
+async fn reports_reset_today(State(ctx): State<AppContext>) -> Json<crate::reports::ReportsSummary> {
+    let summary = {
+        let mut rep = ctx.reports.write().await;
+        rep.reset_today();
+        rep.save_to_dir(&ctx.data_dir);
+        rep.summary()
+    };
+    ctx.broadcast(WsMessage::Reports(summary.clone()));
+    Json(summary)
+}
+
+async fn pip_log_get(State(ctx): State<AppContext>) -> Json<crate::config::PipLogConfig> {
+    let cfg = ctx.config.read().await;
+    Json(cfg.pip_log.clone())
+}
+
+#[derive(Deserialize)]
+struct PipLogPatch {
+    open: Option<bool>,
+    pinned: Option<bool>,
+    x: Option<i32>,
+    y: Option<i32>,
+    width: Option<u32>,
+    height: Option<u32>,
+    opacity: Option<f32>,
+    transparent_bg: Option<bool>,
+    filter: Option<String>,
+    font_size: Option<u32>,
+}
+
+async fn pip_log_update(
+    State(ctx): State<AppContext>,
+    Json(patch): Json<PipLogPatch>,
+) -> Result<Json<crate::config::PipLogConfig>, (StatusCode, String)> {
+    let updated = {
+        let mut cfg = ctx.config.write().await;
+        if let Some(v) = patch.open { cfg.pip_log.open = v; }
+        if let Some(v) = patch.pinned { cfg.pip_log.pinned = v; }
+        if let Some(v) = patch.x { cfg.pip_log.x = v; }
+        if let Some(v) = patch.y { cfg.pip_log.y = v; }
+        if let Some(v) = patch.width { cfg.pip_log.width = v; }
+        if let Some(v) = patch.height { cfg.pip_log.height = v; }
+        if let Some(v) = patch.opacity { cfg.pip_log.opacity = v; }
+        if let Some(v) = patch.transparent_bg { cfg.pip_log.transparent_bg = v; }
+        if let Some(v) = patch.filter { cfg.pip_log.filter = v; }
+        if let Some(v) = patch.font_size { cfg.pip_log.font_size = v; }
+        cfg.sanitized();
+        cfg.save_to_dir(&ctx.data_dir)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Save failed: {e}")))?;
+        cfg.pip_log.clone()
+    };
+    ctx.broadcast(WsMessage::PipLogUpdated(updated.clone()));
+    Ok(Json(updated))
+}
+
+

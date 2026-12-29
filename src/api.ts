@@ -87,6 +87,14 @@ export const api = {
     req<{ mlbb: MlbbState }>('/api/mlbb/manual', { method: 'POST', body: JSON.stringify(body) }),
   syncMlbb: () => req<{ mlbb: MlbbState }>('/api/mlbb/sync', { method: 'POST' }),
   resetMlbbSession: () => req<{ mlbb: MlbbState }>('/api/mlbb/reset-session', { method: 'POST' }),
+  musicRequest: (body: { query: string; user?: string; role?: string; bypass?: boolean }) =>
+    req<{ ok: boolean; message: string }>('/api/music/request', { method: 'POST', body: JSON.stringify(body) }),
+  musicControl: (body: { action: string; value?: number; to?: number; id?: string }) =>
+    req<{ ok: boolean }>('/api/music/control', { method: 'POST', body: JSON.stringify(body) }),
+  musicReconnect: () => req<{ ok: boolean }>('/api/music/reconnect', { method: 'POST' }),
+  musicClearCredits: () => req<{ ok: boolean }>('/api/music/clear-credits', { method: 'POST' }),
+  musicGrantCredit: (body: { user: string; gift_name?: string; coins?: number }) =>
+    req<{ ok: boolean; gift_credit_users: number }>('/api/music/grant-credit', { method: 'POST', body: JSON.stringify(body) }),
   fireSim: (body: { event: string; user?: string; gift_name?: string; count?: number; diamonds?: number; months?: number }) =>
     req('/api/simulator/fire', { method: 'POST', body: JSON.stringify(body) }),
   simulateMultiLikes: (body?: { users_count?: number; min_likes?: number; max_likes?: number }) =>
@@ -101,20 +109,72 @@ export const api = {
   checkUpdate: () => req<UpdateCheckResult>('/api/update/check'),
   getLogs: () => req<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('/api/logs/recent'),
   openLogsFolder: () => req<{ logs_dir: string }>('/api/logs/open', { method: 'POST' }),
+  getReports: () => req<import('./types').ReportsSummary>('/api/reports'),
+  resetReportToday: () => req<import('./types').ReportsSummary>('/api/reports/reset-today', { method: 'POST' }),
+  getPipLog: () => req<import('./types').PipLogConfig>('/api/pip-log'),
+  updatePipLog: (patch: Partial<import('./types').PipLogConfig>) =>
+    req<import('./types').PipLogConfig>('/api/pip-log', { method: 'POST', body: JSON.stringify(patch) }),
 };
+
+export async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
+  if (!isTauri()) return null;
+  const w = window as unknown as {
+    __TAURI_INTERNALS__?: {
+      invoke: <R>(c: string, a?: Record<string, unknown>) => Promise<R>;
+    };
+  };
+  const invoke = w.__TAURI_INTERNALS__?.invoke;
+  if (!invoke) return null;
+  return invoke<T>(cmd, args);
+}
+
+export async function openPipLogWindow(): Promise<void> {
+  if (isTauri()) {
+    try {
+      await tauriInvoke('pip_log_open');
+      return;
+    } catch {
+      // fall through to browser popup
+    }
+  }
+  window.open('/?view=pip-log', 'forminge-pip-log', 'width=360,height=460,menubar=no,toolbar=no,location=no,status=no');
+}
+
+export async function closePipLogWindow(): Promise<void> {
+  if (isTauri()) {
+    try {
+      await tauriInvoke('pip_log_close');
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function setPipLogPinnedNative(pinned: boolean): Promise<void> {
+  if (isTauri()) {
+    try {
+      await tauriInvoke('pip_log_set_pinned', { pinned });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function startPipLogDrag(): Promise<void> {
+  if (isTauri()) {
+    try {
+      await tauriInvoke('plugin:window|start_dragging');
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export async function openLogsNative(): Promise<string | null> {
   if (isTauri()) {
     try {
-      const w = window as unknown as {
-        __TAURI_INTERNALS__?: {
-          invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-        };
-      };
-      const invoke = w.__TAURI_INTERNALS__?.invoke;
-      if (invoke) {
-        return await invoke<string>('open_logs_folder');
-      }
+      const res = await tauriInvoke<string>('open_logs_folder');
+      if (res) return res;
     } catch {
       // fallback to HTTP API below
     }
@@ -126,15 +186,8 @@ export async function openLogsNative(): Promise<string | null> {
 export async function fetchLogsSafe(): Promise<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }> {
   if (isTauri()) {
     try {
-      const w = window as unknown as {
-        __TAURI_INTERNALS__?: {
-          invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-        };
-      };
-      const invoke = w.__TAURI_INTERNALS__?.invoke;
-      if (invoke) {
-        return await invoke<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('get_logs_info');
-      }
+      const res = await tauriInvoke<{ logs_dir: string; app_log: string; crash_log: string; has_crash: boolean }>('get_logs_info');
+      if (res) return res;
     } catch {
       // fallback to HTTP API below
     }
@@ -145,14 +198,8 @@ export async function fetchLogsSafe(): Promise<{ logs_dir: string; app_log: stri
 export async function runTauriUpdater(): Promise<{ status: 'unavailable' | 'up_to_date' | 'updated'; version?: string; error?: string }> {
   if (!isTauri()) return { status: 'unavailable' };
   try {
-    const w = window as unknown as {
-      __TAURI_INTERNALS__?: {
-        invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-      };
-    };
-    const invoke = w.__TAURI_INTERNALS__?.invoke;
-    if (!invoke) return { status: 'unavailable' };
-    const result = await invoke<{ available: boolean; version?: string }>('install_app_update');
+    const result = await tauriInvoke<{ available: boolean; version?: string }>('install_app_update');
+    if (!result) return { status: 'unavailable' };
     if (result.available) {
       return { status: 'updated', version: result.version };
     }

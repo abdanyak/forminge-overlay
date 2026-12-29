@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal permissions for Forminge Overlay main window and signed auto-updater",
-  "windows": ["main"],
+  "description": "Minimal permissions for Forminge Overlay main window, PiP event log popup, and signed auto-updater",
+  "windows": ["main", "pip-log"],
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
     "updater:default",
     "process:allow-restart"
   ]

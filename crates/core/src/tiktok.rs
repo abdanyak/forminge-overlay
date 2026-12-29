@@ -582,12 +582,29 @@ async fn set_status_gen(
         state.tiktok_error = error.clone();
         state.tiktok_room_id.clone()
     };
+    let is_connected = status == TikTokStatus::Connected;
+    let should_save = {
+        let mut rep = ctx.reports.write().await;
+        let was_tracking = rep.is_live_tracking();
+        rep.set_live_tracking(is_connected, std::time::Instant::now());
+        if was_tracking && !is_connected {
+            rep.save_to_dir(&ctx.data_dir);
+            Some(rep.summary())
+        } else if !was_tracking && is_connected {
+            Some(rep.summary())
+        } else {
+            None
+        }
+    };
     ctx.broadcast(WsMessage::TikTokStatus {
         status,
         username,
         room_id: final_room_id,
         error,
     });
+    if let Some(summary) = should_save {
+        ctx.broadcast(WsMessage::Reports(summary));
+    }
     true
 }
 
@@ -1116,7 +1133,41 @@ async fn handle_tiktok_event(ctx: &AppContext, _clean: &str, event: TikTokLiveEv
         }
         TikTokLiveEvent::Chat(msg) => {
             let (user, avatar) = extract_user(&msg.user);
-            ctx.handle_chat(user, msg.comment, avatar, false).await;
+            let mut roles = crate::music::ViewerRoles::default();
+            if let Some(ref ui) = msg.user_identity {
+                roles.is_follower |= ui.is_follower_of_anchor;
+                roles.is_friend |= ui.is_mutual_following_with_anchor;
+                roles.is_subscriber |= ui.is_subscriber_of_anchor;
+                roles.is_moderator |= ui.is_moderator_of_anchor;
+                roles.is_anchor |= ui.is_anchor;
+            }
+            if let Some(ref u) = msg.user {
+                if let Some(ref fi) = u.follow_info {
+                    if fi.follow_status >= 1 {
+                        roles.is_follower = true;
+                    }
+                    if fi.follow_status == 2 {
+                        roles.is_friend = true;
+                    }
+                }
+                if let Some(ref si) = u.subscribe_info {
+                    if si.is_subscribe {
+                        roles.is_subscriber = true;
+                    }
+                }
+                if let Some(ref fc) = u.fans_club {
+                    if fc.data.as_ref().is_some_and(|d| d.user_fans_club_status >= 1) {
+                        roles.is_subscriber = true;
+                    }
+                }
+                if let Some(ref ua) = u.user_attr {
+                    if ua.is_admin || ua.is_super_admin {
+                        roles.is_moderator = true;
+                    }
+                }
+            }
+            ctx.handle_chat_with_roles(user, msg.comment, avatar, roles, false)
+                .await;
         }
         TikTokLiveEvent::SubNotify(_) | TikTokLiveEvent::SubscriptionNotify(_) => {
             // Subscription alerts hidden/paused per user preference (focus on TikTok core events)

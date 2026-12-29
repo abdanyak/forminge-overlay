@@ -1,0 +1,327 @@
+import { Palette } from "theme.slint";
+import { Bridge } from "bridge.slint";
+
+export component PipLogWindow inherits Window {
+    title: "Forminge Log PiP";
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: "Plus Jakarta Sans";
+    preferred-width: 340px;
+    preferred-height: 420px;
+    min-width: 220px;
+    min-height: 160px;
+    background: Bridge.pip-transparent-bg ? #09090BCC : #111114F2;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 10px;
+        border-width: Bridge.pip-pinned ? 1px : 1.5px;
+        border-color: Bridge.pip-pinned ? #FFFFFF22 : #FFFFFF44;
+        background: Bridge.pip-transparent-bg ? #09090BB8 : #111114F0;
+        clip: true;
+
+        VerticalLayout {
+            padding: Bridge.pip-pinned ? 8px : 0px;
+            spacing: 0px;
+
+            // Draggable Header (hidden when pinned so mouse clicks go straight through to game)
+            if !Bridge.pip-pinned : Rectangle {
+                height: 36px;
+                background: #18181BE8;
+
+                // Bottom divider
+                Rectangle {
+                    x: 0; y: parent.height - 1px; width: parent.width; height: 1px;
+                    background: #FFFFFF1F;
+                }
+
+                // Drag handle region behind buttons
+                TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: move;
+                    property <length> press-x: 0px;
+                    property <length> press-y: 0px;
+                    pointer-event(ev) => {
+                        if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                            self.press-x = self.mouse-x;
+                            self.press-y = self.mouse-y;
+                        } else if ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left {
+                            Bridge.pip-drag-end();
+                        }
+                    }
+                    moved => {
+                        if self.pressed {
+                            Bridge.pip-drag-delta((self.mouse-x - self.press-x) / 1px, (self.mouse-y - self.press-y) / 1px);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 6px;
+                    spacing: 6px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: "⋮⋮";
+                            font-size: 13px;
+                            font-weight: 800;
+                            color: #A1A1AA;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: Bridge.is-en ? "Live Log PiP" : "Log Live PiP";
+                            font-size: 12px;
+                            font-weight: 700;
+                            color: #FFFFFF;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: end;
+
+                        Rectangle {
+                            height: 24px;
+                            width: 72px;
+                            border-radius: 6px;
+                            y: (parent.height - self.height) / 2;
+                            background: #16A34A;
+                            Text {
+                                text: "Pin / Fix";
+                                font-size: 10.5px;
+                                font-weight: 700;
+                                color: #FFFFFF;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Bridge.pip-set-pinned(true); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 24px;
+                            width: 24px;
+                            border-radius: 6px;
+                            y: (parent.height - self.height) / 2;
+                            background: #FFFFFF1A;
+                            Text {
+                                text: "×";
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: #FFFFFF;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Bridge.pip-toggle-open(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Compact filter bar when unlocked
+            if !Bridge.pip-pinned : Rectangle {
+                height: 30px;
+                background: #0F0F12CC;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 3px;
+                    alignment: start;
+
+                    for f[idx] in [
+                        Bridge.is-en ? "All" : "Semua",
+                        "Like", "Follow", "Gift", "Share", "Join", "Chat", "Music"
+                    ] : Rectangle {
+                        height: 21px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 5px;
+                        background: Bridge.event-filter-idx == idx ? #FFFFFF : #FFFFFF14;
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                text: f;
+                                font-size: 9.5px;
+                                font-weight: 700;
+                                color: Bridge.event-filter-idx == idx ? #09090B : #E4E4E7;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Bridge.set-event-filter(idx); }
+                        }
+                    }
+                }
+            }
+
+            // Ultra-minimal lock status line when pinned
+            if Bridge.pip-pinned : HorizontalLayout {
+                padding-bottom: 4px;
+                alignment: space-between;
+                Text {
+                    text: Bridge.is-en ? "PINNED • CLICK-THROUGH" : "TERKUNCI • KLIK TEMBUS";
+                    font-size: 9px;
+                    font-weight: 800;
+                    color: #FFFFFF88;
+                }
+                Text {
+                    text: Bridge.pip-filter-label;
+                    font-size: 9px;
+                    font-weight: 700;
+                    color: #F5C84B;
+                }
+            }
+
+            // Scrollable / clean event feed
+            Flickable {
+                vertical-stretch: 1;
+                content-height: feed-col.preferred-height;
+
+                feed-col := VerticalLayout {
+                    padding: Bridge.pip-pinned ? 2px : 8px;
+                    spacing: 5px;
+
+                    if Bridge.event-logs.length == 0 : Text {
+                        text: Bridge.is-en ? "Waiting for live events..." : "Menunggu event live...";
+                        font-size: 11px;
+                        color: #A1A1AA;
+                        horizontal-alignment: center;
+                    }
+
+                    for entry in Bridge.event-logs : Rectangle {
+                        border-radius: 6px;
+                        background: Bridge.pip-transparent-bg ? #00000055 : #FFFFFF10;
+                        HorizontalLayout {
+                            padding-left: 7px;
+                            padding-right: 7px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            spacing: 6px;
+                            alignment: start;
+
+                            Rectangle {
+                                height: 16px;
+                                border-radius: 4px;
+                                y: 1px;
+                                background: entry.simulated ? #D97706 : #FFFFFF26;
+                                HorizontalLayout {
+                                    padding-left: 5px;
+                                    padding-right: 5px;
+                                    Text {
+                                        text: entry.tag;
+                                        font-size: 8.5px;
+                                        font-weight: 800;
+                                        color: #FFFFFF;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: entry.user + ": " + entry.detail;
+                                font-size: Bridge.pip-font-size * 1px;
+                                font-weight: 600;
+                                color: #F4F4F5;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom subtle bar with opacity + resize grip when unlocked
+            if !Bridge.pip-pinned : Rectangle {
+                height: 26px;
+                background: #18181BE8;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: Bridge.is-en ? "Transparency:" : "Transparan:";
+                            font-size: 10px;
+                            color: #D4D4D8;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 34px;
+                            height: 18px;
+                            border-radius: 4px;
+                            y: (parent.height - self.height) / 2;
+                            background: Bridge.pip-transparent-bg ? #16A34A : #FFFFFF22;
+                            Text {
+                                text: Bridge.pip-transparent-bg ? "ON" : "OFF";
+                                font-size: 9px;
+                                font-weight: 800;
+                                color: #FFFFFF;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); }
+                            }
+                        }
+                        Text {
+                            text: Math.round(Bridge.pip-opacity * 100) + "%";
+                            font-size: 10px;
+                            font-weight: 700;
+                            color: #F4F4F5;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Bottom-right resize grip
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        background: transparent;
+                        Text {
+                            text: "◢";
+                            font-size: 13px;
+                            color: #A1A1AA;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: nwse-resize;
+                            property <length> press-x: 0px;
+                            property <length> press-y: 0px;
+                            pointer-event(ev) => {
+                                if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                                    self.press-x = self.mouse-x;
+                                    self.press-y = self.mouse-y;
+                                } else if ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left {
+                                    Bridge.pip-resize-end();
+                                }
+                            }
+                            moved => {
+                                if self.pressed {
+                                    Bridge.pip-resize-delta((self.mouse-x - self.press-x) / 1px, (self.mouse-y - self.press-y) / 1px);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

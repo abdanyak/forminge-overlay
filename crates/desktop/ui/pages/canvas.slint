@@ -159,6 +159,7 @@ export component CanvasPage inherits VerticalLayout {
             ToggleSwitch { checked <=> Bridge.cv-val-vis; label: "Valorant"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-mlbb-vis; label: "MLBB"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-avatar-vis; label: "Avatar"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-music-vis; label: Bridge.is-en ? "Music" : "Musik"; toggled => { Bridge.canvas-dirty = true; } }
         }
     }
 
@@ -205,6 +206,11 @@ export component CanvasPage inherits VerticalLayout {
                     key: "avatar"; label: "REACTIVE AVATAR";
                     box-bg: #E4E4E7E0; box-fg: #09090B;
                     wx: Bridge.cv-avatar-x; wy: Bridge.cv-avatar-y; ww: Bridge.cv-avatar-w; wh: Bridge.cv-avatar-h; ws: Bridge.cv-avatar-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-music-vis : CanvasWidgetBox {
+                    key: "music"; label: "♪ " + Bridge.music-cur-title + " (" + Bridge.music-queue-count + " queue)";
+                    box-bg: #18181BE8; box-fg: #FFFFFF;
+                    wx: Bridge.cv-music-x; wy: Bridge.cv-music-y; ww: Bridge.cv-music-w; wh: Bridge.cv-music-h; ws: Bridge.cv-music-s; zoom: Bridge.canvas-zoom;
                 }
 
                 // Active Smart Magnetic Snap Guides

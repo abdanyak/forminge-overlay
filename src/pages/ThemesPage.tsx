@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { API_BASE } from '../api';
 import { t } from '../i18n';
 import type { AppConfig, Language, ThemeConfig, ThemeId, ThemeOverride } from '../types';
 
@@ -119,6 +118,7 @@ const OVERLAY_KEYS: Array<{ key: keyof Omit<ThemeConfig, 'global'>; labelId: str
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar' },
   { key: 'valorant', labelId: 'Valorant Rank', labelEn: 'Valorant Rank' },
   { key: 'mlbb', labelId: 'Mobile Legends Rank', labelEn: 'Mobile Legends Rank' },
+  { key: 'music', labelId: 'Musik & Request (Aeri)', labelEn: 'Music & Request (Aeri)' },
 ];
 
 const THEME_PALETTES: Record<ThemeId, { bg: string; text: string; accent: string; radius: number; opacity: number }> = {
@@ -149,6 +149,9 @@ function applyPaletteToConfig(cfg: AppConfig, target: keyof Omit<ThemeConfig, 'g
   if (target === 'all' || target === 'mlbb') {
     next.mlbb = { ...next.mlbb, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
   }
+  if ((target === 'all' || target === 'music') && next.music) {
+    next.music = { ...next.music, bg_color: p.bg, text_color: p.text, accent_color: p.accent, border_radius: p.radius, bg_opacity: p.opacity };
+  }
   return next;
 }
 
@@ -161,6 +164,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
       avatar: 'inherit',
       valorant: 'inherit',
       mlbb: 'inherit',
+      music: 'inherit',
     }
   );
   const [saving, setSaving] = useState(false);
@@ -175,6 +179,7 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
         avatar: 'inherit',
         valorant: 'inherit',
         mlbb: 'inherit',
+        music: 'inherit',
       };
       setThemes(next);
       const nextCfg = applyPaletteToConfig({ ...config, themes: next }, 'all', id);
@@ -215,131 +220,150 @@ export function ThemesPage({ lang, config, onSaveConfig, notify }: Props) {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
           {THEME_LIST.map((theme) => {
             const isActive = themes.global === theme.id;
-            const alertBoxH = theme.id === 'pastel-anime' ? 116 : 86;
-            const alertIframeH = theme.id === 'pastel-anime' ? 194 : 144;
-            const labelColor =
-              theme.id === 'eva-mecha'
-                ? '#fb923c'
+            const isDark = ['neon-cyber', 'eva-mecha', 'bc-asta', 'bc-yami'].includes(theme.id);
+            const isTrans = theme.id === 'transparent-minimal';
+            const cardBg = isTrans ? 'transparent' : theme.swatches[0];
+            const accent = theme.swatches[1];
+            const accent2 = theme.swatches[2];
+            const borderCol =
+              theme.id === 'neon-cyber'
+                ? '#22d3ee'
+                : theme.id === 'pastel-anime'
+                ? '#f9a8d4'
+                : theme.id === 'eva-mecha'
+                ? '#84cc16'
+                : theme.id === 'ghibli-botanical'
+                ? '#5f7f67'
                 : theme.id === 'bc-asta'
-                ? '#f87171'
-                : theme.id === 'bc-yami'
-                ? '#fde047'
-                : theme.id === 'neon-cyber'
-                ? '#67e8f9'
+                ? '#dc2626'
                 : theme.id === 'bc-yuno'
-                ? '#047857'
-                : '#52525b';
+                ? '#10b981'
+                : theme.id === 'bc-yami'
+                ? '#eab308'
+                : '#111111';
+            const textCol = isTrans || isDark ? '#ffffff' : '#111111';
+            const radius =
+              theme.id === 'pastel-anime'
+                ? 16
+                : theme.id === 'ghibli-botanical' || theme.id === 'bc-yuno'
+                ? 10
+                : theme.id === 'flork-mono'
+                ? 8
+                : 2;
+            const shadow =
+              theme.id === 'flork-mono'
+                ? '3px 3px 0 #111111'
+                : theme.id === 'manga-shonen'
+                ? '3px 3px 0 #dc2626'
+                : 'none';
             return (
               <div
                 key={theme.id}
                 id={`theme-card-${theme.id}`}
                 style={{
                   border: isActive ? '2px solid var(--ink)' : '1px solid var(--border-color)',
-                  borderRadius: 16,
+                  borderRadius: 12,
                   overflow: 'hidden',
                   background: '#ffffff',
                   display: 'flex',
                   flexDirection: 'column',
                 }}
               >
+                {/* Compact pure-CSS visual mockup (replaces 3 heavy iframes) */}
                 <div
                   style={{
                     background: theme.bgPreview,
-                    padding: 12,
+                    height: 92,
+                    padding: 10,
                     borderBottom: '1px solid var(--border-color)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    overflow: 'hidden',
+                    display: 'grid',
+                    placeItems: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: labelColor }}>
-                    {lang === 'en' ? 'Notification Shape' : 'Bentuk Notifikasi'}
-                  </div>
-                  <div style={{ width: '100%', height: alertBoxH, overflow: 'hidden', position: 'relative' }}>
-                    <iframe
-                      title={`${theme.id}-alert-preview`}
-                      src={`${API_BASE}/overlay/alerts?demo=1&muted=1&tight=1&preview=1&theme=${theme.id}`}
-                      style={{
-                        width: 440,
-                        height: alertIframeH,
-                        border: 0,
-                        background: 'transparent',
-                        pointerEvents: 'none',
-                        transform: 'scale(0.60)',
-                        transformOrigin: 'top left',
-                      }}
-                    />
-                  </div>
-                  <div style={{ width: '100%', height: 118, overflow: 'hidden', position: 'relative' }}>
-                    <iframe
-                      title={`${theme.id}-likes-preview`}
-                      src={`${API_BASE}/overlay/likes?anchor=top&tight=1&preview=1&theme=${theme.id}`}
-                      style={{
-                        width: 440,
-                        height: 196,
-                        border: 0,
-                        background: 'transparent',
-                        pointerEvents: 'none',
-                        transform: 'scale(0.60)',
-                        transformOrigin: 'top left',
-                      }}
-                    />
-                  </div>
-                  <div style={{ width: '100%', height: 92, overflow: 'hidden', position: 'relative' }}>
-                    <iframe
-                      title={`${theme.id}-mlbb-preview`}
-                      src={`${API_BASE}/overlay/mlbb?tight=1&preview=1&theme=${theme.id}`}
-                      style={{
-                        width: 440,
-                        height: 152,
-                        border: 0,
-                        background: 'transparent',
-                        pointerEvents: 'none',
-                        transform: 'scale(0.60)',
-                        transformOrigin: 'top left',
-                      }}
-                    />
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      background: cardBg,
+                      border: isTrans ? 'none' : `2px solid ${borderCol}`,
+                      borderRadius: radius,
+                      boxShadow: shadow,
+                      padding: '8px 10px',
+                      overflow: 'hidden',
+                      textShadow: isTrans ? '0 1px 4px rgba(0,0,0,0.9)' : 'none',
+                    }}
+                  >
+                    {(theme.id === 'neon-cyber' || theme.id === 'bc-asta') && (
+                      <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: accent }} />
+                    )}
+                    {(theme.id === 'eva-mecha' || theme.id === 'bc-yami') && (
+                      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 3, background: accent }} />
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.06em', color: accent, textTransform: 'uppercase' }}>
+                        {isTrans ? 'BOXLESS' : theme.id === 'bc-asta' ? 'ANTI-MAGIC' : theme.id === 'neon-cyber' ? 'SYS // LIVE' : 'LIKE GOAL'}
+                      </span>
+                      <span style={{ fontSize: 9, fontWeight: 700, color: textCol, opacity: 0.72 }}>
+                        {isTrans ? '★ 500' : '3,500'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: textCol, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {isTrans ? 'Mythical Immortal' : 'Budi · Galaxy ×1'}
+                    </div>
+                    <div style={{ height: 5, marginTop: 6, borderRadius: radius > 6 ? 99 : 1, background: isTrans ? 'rgba(0,0,0,0.45)' : 'rgba(128,128,128,0.25)', overflow: 'hidden' }}>
+                      <div style={{ width: '62%', height: '100%', background: `linear-gradient(90deg, ${accent}, ${accent2})` }} />
+                    </div>
                   </div>
                 </div>
 
-                <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <strong style={{ fontSize: 15 }}>{lang === 'en' ? theme.nameEn : theme.nameId}</strong>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <strong style={{ fontSize: 13, lineHeight: 1.2 }}>{lang === 'en' ? theme.nameEn : theme.nameId}</strong>
+                    <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
                       {theme.swatches.map((hex) => (
                         <span
                           key={hex}
                           style={{
-                            width: 16,
-                            height: 16,
+                            width: 11,
+                            height: 11,
                             borderRadius: 999,
                             background: hex,
-                            border: '1px solid rgba(0,0,0,0.2)',
+                            border: '1px solid rgba(0,0,0,0.22)',
                           }}
                         />
                       ))}
                     </div>
                   </div>
-                  <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45, flex: 1 }}>
+                  <p
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.35,
+                      flex: 1,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
                     {lang === 'en' ? theme.descEn : theme.descId}
                   </p>
                   <button
                     id={`apply-theme-${theme.id}`}
-                    className={`btn ${isActive ? '' : 'btn-primary'}`}
+                    className={`btn btn-sm ${isActive ? '' : 'btn-primary'}`}
                     disabled={saving}
                     onClick={() => void applyGlobal(theme.id)}
                   >
                     {isActive
                       ? lang === 'en'
-                        ? '✓ Active Global Theme'
-                        : '✓ Tema Global Aktif'
+                        ? '✓ Active'
+                        : '✓ Aktif'
                       : lang === 'en'
-                        ? 'Apply to All Overlays'
-                        : 'Terapkan ke Semua'}
+                        ? 'Apply All'
+                        : 'Pakai Semua'}
                   </button>
                 </div>
               </div>

@@ -1,0 +1,388 @@
+import { ComboBox } from "std-widgets.slint";
+import { Palette, MusicQueueItemData } from "../theme.slint";
+import { Bridge } from "../bridge.slint";
+import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, ModernInput, ModernSlider, ToggleSwitch, PillBadge } from "../components.slint";
+
+export component MusicPage inherits VerticalLayout {
+    spacing: 16px;
+    padding: 28px;
+    alignment: start;
+
+    PageHeader {
+        title: Bridge.is-en ? "Music & Song Request (Aeri)" : "Musik & Request Lagu (Aeri)";
+        subtitle: Bridge.is-en
+            ? "Sync live with Aeri (ws://127.0.0.1:26540). Supports Title/Artist, YouTube & Spotify links, viewer tiers, and queue list."
+            : "Sinkron langsung dengan Aeri (ws://127.0.0.1:26540). Dukung Judul/Artis, link YouTube & Spotify, kategori viewer, dan daftar antrean.";
+        badge: Bridge.music-status-label;
+    }
+
+    // Aeri connection & quick overlay link
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "Aeri Connection" : "Koneksi Aeri"; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                PillBadge {
+                    text: Bridge.music-status-label;
+                    bg: Bridge.music-status-key == "connected" ? Palette.green-soft
+                        : Bridge.music-status-key == "connecting" ? Palette.amber-soft
+                        : Bridge.music-status-key == "error" ? Palette.red-soft
+                        : Palette.surface-hover;
+                    fg: Bridge.music-status-key == "connected" ? Palette.green-text
+                        : Bridge.music-status-key == "connecting" ? Palette.amber-text
+                        : Bridge.music-status-key == "error" ? Palette.red-text
+                        : Palette.muted;
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Reconnect" : "Sambung Ulang";
+                    clicked => { Bridge.music-reconnect(); }
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Copy /overlay/music" : "Salin /overlay/music";
+                    clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/music", "Music Overlay"); }
+                }
+                PrimaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Save Settings" : "Simpan Pengaturan";
+                    clicked => { Bridge.save-music(); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            ToggleSwitch { checked <=> Bridge.music-enabled; label: Bridge.is-en ? "Enable Aeri Sync" : "Aktifkan Sinkron Aeri"; }
+            ToggleSwitch { checked <=> Bridge.music-requests-enabled; label: Bridge.is-en ? "Allow Chat Requests" : "Buka Request Chat"; }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                FieldLabel { text: "Aeri WebSocket URL (gunakan 127.0.0.1)"; }
+                ModernInput { text <=> Bridge.music-aeri-url; placeholder: "ws://127.0.0.1:26540"; }
+            }
+        }
+        if Bridge.music-error != "" : Text {
+            text: Bridge.music-error;
+            font-size: 11.5px;
+            color: Palette.red-text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: Bridge.is-en
+                ? "Tip: Open Aeri and enable its opt-in local Remote Control WebSocket (127.0.0.1:26540). When disabled, CPU usage is 0%."
+                : "Tips: Buka aplikasi Aeri lalu aktifkan fitur Remote Control WebSocket lokal (127.0.0.1:26540). Saat nonaktif, penggunaan CPU 0%.";
+            font-size: 11px;
+            color: Palette.muted;
+            wrap: word-wrap;
+        }
+    }
+
+    // Now Playing + Playback + Add/Simulate Request
+    HorizontalLayout {
+        spacing: 16px;
+
+        Card {
+            horizontal-stretch: 1;
+            SectionTitle { text: Bridge.is-en ? "Now Playing" : "Sedang Diputar"; }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                Rectangle {
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 10px;
+                    clip: true;
+                    background: Palette.surface-hover;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    if Bridge.music-has-cover : Image {
+                        source: Bridge.music-cover-img;
+                        width: 72px;
+                        height: 72px;
+                        image-fit: cover;
+                    }
+                    if !Bridge.music-has-cover : Text {
+                        text: "♪";
+                        font-size: 28px;
+                        font-weight: 800;
+                        color: Palette.muted;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    alignment: center;
+                    Text {
+                        text: Bridge.music-cur-title;
+                        font-size: 15px;
+                        font-weight: 800;
+                        color: Palette.ink;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: Bridge.music-cur-artist;
+                        font-size: 12.5px;
+                        color: Palette.muted;
+                        overflow: elide;
+                    }
+                    if Bridge.music-cur-requester != "" : PillBadge {
+                        height: 20px;
+                        text: "Req: " + Bridge.music-cur-requester;
+                        bg: Palette.surface-hover;
+                        fg: Palette.ink;
+                    }
+                }
+            }
+            // Progress bar
+            VerticalLayout {
+                spacing: 4px;
+                Rectangle {
+                    height: 7px;
+                    border-radius: 4px;
+                    background: Palette.surface-hover;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * Bridge.music-progress;
+                        height: parent.height;
+                        border-radius: 4px;
+                        background: Palette.ink;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text { text: Bridge.music-time-pos; font-size: 11px; color: Palette.muted; }
+                    Text { text: Bridge.music-time-dur; font-size: 11px; color: Palette.muted; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                SecondaryBtn { height: 32px; text: "⏮ Prev"; clicked => { Bridge.music-control("prev"); } }
+                PrimaryBtn { height: 32px; text: Bridge.music-playing ? "⏸ Pause" : "▶ Play"; clicked => { Bridge.music-control("toggle"); } }
+                SecondaryBtn { height: 32px; text: "Skip ⏭"; clicked => { Bridge.music-control("next"); } }
+                SecondaryBtn { height: 32px; text: "⇄ Shuffle"; clicked => { Bridge.music-control("shuffle"); } }
+                SecondaryBtn { height: 32px; text: "↻ Repeat"; clicked => { Bridge.music-control("repeat"); } }
+            }
+        }
+
+        Card {
+            horizontal-stretch: 1;
+            SectionTitle { text: Bridge.is-en ? "Add / Test Song Request" : "Tambah / Tes Request Lagu"; }
+            FieldLabel { text: Bridge.is-en ? "Title & Artist, YouTube URL, or Spotify Link" : "Judul & Artis, Link YouTube, atau Link Spotify"; }
+            ModernInput {
+                text <=> Bridge.music-req-input;
+                placeholder: "Hindia Evaluasi / https://open.spotify.com/track/...";
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                VerticalLayout {
+                    spacing: 4px;
+                    horizontal-stretch: 1;
+                    FieldLabel { text: Bridge.is-en ? "Test Viewer Name" : "Nama Viewer Tes"; }
+                    ModernInput { text <=> Bridge.music-sim-user; }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    width: 158px;
+                    FieldLabel { text: Bridge.is-en ? "Role" : "Kategori Viewer"; }
+                    ComboBox {
+                        model: ["Semua Orang", "Follower", "Teman", "Sub/SuperFan", "Moderator", "Host"];
+                        current-index <=> Bridge.music-sim-role-idx;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                PrimaryBtn { height: 32px; text: Bridge.is-en ? "Add as Host" : "Tambah (Host)"; clicked => { Bridge.music-submit-request(true); } }
+                SecondaryBtn { height: 32px; text: Bridge.is-en ? "Test as Viewer" : "Tes sbg Viewer"; clicked => { Bridge.music-submit-request(false); } }
+                SecondaryBtn { height: 32px; text: Bridge.is-en ? "+Sim Gift Credit" : "+Kredit Gift"; clicked => { Bridge.music-grant-sim-gift(); } }
+            }
+            if Bridge.music-feedback != "" : Text {
+                text: Bridge.music-feedback;
+                font-size: 11.5px;
+                color: Bridge.music-feedback-err ? Palette.red-text : Palette.green-text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: space-between;
+                Text { text: (Bridge.is-en ? "Session Req: " : "Total Request: ") + Bridge.music-total-requests; font-size: 11px; color: Palette.muted; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: (Bridge.is-en ? "Gift Credit Users: " : "User Punya Kredit: ") + Bridge.music-gift-users; font-size: 11px; color: Palette.muted; vertical-alignment: center; }
+                    SecondaryBtn { height: 24px; text: "Reset"; clicked => { Bridge.music-clear-credits(); } }
+                }
+            }
+        }
+    }
+
+    // Queue list
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: (Bridge.is-en ? "Up Next Queue (" : "Daftar Antrean Lagu (") + Bridge.music-queue-count + ")"; vertical-alignment: center; }
+            Text {
+                text: "Commands: !play / !req • !skip • !remove / !cancel";
+                font-size: 11.5px;
+                font-weight: 600;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+        }
+        if Bridge.music-queue.length == 0 : Text {
+            text: Bridge.is-en ? "Queue is empty. Viewers can type !play or !req <song / YouTube / Spotify link>." : "Antrean masih kosong. Penonton bisa ketik !play atau !req <judul / link YouTube / Spotify>.";
+            font-size: 12px;
+            color: Palette.muted;
+        }
+        for item in Bridge.music-queue : Rectangle {
+            height: 44px;
+            border-radius: 9px;
+            background: Palette.surface-alt;
+            border-width: 1px;
+            border-color: Palette.border;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 10px;
+                spacing: 10px;
+                alignment: start;
+                Text {
+                    text: "#" + item.pos;
+                    width: 28px;
+                    font-size: 12.5px;
+                    font-weight: 800;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text { text: item.title; font-size: 12.5px; font-weight: 700; color: Palette.ink; overflow: elide; }
+                    Text {
+                        text: item.artist + (item.requested-by != "" ? ((item.from-gift ? " • 🎁 req @" : " • req @") + item.requested-by) : "");
+                        font-size: 11px;
+                        color: Palette.muted;
+                        overflow: elide;
+                    }
+                }
+                Text { text: item.duration; font-size: 11.5px; color: Palette.muted; vertical-alignment: center; }
+                SecondaryBtn { height: 28px; text: "▶"; clicked => { Bridge.music-queue-jump(item.queue-index, item.id); } }
+                SecondaryBtn { height: 28px; text: "✕"; clicked => { Bridge.music-queue-remove(item.queue-index, item.id); } }
+            }
+        }
+    }
+
+    // Permissions & Moderation
+    HorizontalLayout {
+        spacing: 16px;
+
+        Card {
+            horizontal-stretch: 1;
+            SectionTitle { text: Bridge.is-en ? "Who Can Request (!play / !req)" : "Kategori Viewer Boleh Request (!play / !req)"; }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.music-allow-everyone; label: Bridge.is-en ? "Everyone" : "Semua Orang"; }
+                ToggleSwitch { checked <=> Bridge.music-allow-follower; label: "Follower"; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.music-allow-friend; label: Bridge.is-en ? "Friend" : "Teman"; }
+                ToggleSwitch { checked <=> Bridge.music-allow-subscriber; label: "Subscriber / SuperFan"; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.music-allow-moderator; label: "Moderator"; }
+                ToggleSwitch { checked <=> Bridge.music-allow-gift; label: "Gift / Coin"; }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                VerticalLayout {
+                    spacing: 4px; width: 110px;
+                    FieldLabel { text: Bridge.is-en ? "Min Coins" : "Min. Koin"; }
+                    ModernInput { min-width: 60px; text <=> Bridge.music-gift-min-coins; }
+                }
+                VerticalLayout {
+                    spacing: 4px; horizontal-stretch: 1;
+                    FieldLabel { text: Bridge.is-en ? "Specific Gift (optional)" : "Nama Gift Tertentu (opsional)"; }
+                    ModernInput { min-width: 80px; text <=> Bridge.music-gift-required-name; placeholder: "Rose / Doughnut"; }
+                }
+            }
+            ToggleSwitch {
+                checked <=> Bridge.music-gift-consume;
+                label: Bridge.is-en ? "Consume coin/gift credit per request" : "Potong kredit gift/koin tiap 1 request";
+            }
+            Rectangle { height: 1px; background: Palette.border; }
+            SectionTitle { text: Bridge.is-en ? "Who Can !skip" : "Izin Command !skip"; }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.music-skip-requester; label: "Requester"; }
+                ToggleSwitch { checked <=> Bridge.music-skip-mod; label: "Moderator"; }
+                ToggleSwitch { checked <=> Bridge.music-skip-sub; label: "Sub/SF"; }
+                ToggleSwitch { checked <=> Bridge.music-skip-everyone; label: Bridge.is-en ? "All" : "Semua"; }
+            }
+        }
+
+        Card {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            SectionTitle { text: Bridge.is-en ? "Commands, Limits & Overlay" : "Command, Moderasi & Tampilan Overlay"; }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Alias Req"; } ModernInput { min-width: 56px; text <=> Bridge.music-req-prefix; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Alias Skip"; } ModernInput { min-width: 56px; text <=> Bridge.music-skip-prefix; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Alias Remove"; } ModernInput { min-width: 56px; text <=> Bridge.music-remove-prefix; } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Cooldown (s)"; } ModernInput { min-width: 56px; text <=> Bridge.music-cooldown; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Max Queue"; } ModernInput { min-width: 56px; text <=> Bridge.music-max-queue; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; min-width: 0px; FieldLabel { text: "Max Dur (s)"; } ModernInput { min-width: 56px; text <=> Bridge.music-max-duration; } }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                ToggleSwitch { checked <=> Bridge.music-anti-dup; label: Bridge.is-en ? "Anti-duplicate" : "Cegah Duplikat"; }
+                ToggleSwitch { checked <=> Bridge.music-show-cover; label: "Cover"; }
+                ToggleSwitch { checked <=> Bridge.music-show-progress; label: "Progress"; }
+                ToggleSwitch { checked <=> Bridge.music-show-requester; label: "Requester"; }
+                ToggleSwitch { checked <=> Bridge.music-show-queue; label: Bridge.is-en ? "Queue List" : "List Antrean"; }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                VerticalLayout {
+                    spacing: 4px; width: 150px;
+                    FieldLabel { text: "Layout"; }
+                    ComboBox { model: ["Card", "Compact", "Pill"]; current-index <=> Bridge.music-layout-idx; }
+                }
+                VerticalLayout {
+                    spacing: 4px; horizontal-stretch: 1;
+                    FieldLabel { text: (Bridge.is-en ? "Visible Queue: " : "Antrean Tampil: ") + Bridge.music-queue-visible; }
+                    ModernSlider { minimum: 1; maximum: 10; value: Bridge.music-queue-visible; changed(v) => { Bridge.music-queue-visible = Math.round(v); } }
+                }
+                VerticalLayout {
+                    spacing: 4px; horizontal-stretch: 1;
+                    FieldLabel { text: "Opacity: " + Math.round(Bridge.music-opacity * 100) + "%"; }
+                    ModernSlider { minimum: 0; maximum: 1; value <=> Bridge.music-opacity; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "BG Hex"; } ModernInput { text <=> Bridge.music-bg; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "Text Hex"; } ModernInput { text <=> Bridge.music-text; } }
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: "Accent Hex"; } ModernInput { text <=> Bridge.music-accent; } }
+            }
+        }
+    }
+}

@@ -1,10 +1,10 @@
-import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData } from "theme.slint";
+import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData, MusicQueueItemData, ReportDayBarData } from "theme.slint";
 
 export global Bridge {
     // Navigation & global chrome
-    in-out property <int> active-page: 0; // 0..=10
+    in-out property <int> active-page: 0; // 0..=11
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.1.0";
+    in-out property <string> app-version: "1.3.0";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -26,6 +26,27 @@ export global Bridge {
     in-out property <string> stat-shares: "0";
     in-out property <string> stat-gifts: "0 (0 coin)";
 
+    // Daily / Weekly / Monthly Stream Reports
+    in-out property <int> report-range-idx: 0; // 0=Today, 1=7 Days, 2=30 Days
+    in-out property <string> report-active-days: "0";
+    in-out property <string> report-likes: "0";
+    in-out property <string> report-follows: "0";
+    in-out property <string> report-gifts: "0 (0 coin)";
+    in-out property <string> report-shares: "0";
+    in-out property <string> report-joins: "0";
+    in-out property <string> report-duration: "0d";
+    in-out property <bool> report-is-live: false;
+    in-out property <[ReportDayBarData]> report-bars: [];
+
+    // Event log filter & PiP popup state
+    in-out property <int> event-filter-idx: 0; // 0=all,1=like,2=follow,3=gift,4=share,5=join,6=chat,7=music
+    in-out property <string> pip-filter-label: "ALL";
+    in-out property <bool> pip-open: false;
+    in-out property <bool> pip-pinned: false;
+    in-out property <float> pip-opacity: 0.78;
+    in-out property <bool> pip-transparent-bg: true;
+    in-out property <int> pip-font-size: 12;
+
     // Collections
     in-out property <[ObsUrlData]> obs-urls: [];
     in-out property <[LogEntryData]> event-logs: [];
@@ -34,6 +55,7 @@ export global Bridge {
     in-out property <[AlertRuleData]> alert-rules: [];
     in-out property <[CustomGiftData]> custom-gifts: [];
     in-out property <[ChatLineData]> chat-feed: [];
+    in-out property <[MusicQueueItemData]> music-queue: [];
     in-out property <[string]> gift-dropdown-items: [];
     in-out property <[string]> mic-devices: [];
     in-out property <[string]> output-devices: [];
@@ -45,6 +67,7 @@ export global Bridge {
     in-out property <int> ov-avatar-idx: 0;
     in-out property <int> ov-valorant-idx: 0;
     in-out property <int> ov-mlbb-idx: 0;
+    in-out property <int> ov-music-idx: 0;
 
     // Likes config
     in-out property <string> likes-title: "LIKE GOAL";
@@ -224,11 +247,80 @@ export global Bridge {
     in-out property <float> cv-avatar-h: 280;
     in-out property <float> cv-avatar-s: 1.0;
 
+    in-out property <bool> cv-music-vis: false;
+    in-out property <float> cv-music-x: 496;
+    in-out property <float> cv-music-y: 800;
+    in-out property <float> cv-music-w: 440;
+    in-out property <float> cv-music-h: 248;
+    in-out property <float> cv-music-s: 1.0;
+
     in-out property <string> cv-sel-x: "32";
     in-out property <string> cv-sel-y: "744";
     in-out property <string> cv-sel-w: "460";
     in-out property <string> cv-sel-h: "152";
     in-out property <float> cv-sel-scale: 1.0;
+
+    // Music & Aeri state & config
+    in-out property <bool> music-enabled: false;
+    in-out property <bool> music-requests-enabled: true;
+    in-out property <string> music-aeri-url: "ws://127.0.0.1:26540";
+    in-out property <string> music-status-key: "disabled"; // disabled|connecting|connected|error
+    in-out property <string> music-status-label: "NONAKTIF";
+    in-out property <string> music-error: "";
+    in-out property <string> music-feedback: "";
+    in-out property <bool> music-feedback-err: false;
+    in-out property <bool> music-playing: false;
+    in-out property <string> music-cur-title: "Belum ada lagu diputar";
+    in-out property <string> music-cur-artist: "Buka Aeri & aktifkan Remote Control";
+    in-out property <string> music-cur-requester: "";
+    in-out property <string> music-time-pos: "0:00";
+    in-out property <string> music-time-dur: "0:00";
+    in-out property <float> music-progress: 0.0;
+    in-out property <string> music-queue-count: "0";
+    in-out property <string> music-total-requests: "0";
+    in-out property <string> music-gift-users: "0";
+    in-out property <bool> music-has-cover: false;
+    in-out property <image> music-cover-img;
+
+    in-out property <string> music-req-input: "";
+    in-out property <string> music-sim-user: "RizkyGaming";
+    in-out property <int> music-sim-role-idx: 0; // 0=Everyone,1=Follower,2=Friend,3=Sub/SF,4=Mod,5=Host
+
+    in-out property <string> music-req-prefix: "!req";
+    in-out property <string> music-skip-prefix: "!skip";
+    in-out property <string> music-remove-prefix: "!remove";
+    in-out property <bool> music-allow-everyone: true;
+    in-out property <bool> music-allow-follower: true;
+    in-out property <bool> music-allow-friend: true;
+    in-out property <bool> music-allow-subscriber: true;
+    in-out property <bool> music-allow-moderator: true;
+    in-out property <bool> music-allow-gift: false;
+    in-out property <string> music-gift-min-coins: "1";
+    in-out property <string> music-gift-required-name: "";
+    in-out property <bool> music-gift-consume: true;
+
+    in-out property <bool> music-skip-requester: true;
+    in-out property <bool> music-skip-mod: true;
+    in-out property <bool> music-skip-sub: false;
+    in-out property <bool> music-skip-everyone: false;
+
+    in-out property <string> music-cooldown: "15";
+    in-out property <string> music-max-queue: "20";
+    in-out property <string> music-max-duration: "600";
+    in-out property <bool> music-anti-dup: true;
+
+    in-out property <bool> music-show-cover: true;
+    in-out property <bool> music-show-progress: true;
+    in-out property <bool> music-show-requester: true;
+    in-out property <bool> music-show-queue: true;
+    in-out property <int> music-queue-visible: 5;
+    in-out property <int> music-layout-idx: 0;
+    in-out property <int> music-font-size: 18;
+    in-out property <int> music-radius: 18;
+    in-out property <float> music-opacity: 0.96;
+    in-out property <string> music-accent: "#111111";
+    in-out property <string> music-bg: "#ffffff";
+    in-out property <string> music-text: "#111111";
 
     // Voice & TTS state
     in-out property <int> tts-out-idx: 0;
@@ -283,6 +375,17 @@ export global Bridge {
     callback refresh-logs();
     callback reset-counters();
     callback clear-event-log();
+    callback set-report-range(int);
+    callback reset-report-today();
+    callback set-event-filter(int);
+    callback pip-toggle-open();
+    callback pip-set-pinned(bool);
+    callback pip-set-opacity(float);
+    callback pip-set-transparent(bool);
+    callback pip-drag-delta(float, float);
+    callback pip-drag-end();
+    callback pip-resize-delta(float, float);
+    callback pip-resize-end();
 
     callback tiktok-connect(string);
     callback tiktok-disconnect();
@@ -328,6 +431,15 @@ export global Bridge {
     callback mlbb-preset-transparent();
     callback mlbb-move-to-canvas();
     callback save-mlbb();
+
+    callback music-reconnect();
+    callback music-control(string);
+    callback music-queue-jump(int, string);
+    callback music-queue-remove(int, string);
+    callback music-submit-request(bool); // bool = bypass_permissions (host add vs sim viewer)
+    callback music-grant-sim-gift();
+    callback music-clear-credits();
+    callback save-music();
 
     callback canvas-set-res(int);
     callback canvas-fit();

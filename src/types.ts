@@ -8,6 +8,7 @@ export type PageId =
   | 'avatar'
   | 'valorant'
   | 'mlbb'
+  | 'music'
   | 'canvas'
   | 'voice'
   | 'simulator'
@@ -33,6 +34,7 @@ export interface ThemeConfig {
   avatar: ThemeOverride;
   valorant: ThemeOverride;
   mlbb: ThemeOverride;
+  music: ThemeOverride;
 }
 
 export interface TikTokGiftItem {
@@ -221,6 +223,44 @@ export interface CanvasItem {
   z: number;
 }
 
+export interface MusicOverlayConfig {
+  enabled: boolean;
+  requests_enabled: boolean;
+  aeri_ws_url: string;
+  req_prefix: string;
+  skip_prefix: string;
+  remove_prefix: string;
+  allow_everyone: boolean;
+  allow_follower: boolean;
+  allow_friend: boolean;
+  allow_subscriber: boolean;
+  allow_moderator: boolean;
+  allow_gift: boolean;
+  gift_min_coins: number;
+  gift_required_name: string;
+  gift_consume_credit: boolean;
+  skip_allow_requester: boolean;
+  skip_allow_moderator: boolean;
+  skip_allow_subscriber: boolean;
+  skip_allow_everyone: boolean;
+  cooldown_secs: number;
+  max_queue_size: number;
+  max_duration_secs: number;
+  anti_duplicate: boolean;
+  show_cover: boolean;
+  show_progress: boolean;
+  show_requester: boolean;
+  show_queue: boolean;
+  queue_visible_count: number;
+  layout: string;
+  accent_color: string;
+  bg_color: string;
+  bg_opacity: number;
+  text_color: string;
+  border_radius: number;
+  font_size: number;
+}
+
 export interface CanvasConfig {
   orientation: 'landscape' | 'portrait';
   width: number;
@@ -230,11 +270,25 @@ export interface CanvasConfig {
   valorant: CanvasItem;
   mlbb: CanvasItem;
   avatar: CanvasItem;
+  music: CanvasItem;
 }
 
 export interface UpdaterConfig {
   auto_check: boolean;
   github_repo: string;
+}
+
+export interface PipLogConfig {
+  open: boolean;
+  pinned: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity: number;
+  transparent_bg: boolean;
+  filter: string;
+  font_size: number;
 }
 
 export interface AppConfig {
@@ -247,9 +301,11 @@ export interface AppConfig {
   avatar: AvatarOverlayConfig;
   valorant: ValorantOverlayConfig;
   mlbb: MlbbOverlayConfig;
+  music: MusicOverlayConfig;
   themes: ThemeConfig;
   tts: TtsConfig;
   canvas: CanvasConfig;
+  pip_log: PipLogConfig;
   updater: UpdaterConfig;
 }
 
@@ -326,6 +382,41 @@ export interface LikerStat {
   likes: number;
 }
 
+export interface MusicTrack {
+  id: string;
+  index: number | null;
+  title: string;
+  artist: string;
+  album: string | null;
+  cover_url: string | null;
+  duration_secs: number;
+  requested_by: string | null;
+  requester_role: string | null;
+  from_gift: boolean;
+}
+
+export interface MusicState {
+  aeri_connected: boolean;
+  aeri_status: string;
+  aeri_error: string | null;
+  aeri_url: string;
+  playing: boolean;
+  liked: boolean;
+  disliked: boolean;
+  repeat: string;
+  shuffle: boolean;
+  volume: number;
+  position_secs: number;
+  duration_secs: number;
+  current: MusicTrack | null;
+  up_next: MusicTrack[];
+  last_feedback: string | null;
+  last_feedback_err: boolean;
+  total_requests: number;
+  gift_credit_users: number;
+  updated_at: string | null;
+}
+
 export interface RuntimeState {
   like_count: number;
   last_tiktok_total_likes: number;
@@ -339,6 +430,7 @@ export interface RuntimeState {
   counters: SessionCounters;
   valorant: ValorantState;
   mlbb: MlbbState;
+  music: MusicState;
   audio: AudioState;
   auto_sim_running: boolean;
   recent_events: EventLogEntry[];
@@ -352,3 +444,35 @@ export interface UpdateCheckResult {
   release_notes: string | null;
   error: string | null;
 }
+
+export interface DailyReport {
+  date: string;
+  likes: number;
+  follows: number;
+  gifts: number;
+  diamonds: number;
+  shares: number;
+  joins: number;
+  live_duration_secs: number;
+}
+
+export interface ReportTotals {
+  likes: number;
+  follows: number;
+  gifts: number;
+  diamonds: number;
+  shares: number;
+  joins: number;
+  live_duration_secs: number;
+  active_days: number;
+}
+
+export interface ReportsSummary {
+  today: DailyReport;
+  week_totals: ReportTotals;
+  month_totals: ReportTotals;
+  daily_7d: DailyReport[];
+  daily_30d: DailyReport[];
+  is_live_tracking: boolean;
+}
+

@@ -7,6 +7,7 @@ import {
   IconHome,
   IconLayout,
   IconMic,
+  IconMusic,
   IconPalette,
   IconSettings,
   IconShield,
@@ -20,12 +21,13 @@ import { CanvasPage } from './pages/CanvasPage';
 import { Dashboard } from './pages/Dashboard';
 import { LikesPage } from './pages/LikesPage';
 import { MlbbPage } from './pages/MlbbPage';
+import { MusicPage } from './pages/MusicPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { ThemesPage } from './pages/ThemesPage';
 import { ValorantPage } from './pages/ValorantPage';
 import { VoicePage } from './pages/VoicePage';
-import type { AppConfig, ChatEntry, Language, PageId, RuntimeState, UpdateCheckResult } from './types';
+import type { AppConfig, ChatEntry, Language, PageId, ReportsSummary, RuntimeState, UpdateCheckResult } from './types';
 
 const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: TranslationKey; icon: () => React.JSX.Element }> = [
   { id: 'dashboard', label: 'nav_dashboard', descKey: 'dash_desc', icon: IconHome },
@@ -35,6 +37,7 @@ const NAV_ITEMS: Array<{ id: PageId; label: TranslationKey; descKey: Translation
   { id: 'avatar', label: 'nav_avatar', descKey: 'avatar_desc', icon: IconMic },
   { id: 'valorant', label: 'nav_valorant', descKey: 'val_desc', icon: IconTrophy },
   { id: 'mlbb', label: 'nav_mlbb', descKey: 'mlbb_desc', icon: IconShield },
+  { id: 'music', label: 'nav_music', descKey: 'music_desc', icon: IconMusic },
   { id: 'canvas', label: 'nav_canvas', descKey: 'canvas_desc', icon: IconLayout },
   { id: 'voice', label: 'nav_voice', descKey: 'voice_desc', icon: IconHeadphones },
   { id: 'simulator', label: 'nav_simulator', descKey: 'sim_desc', icon: IconZap },
@@ -45,8 +48,9 @@ export function App() {
   const [page, setPage] = useState<PageId>('dashboard');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
+  const [reports, setReports] = useState<ReportsSummary | null>(null);
   const [chats, setChats] = useState<ChatEntry[]>([]);
-  const [version, setVersion] = useState('0.6.0');
+  const [version, setVersion] = useState('1.3.0');
   const [toast, setToast] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
@@ -68,11 +72,16 @@ export function App() {
     let mounted = true;
     void (async () => {
       try {
-        const [cfg, st] = await Promise.all([api.getConfig(), api.getState()]);
+        const [cfg, st, rep] = await Promise.all([
+          api.getConfig(),
+          api.getState(),
+          api.getReports().catch(() => null),
+        ]);
         if (!mounted) return;
         setConfig(cfg);
         setState(st.state);
         setVersion(st.version);
+        if (rep) setReports(rep);
 
         if (cfg.updater.auto_check) {
           void api
@@ -157,6 +166,8 @@ export function App() {
           setState((prev) => (prev ? { ...prev, valorant: msg.data } : prev));
         } else if (msg.type === 'mlbb') {
           setState((prev) => (prev ? { ...prev, mlbb: msg.data } : prev));
+        } else if (msg.type === 'music') {
+          setState((prev) => (prev ? { ...prev, music: msg.data } : prev));
         } else if (msg.type === 'avatar') {
           setState((prev) =>
             prev
@@ -165,6 +176,10 @@ export function App() {
           );
         } else if (msg.type === 'sim_status') {
           setState((prev) => (prev ? { ...prev, auto_sim_running: msg.data.running } : prev));
+        } else if (msg.type === 'reports') {
+          setReports(msg.data as ReportsSummary);
+        } else if (msg.type === 'pip_log_updated') {
+          setConfig((prev) => (prev ? { ...prev, pip_log: msg.data } : prev));
         }
       };
     };
@@ -322,7 +337,15 @@ export function App() {
 
         <div className="page-scroll">
           {page === 'dashboard' && (
-            <Dashboard lang={lang} config={config} state={state} onSaveConfig={saveConfig} notify={notify} />
+            <Dashboard
+              lang={lang}
+              config={config}
+              state={state}
+              reports={reports}
+              onReportsChange={setReports}
+              onSaveConfig={saveConfig}
+              notify={notify}
+            />
           )}
           {page === 'themes' && (
             <ThemesPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
@@ -341,6 +364,9 @@ export function App() {
           )}
           {page === 'mlbb' && (
             <MlbbPage lang={lang} config={config} mlbb={state.mlbb} onSaveConfig={saveConfig} notify={notify} />
+          )}
+          {page === 'music' && (
+            <MusicPage lang={lang} config={config} music={state.music} onSaveConfig={saveConfig} notify={notify} />
           )}
           {page === 'canvas' && (
             <CanvasPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />

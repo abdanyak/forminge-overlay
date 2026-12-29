@@ -15,32 +15,32 @@ component ThemePreviewCard inherits Rectangle {
     drop-shadow-color: Palette.shadow;
 
     VerticalLayout {
-        padding: 12px;
-        spacing: 10px;
+        padding: 10px;
+        spacing: 7px;
 
-        // Visual Mockup Banner
+        // Compact Visual Mockup Banner
         Rectangle {
-            height: 98px;
-            border-radius: 10px;
+            height: 70px;
+            border-radius: 8px;
             background: data.is-transparent ? #1E293B : #ECECF0;
             clip: true;
 
             // Shadow accent for Flork / Manga
             if data.style-kind == 0 || data.style-kind == 3 : Rectangle {
-                x: 16px;
-                y: 16px;
-                width: parent.width - 28px;
-                height: parent.height - 28px;
+                x: 13px;
+                y: 12px;
+                width: parent.width - 24px;
+                height: parent.height - 20px;
                 border-radius: data.radius;
                 background: data.style-kind == 3 ? data.accent : #09090B;
             }
 
             // Inner themed card
             Rectangle {
-                x: 12px;
-                y: 12px;
-                width: parent.width - 24px;
-                height: parent.height - 24px;
+                x: 10px;
+                y: 9px;
+                width: parent.width - 20px;
+                height: parent.height - 18px;
                 border-radius: data.is-transparent ? 0px : data.radius;
                 background: data.is-transparent ? transparent : data.bg;
                 border-width: data.is-transparent ? 0px : (data.style-kind == 0 || data.style-kind == 3 ? 2px : 1.5px);
@@ -49,31 +49,31 @@ component ThemePreviewCard inherits Rectangle {
 
                 // Left rail (Cyber / Asta)
                 if data.style-kind == 1 || data.style-kind == 6 : Rectangle {
-                    x: 0; y: 0; width: 5px; height: parent.height;
+                    x: 0; y: 0; width: 4px; height: parent.height;
                     background: data.accent;
                 }
                 // Top strip (EVA / Yami)
                 if data.style-kind == 4 || data.style-kind == 8 : Rectangle {
-                    x: 0; y: 0; width: parent.width; height: 5px;
+                    x: 0; y: 0; width: parent.width; height: 4px;
                     background: data.style-kind == 8 ? data.accent2 : data.accent;
                 }
                 // Inner delicate double border (Pastel / Ghibli / Yuno)
                 if data.style-kind == 2 || data.style-kind == 5 || data.style-kind == 7 : Rectangle {
-                    x: 5px; y: 5px;
-                    width: parent.width - 10px;
-                    height: parent.height - 10px;
-                    border-radius: max(0px, data.radius - 4px);
+                    x: 4px; y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    border-radius: max(0px, data.radius - 3px);
                     border-width: 1px;
                     border-color: data.accent2;
                     background: transparent;
                 }
 
                 VerticalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 12px;
-                    padding-bottom: 12px;
-                    spacing: 4px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 7px;
+                    padding-bottom: 7px;
+                    spacing: 2px;
                     alignment: center;
 
                     Text {
@@ -83,19 +83,19 @@ component ThemePreviewCard inherits Rectangle {
                             : data.style-kind == 6 ? "ANTI-MAGIC"
                             : data.style-kind == 8 ? "DARK MAGIC"
                             : "LIKE GOAL";
-                        font-size: 9.5px;
+                        font-size: 8.5px;
                         font-weight: 800;
                         color: data.accent;
                     }
                     Text {
                         text: data.is-transparent ? "★ 500 / 1000" : "12,450 / 20,000";
-                        font-size: 14px;
+                        font-size: 12px;
                         font-weight: 800;
                         color: data.text-col;
                     }
                     Rectangle {
-                        height: 8px;
-                        border-radius: data.style-kind == 1 || data.style-kind == 3 || data.style-kind == 4 || data.style-kind == 6 ? 0px : 4px;
+                        height: 6px;
+                        border-radius: data.style-kind == 1 || data.style-kind == 3 || data.style-kind == 4 || data.style-kind == 6 ? 0px : 3px;
                         background: data.is-transparent ? #00000066 : #80808033;
                         Rectangle {
                             x: 0;
@@ -114,13 +114,14 @@ component ThemePreviewCard inherits Rectangle {
             alignment: space-between;
             Text {
                 text: data.name;
-                font-size: 14.5px;
+                font-size: 13px;
                 font-weight: 800;
                 color: Palette.ink;
                 vertical-alignment: center;
+                overflow: elide;
             }
             PillBadge {
-                height: 21px;
+                height: 19px;
                 text: data.is-active ? (Bridge.is-en ? "ACTIVE" : "AKTIF") : data.tag;
                 bg: data.is-active ? Palette.ink : Palette.surface-hover;
                 fg: data.is-active ? #FFFFFF : Palette.muted;
@@ -129,14 +130,14 @@ component ThemePreviewCard inherits Rectangle {
 
         Text {
             text: data.desc;
-            font-size: 11.5px;
+            font-size: 10.5px;
             color: Palette.muted;
             wrap: word-wrap;
-            height: 34px;
+            height: 28px;
         }
 
         PrimaryBtn {
-            height: 32px;
+            height: 28px;
             text: Bridge.is-en ? "Apply All" : "Pakai Semua";
             clicked => { Bridge.apply-theme-global(data.id); }
         }
@@ -185,6 +186,9 @@ export component ThemesPage inherits VerticalLayout {
                 FieldLabel { text: "Avatar"; }
                 ComboBox { model: Bridge.theme-override-names; current-index <=> Bridge.ov-avatar-idx; }
             }
+        }
+        HorizontalLayout {
+            spacing: 12px;
             VerticalLayout {
                 spacing: 4px; horizontal-stretch: 1;
                 FieldLabel { text: "Valorant"; }
@@ -194,6 +198,11 @@ export component ThemesPage inherits VerticalLayout {
                 spacing: 4px; horizontal-stretch: 1;
                 FieldLabel { text: "MLBB"; }
                 ComboBox { model: Bridge.theme-override-names; current-index <=> Bridge.ov-mlbb-idx; }
+            }
+            VerticalLayout {
+                spacing: 4px; horizontal-stretch: 1;
+                FieldLabel { text: Bridge.is-en ? "Music" : "Musik"; }
+                ComboBox { model: Bridge.theme-override-names; current-index <=> Bridge.ov-music-idx; }
             }
         }
     }

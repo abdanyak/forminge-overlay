@@ -2,6 +2,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
     Show,
+    UnlockPip,
     OpenLogs,
     Quit,
 }
@@ -10,6 +11,7 @@ pub enum TrayAction {
 pub struct DesktopTray {
     _tray: tray_icon::TrayIcon,
     show_id: tray_icon::menu::MenuId,
+    unlock_pip_id: tray_icon::menu::MenuId,
     logs_id: tray_icon::menu::MenuId,
     quit_id: tray_icon::menu::MenuId,
 }
@@ -22,14 +24,17 @@ impl DesktopTray {
 
         let icon = Icon::from_rgba(icon_rgba, width, height).ok()?;
         let show_item = MenuItem::new("Show Dashboard", true, None);
+        let unlock_pip_item = MenuItem::new("Unlock PiP Log", true, None);
         let logs_item = MenuItem::new("Open Logs Folder", true, None);
         let quit_item = MenuItem::new("Quit Forminge Overlay", true, None);
         let show_id = show_item.id().clone();
+        let unlock_pip_id = unlock_pip_item.id().clone();
         let logs_id = logs_item.id().clone();
         let quit_id = quit_item.id().clone();
 
         let menu = Menu::new();
         let _ = menu.append(&show_item);
+        let _ = menu.append(&unlock_pip_item);
         let _ = menu.append(&logs_item);
         let _ = menu.append(&quit_item);
 
@@ -43,6 +48,7 @@ impl DesktopTray {
         Some(Self {
             _tray: tray,
             show_id,
+            unlock_pip_id,
             logs_id,
             quit_id,
         })
@@ -55,6 +61,8 @@ impl DesktopTray {
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             if ev.id == self.show_id {
                 actions.push(TrayAction::Show);
+            } else if ev.id == self.unlock_pip_id {
+                actions.push(TrayAction::UnlockPip);
             } else if ev.id == self.logs_id {
                 actions.push(TrayAction::OpenLogs);
             } else if ev.id == self.quit_id {

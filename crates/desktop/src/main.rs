@@ -3,6 +3,7 @@
 mod single_instance;
 mod slint_state;
 mod tray;
+mod win_pip;
 
 slint::include_modules!();
 
@@ -12,6 +13,7 @@ use forminge_core::config::{AppConfig, CanvasItem, CustomGiftRule, Language};
 use forminge_core::gifts::{self, GiftCatalog};
 use forminge_core::logging::{active_logs_dir, open_folder_in_os, read_recent_logs};
 use forminge_core::mlbb::{apply_match_result, display_rank_label, set_manual_rank, set_manual_wl};
+use forminge_core::reports::{format_duration_hms, ReportsSummary};
 use forminge_core::state::{AlertQueueCommand, AppContext, RuntimeState, TikTokStatus, WsMessage, APP_VERSION};
 use forminge_core::tts_player::TtsSpeakJob;
 use forminge_core::updater::UpdateCheckResult;
@@ -45,8 +47,17 @@ struct ChatEntry {
 enum UiEvent {
     GiftsRefreshed(Result<GiftCatalog, String>),
     MlbbSynced(forminge_core::mlbb::MlbbState),
+    MusicCoverLoaded { url: String, bytes: Vec<u8> },
+    MusicActionResult(Result<String, String>),
     UpdateChecked(UpdateCheckResult),
     UpdateDownloaded(Result<PathBuf, String>),
+}
+
+const SIM_ROLE_KEYS: &[&str] = &["everyone", "follower", "friend", "subscriber", "moderator", "host"];
+const EVENT_FILTERS: &[&str] = &["all", "like", "follow", "gift", "share", "join", "chat", "music"];
+
+fn event_matches_filter(kind: &str, filter: &str) -> bool {
+    filter == "all" || kind.eq_ignore_ascii_case(filter)
 }
 
 struct AppStore {
@@ -55,6 +66,7 @@ struct AppStore {
     data_dir: PathBuf,
     config: AppConfig,
     state: RuntimeState,
+    reports: ReportsSummary,
     ws_rx: tokio::sync::broadcast::Receiver<WsMessage>,
     ui_tx: tokio::sync::mpsc::UnboundedSender<UiEvent>,
     ui_rx: tokio::sync::mpsc::UnboundedReceiver<UiEvent>,
@@ -68,11 +80,19 @@ struct AppStore {
     update_result: Option<UpdateCheckResult>,
     badge_cache: HashMap<u32, Image>,
     val_badge_cache: HashMap<u32, Image>,
+    music_cover_url: String,
+    music_cover_loading: String,
+    music_cover_img: Image,
+    last_music_queue_sig: u64,
+    last_tts_sig: String,
+    last_avatar_speaking: bool,
+    last_avatar_level: f32,
     custom_avatar_cache: HashMap<String, Image>,
     default_idle_img: Image,
     default_talk_img: Image,
     clipboard: Option<arboard::Clipboard>,
     tray: Option<DesktopTray>,
+    pip_win: Option<PipLogWindow>,
     allow_quit: bool,
     snap_x: Option<f32>,
     snap_y: Option<f32>,
@@ -142,8 +162,12 @@ impl AppStore {
         let next = self.config.clone();
         let c = self.ctx_core.clone();
         self.rt.spawn(async move {
-            let prev_mic = c.config.read().await.avatar.mic_device.clone();
+            let (prev_mic, prev_music_en, prev_music_url) = {
+                let r = c.config.read().await;
+                (r.avatar.mic_device.clone(), r.music.enabled, r.music.aeri_ws_url.clone())
+            };
             let mic_changed = prev_mic != next.avatar.mic_device;
+            let music_changed = prev_music_en != next.music.enabled || prev_music_url != next.music.aeri_ws_url;
             if let Err(e) = next.save_to_dir(&c.data_dir) {
                 tracing::error!("Failed saving config: {e}");
                 return;
@@ -164,6 +188,10 @@ impl AppStore {
                 let v = *c.audio_reload_tx.borrow();
                 let _ = c.audio_reload_tx.send(v.wrapping_add(1));
             }
+            if music_changed {
+                let v = *c.aeri_reload_tx.borrow();
+                let _ = c.aeri_reload_tx.send(v.wrapping_add(1));
+            }
         });
         if show_toast {
             self.notify(win, self.tr("Pengaturan disimpan!", "Settings saved!").to_string(), false);
@@ -171,17 +199,10 @@ impl AppStore {
         self.sync_all_to_ui(win);
     }
 
-    fn sync_all_to_ui(&mut self, win: &AppWindow) {
+    /// Lightweight update for live TikTok status/likes/counters/Valorant without rebuilding static theme cards or device models.
+    fn sync_stats_to_ui(&mut self, win: &AppWindow) {
         let b = win.global::<Bridge>();
         let en = self.is_en();
-        b.set_is_en(en);
-        b.set_app_version(SharedString::from(APP_VERSION));
-        b.set_server_port(SharedString::from(self.config.server_port.to_string()));
-        b.set_github_repo(SharedString::from(self.config.updater.github_repo.clone()));
-        b.set_auto_check_updates(self.config.updater.auto_check);
-        b.set_logs_dir_path(SharedString::from(active_logs_dir(&self.data_dir).display().to_string()));
-
-        // TikTok status
         let (sk, sl) = match self.state.tiktok_status {
             TikTokStatus::Connected => ("connected", if en { "CONNECTED" } else { "TERHUBUNG" }),
             TikTokStatus::Connecting => ("connecting", if en { "CONNECTING..." } else { "MENGHUBUNGKAN..." }),
@@ -198,13 +219,37 @@ impl AppStore {
             self.tiktok_connect_started.map(|t| format!("{}s", t.elapsed().as_secs())).unwrap_or_default(),
         ));
 
-        // Stats
         b.set_stat_likes(SharedString::from(self.state.like_count.to_string()));
         b.set_stat_viewers(SharedString::from(self.state.viewer_count.to_string()));
         b.set_stat_joins(SharedString::from(self.state.counters.joins.to_string()));
         b.set_stat_follows(SharedString::from(self.state.counters.follows.to_string()));
         b.set_stat_shares(SharedString::from(self.state.counters.shares.to_string()));
         b.set_stat_gifts(SharedString::from(format!("{} ({} coin)", self.state.counters.gifts, self.state.counters.diamonds)));
+        b.set_likes_progress((self.state.like_count as f32 / self.config.likes.goal.max(1) as f32).clamp(0.0, 1.0));
+        self.sync_top_likers(win);
+
+        b.set_val_tier_name(SharedString::from(self.state.valorant.tier_name.clone()));
+        b.set_val_rr(self.state.valorant.rr);
+        b.set_val_wins(SharedString::from(self.state.valorant.session_wins.to_string()));
+        b.set_val_losses(SharedString::from(self.state.valorant.session_losses.to_string()));
+        b.set_val_net_rr(SharedString::from(format!("{:+}", self.state.valorant.session_rr_delta)));
+        b.set_val_peak(SharedString::from(self.state.valorant.peak_tier_name.clone()));
+        b.set_val_error(SharedString::from(self.state.valorant.last_error.clone().unwrap_or_default()));
+    }
+
+    fn sync_all_to_ui(&mut self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let en = self.is_en();
+        b.set_is_en(en);
+        b.set_app_version(SharedString::from(APP_VERSION));
+        b.set_server_port(SharedString::from(self.config.server_port.to_string()));
+        b.set_github_repo(SharedString::from(self.config.updater.github_repo.clone()));
+        b.set_auto_check_updates(self.config.updater.auto_check);
+        b.set_logs_dir_path(SharedString::from(active_logs_dir(&self.data_dir).display().to_string()));
+
+        self.sync_stats_to_ui(win);
+        self.sync_reports_to_ui(win);
+        self.sync_pip_state_to_ui(win);
 
         // OBS URLs
         let port = self.config.server_port;
@@ -215,6 +260,7 @@ impl AppStore {
             ObsUrlData { label: SharedString::from("Reactive Avatar"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/avatar")) },
             ObsUrlData { label: SharedString::from("Valorant Rank"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/valorant")) },
             ObsUrlData { label: SharedString::from("MLBB Rank"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/mlbb")) },
+            ObsUrlData { label: SharedString::from(if en { "Music & Request (Aeri)" } else { "Musik & Request (Aeri)" }), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/music")) },
         ];
         b.set_obs_urls(ModelRc::new(VecModel::from(urls)));
 
@@ -249,6 +295,7 @@ impl AppStore {
         b.set_ov_avatar_idx(ov_idx(&self.config.themes.avatar));
         b.set_ov_valorant_idx(ov_idx(&self.config.themes.valorant));
         b.set_ov_mlbb_idx(ov_idx(&self.config.themes.mlbb));
+        b.set_ov_music_idx(ov_idx(&self.config.themes.music));
 
         // Logs
         self.sync_logs_model(win);
@@ -330,6 +377,9 @@ impl AppStore {
 
         // MLBB
         self.sync_mlbb_to_ui(win, true);
+
+        // Music (Aeri)
+        self.sync_music_to_ui(win, true);
 
         // Canvas
         self.sync_canvas_to_ui(win);
@@ -429,6 +479,157 @@ impl AppStore {
         }
     }
 
+    fn sync_music_to_ui(&mut self, win: &AppWindow, sync_editors: bool) {
+        let b = win.global::<Bridge>();
+        let en = self.is_en();
+        let m = &self.state.music;
+        let mc = &self.config.music;
+
+        let (sk, sl) = match m.aeri_status.as_str() {
+            "connected" => ("connected", if en { "CONNECTED" } else { "TERHUBUNG" }),
+            "connecting" => ("connecting", if en { "CONNECTING..." } else { "MENGHUBUNGKAN..." }),
+            "error" => ("error", if en { "OFFLINE" } else { "TERPUTUS" }),
+            _ => ("disabled", if en { "DISABLED" } else { "NONAKTIF" }),
+        };
+        b.set_music_status_key(SharedString::from(sk));
+        b.set_music_status_label(SharedString::from(sl));
+        b.set_music_error(SharedString::from(m.aeri_error.clone().unwrap_or_default()));
+        b.set_music_feedback(SharedString::from(m.last_feedback.clone().unwrap_or_default()));
+        b.set_music_feedback_err(m.last_feedback_err);
+        b.set_music_playing(m.playing);
+        b.set_music_total_requests(SharedString::from(m.total_requests.to_string()));
+        b.set_music_gift_users(SharedString::from(m.gift_credit_users.to_string()));
+        b.set_music_queue_count(SharedString::from(m.up_next.len().to_string()));
+
+        let fmt_mmss = |secs: u64| -> String {
+            format!("{}:{:02}", secs / 60, secs % 60)
+        };
+        b.set_music_time_pos(SharedString::from(fmt_mmss(m.position_secs)));
+        b.set_music_time_dur(SharedString::from(fmt_mmss(m.duration_secs)));
+        let prog = if m.duration_secs > 0 {
+            (m.position_secs as f32 / m.duration_secs as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        b.set_music_progress(prog);
+
+        if let Some(ref cur) = m.current {
+            b.set_music_cur_title(SharedString::from(if cur.title.is_empty() { cur.id.clone() } else { cur.title.clone() }));
+            b.set_music_cur_artist(SharedString::from(if cur.artist.is_empty() { "Aeri".to_string() } else { cur.artist.clone() }));
+            let req = cur.requested_by.as_deref().map(|u| {
+                let role = cur.requester_role.as_deref().unwrap_or("");
+                let prefix = if cur.from_gift { "🎁 @" } else { "@" };
+                if role.is_empty() { format!("{prefix}{u}") } else { format!("{prefix}{u} · {role}") }
+            }).unwrap_or_default();
+            b.set_music_cur_requester(SharedString::from(req));
+
+            // Bounded 1-image async cover thumbnail fetch (only when URL changes)
+            let url = cur.cover_url.clone().unwrap_or_default();
+            if url.is_empty() {
+                self.music_cover_url.clear();
+                self.music_cover_loading.clear();
+                b.set_music_has_cover(false);
+            } else if url != self.music_cover_url && url != self.music_cover_loading {
+                self.music_cover_loading = url.clone();
+                let client = self.ctx_core.http_client.clone();
+                let tx = self.ui_tx.clone();
+                let req_url = url.clone();
+                self.rt.spawn(async move {
+                    if let Ok(resp) = client.get(&req_url).timeout(Duration::from_secs(5)).send().await {
+                        if resp.status().is_success() {
+                            if let Ok(bytes) = resp.bytes().await {
+                                if bytes.len() <= 2 * 1024 * 1024 {
+                                    let _ = tx.send(UiEvent::MusicCoverLoaded {
+                                        url: req_url,
+                                        bytes: bytes.to_vec(),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        } else {
+            b.set_music_cur_title(SharedString::from(if m.aeri_connected {
+                if en { "Nothing playing" } else { "Belum ada lagu diputar" }
+            } else if en { "Waiting for Aeri..." } else { "Menunggu koneksi Aeri..." }));
+            b.set_music_cur_artist(SharedString::from(if en {
+                "Type !play / !req song title or link"
+            } else {
+                "Ketik !play / !req judul atau link"
+            }));
+            b.set_music_cur_requester(SharedString::from(""));
+            if !self.music_cover_url.is_empty() {
+                self.music_cover_url.clear();
+                b.set_music_has_cover(false);
+            }
+        }
+
+        // Only rebuild queue VecModel when queue contents actually change (CPU optimization!)
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        m.up_next.len().hash(&mut hasher);
+        for q in &m.up_next {
+            q.id.hash(&mut hasher);
+            q.index.hash(&mut hasher);
+            q.title.hash(&mut hasher);
+            q.requested_by.hash(&mut hasher);
+        }
+        let sig = hasher.finish();
+        if sig != self.last_music_queue_sig {
+            self.last_music_queue_sig = sig;
+            let rows: Vec<MusicQueueItemData> = m.up_next.iter().enumerate().take(25).map(|(i, q)| MusicQueueItemData {
+                pos: (i + 1) as i32,
+                queue_index: q.index.unwrap_or(i) as i32,
+                id: SharedString::from(q.id.clone()),
+                title: SharedString::from(if q.title.is_empty() { q.id.clone() } else { q.title.clone() }),
+                artist: SharedString::from(q.artist.clone()),
+                duration: SharedString::from(if q.duration_secs > 0 { fmt_mmss(q.duration_secs) } else { "--:--".to_string() }),
+                requested_by: SharedString::from(q.requested_by.clone().unwrap_or_default()),
+                from_gift: q.from_gift,
+            }).collect();
+            b.set_music_queue(ModelRc::new(VecModel::from(rows)));
+        }
+
+        if sync_editors {
+            b.set_music_enabled(mc.enabled);
+            b.set_music_requests_enabled(mc.requests_enabled);
+            b.set_music_aeri_url(SharedString::from(mc.aeri_ws_url.clone()));
+            b.set_music_req_prefix(SharedString::from(mc.req_prefix.clone()));
+            b.set_music_skip_prefix(SharedString::from(mc.skip_prefix.clone()));
+            b.set_music_remove_prefix(SharedString::from(mc.remove_prefix.clone()));
+            b.set_music_allow_everyone(mc.allow_everyone);
+            b.set_music_allow_follower(mc.allow_follower);
+            b.set_music_allow_friend(mc.allow_friend);
+            b.set_music_allow_subscriber(mc.allow_subscriber);
+            b.set_music_allow_moderator(mc.allow_moderator);
+            b.set_music_allow_gift(mc.allow_gift);
+            b.set_music_gift_min_coins(SharedString::from(mc.gift_min_coins.to_string()));
+            b.set_music_gift_required_name(SharedString::from(mc.gift_required_name.clone()));
+            b.set_music_gift_consume(mc.gift_consume_credit);
+            b.set_music_skip_requester(mc.skip_allow_requester);
+            b.set_music_skip_mod(mc.skip_allow_moderator);
+            b.set_music_skip_sub(mc.skip_allow_subscriber);
+            b.set_music_skip_everyone(mc.skip_allow_everyone);
+            b.set_music_cooldown(SharedString::from(mc.cooldown_secs.to_string()));
+            b.set_music_max_queue(SharedString::from(mc.max_queue_size.to_string()));
+            b.set_music_max_duration(SharedString::from(mc.max_duration_secs.to_string()));
+            b.set_music_anti_dup(mc.anti_duplicate);
+            b.set_music_show_cover(mc.show_cover);
+            b.set_music_show_progress(mc.show_progress);
+            b.set_music_show_requester(mc.show_requester);
+            b.set_music_show_queue(mc.show_queue);
+            b.set_music_queue_visible(mc.queue_visible_count as i32);
+            b.set_music_layout_idx(LAYOUTS.iter().position(|l| *l == mc.layout).unwrap_or(0) as i32);
+            b.set_music_font_size(mc.font_size as i32);
+            b.set_music_radius(mc.border_radius as i32);
+            b.set_music_opacity(mc.bg_opacity);
+            b.set_music_accent(SharedString::from(mc.accent_color.clone()));
+            b.set_music_bg(SharedString::from(mc.bg_color.clone()));
+            b.set_music_text(SharedString::from(mc.text_color.clone()));
+        }
+    }
+
     fn sync_canvas_to_ui(&self, win: &AppWindow) {
         let b = win.global::<Bridge>();
         let c = &self.config.canvas;
@@ -447,6 +648,7 @@ impl AppStore {
         b.set_cv_val_vis(c.valorant.visible); b.set_cv_val_x(c.valorant.x); b.set_cv_val_y(c.valorant.y); b.set_cv_val_w(c.valorant.w); b.set_cv_val_h(c.valorant.h); b.set_cv_val_s(c.valorant.scale);
         b.set_cv_mlbb_vis(c.mlbb.visible); b.set_cv_mlbb_x(c.mlbb.x); b.set_cv_mlbb_y(c.mlbb.y); b.set_cv_mlbb_w(c.mlbb.w); b.set_cv_mlbb_h(c.mlbb.h); b.set_cv_mlbb_s(c.mlbb.scale);
         b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale);
+        b.set_cv_music_vis(c.music.visible); b.set_cv_music_x(c.music.x); b.set_cv_music_y(c.music.y); b.set_cv_music_w(c.music.w); b.set_cv_music_h(c.music.h); b.set_cv_music_s(c.music.scale);
         let sel = b.get_canvas_selected().to_string();
         let it = canvas_item_ref(c, &sel);
         b.set_cv_sel_x(SharedString::from(format!("{}", it.x.round() as i32)));
@@ -460,14 +662,139 @@ impl AppStore {
         b.set_canvas_snap_y(self.snap_y.unwrap_or(0.0));
     }
 
+    fn sync_reports_to_ui(&self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let range_idx = b.get_report_range_idx().clamp(0, 2);
+        let r = &self.reports;
+        b.set_report_is_live(r.is_live_tracking);
+
+        match range_idx {
+            0 => {
+                let d = &r.today;
+                b.set_report_likes(SharedString::from(d.likes.to_string()));
+                b.set_report_follows(SharedString::from(d.follows.to_string()));
+                b.set_report_gifts(SharedString::from(format!("{} ({} coin)", d.gifts, d.diamonds)));
+                b.set_report_shares(SharedString::from(d.shares.to_string()));
+                b.set_report_joins(SharedString::from(d.joins.to_string()));
+                b.set_report_duration(SharedString::from(format_duration_hms(d.live_duration_secs)));
+                b.set_report_active_days(SharedString::from("1"));
+                b.set_report_bars(ModelRc::new(VecModel::from(Vec::<ReportDayBarData>::new())));
+            }
+            _ => {
+                let (totals, days) = if range_idx == 1 {
+                    (&r.week_totals, &r.daily_7d)
+                } else {
+                    (&r.month_totals, &r.daily_30d)
+                };
+                b.set_report_likes(SharedString::from(totals.likes.to_string()));
+                b.set_report_follows(SharedString::from(totals.follows.to_string()));
+                b.set_report_gifts(SharedString::from(format!("{} ({} coin)", totals.gifts, totals.diamonds)));
+                b.set_report_shares(SharedString::from(totals.shares.to_string()));
+                b.set_report_joins(SharedString::from(totals.joins.to_string()));
+                b.set_report_duration(SharedString::from(format_duration_hms(totals.live_duration_secs)));
+                b.set_report_active_days(SharedString::from(totals.active_days.to_string()));
+
+                let max_likes = days.iter().map(|d| d.likes).max().unwrap_or(1).max(1);
+                let total_len = days.len();
+                let bars: Vec<ReportDayBarData> = days
+                    .iter()
+                    .enumerate()
+                    .map(|(i, d)| {
+                        let short = if d.date.len() >= 10 { &d.date[5..] } else { d.date.as_str() };
+                        let label = if total_len <= 7 || i == 0 || i == total_len - 1 || i % 5 == 0 {
+                            short.to_string()
+                        } else {
+                            String::new()
+                        };
+                        let has_activity = d.likes > 0
+                            || d.follows > 0
+                            || d.gifts > 0
+                            || d.shares > 0
+                            || d.joins > 0
+                            || d.live_duration_secs > 0;
+                        ReportDayBarData {
+                            label: SharedString::from(label),
+                            date: SharedString::from(d.date.clone()),
+                            likes: SharedString::from(d.likes.to_string()),
+                            follows: SharedString::from(d.follows.to_string()),
+                            gifts: SharedString::from(format!("{} ({})", d.gifts, d.diamonds)),
+                            shares: SharedString::from(d.shares.to_string()),
+                            joins: SharedString::from(d.joins.to_string()),
+                            duration: SharedString::from(format_duration_hms(d.live_duration_secs)),
+                            ratio: if d.likes > 0 { (d.likes as f32 / max_likes as f32).clamp(0.08, 1.0) } else { 0.04 },
+                            has_activity,
+                        }
+                    })
+                    .collect();
+                b.set_report_bars(ModelRc::new(VecModel::from(bars)));
+            }
+        }
+    }
+
+    fn sync_pip_state_to_ui(&self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let p = &self.config.pip_log;
+        let idx = EVENT_FILTERS.iter().position(|f| *f == p.filter).unwrap_or(0) as i32;
+        b.set_event_filter_idx(idx);
+        b.set_pip_filter_label(SharedString::from(p.filter.to_ascii_uppercase()));
+        b.set_pip_open(p.open);
+        b.set_pip_pinned(p.pinned);
+        b.set_pip_opacity(p.opacity);
+        b.set_pip_transparent_bg(p.transparent_bg);
+        b.set_pip_font_size(p.font_size as i32);
+    }
+
+    fn open_or_update_pip_window(&mut self, win: &AppWindow) {
+        self.sync_pip_state_to_ui(win);
+        if !self.config.pip_log.open {
+            if let Some(ref pw) = self.pip_win {
+                let _ = pw.hide();
+            }
+            return;
+        }
+        if self.pip_win.is_none() {
+            if let Ok(pw) = PipLogWindow::new() {
+                self.pip_win = Some(pw);
+                if let Some(ref pw) = self.pip_win {
+                    let _ = pw.show();
+                    win_pip::set_pip_window_rect(
+                        pw.window(),
+                        self.config.pip_log.x,
+                        self.config.pip_log.y,
+                        self.config.pip_log.width,
+                        self.config.pip_log.height,
+                    );
+                }
+            }
+        } else if let Some(ref pw) = self.pip_win {
+            let _ = pw.show();
+        }
+        if let Some(ref pw) = self.pip_win {
+            win_pip::apply_pip_window_style(
+                pw.window(),
+                self.config.pip_log.pinned,
+                self.config.pip_log.opacity,
+            );
+        }
+    }
+
     fn sync_logs_model(&self, win: &AppWindow) {
-        let items: Vec<LogEntryData> = self.state.recent_events.iter().take(25).map(|e| LogEntryData {
-            time: SharedString::from(e.timestamp.format("%H:%M:%S").to_string()),
-            tag: SharedString::from(if e.simulated { format!("SIM:{}", e.kind.to_uppercase()) } else { e.kind.to_uppercase() }),
-            user: SharedString::from(e.user.clone()),
-            detail: SharedString::from(e.detail.clone()),
-            simulated: e.simulated,
-        }).collect();
+        let filter_idx = win.global::<Bridge>().get_event_filter_idx().max(0) as usize;
+        let filter = EVENT_FILTERS.get(filter_idx).copied().unwrap_or("all");
+        let items: Vec<LogEntryData> = self
+            .state
+            .recent_events
+            .iter()
+            .filter(|e| event_matches_filter(&e.kind, filter))
+            .take(30)
+            .map(|e| LogEntryData {
+                time: SharedString::from(e.timestamp.format("%H:%M:%S").to_string()),
+                tag: SharedString::from(if e.simulated { format!("SIM:{}", e.kind.to_uppercase()) } else { e.kind.to_uppercase() }),
+                user: SharedString::from(e.user.clone()),
+                detail: SharedString::from(e.detail.clone()),
+                simulated: e.simulated,
+            })
+            .collect();
         win.global::<Bridge>().set_event_logs(ModelRc::new(VecModel::from(items)));
     }
 
@@ -579,6 +906,7 @@ fn canvas_item_ref<'a>(c: &'a forminge_core::config::CanvasConfig, key: &str) ->
         "alerts" => &c.alerts,
         "valorant" => &c.valorant,
         "mlbb" => &c.mlbb,
+        "music" => &c.music,
         _ => &c.avatar,
     }
 }
@@ -589,6 +917,7 @@ fn canvas_item_mut<'a>(c: &'a mut forminge_core::config::CanvasConfig, key: &str
         "alerts" => &mut c.alerts,
         "valorant" => &mut c.valorant,
         "mlbb" => &mut c.mlbb,
+        "music" => &mut c.music,
         _ => &mut c.avatar,
     }
 }
@@ -636,7 +965,12 @@ fn main() {
         }
     });
 
-    let initial_state = rt.block_on(async { ctx_core.state.read().await.clone() });
+    let (initial_state, initial_reports) = rt.block_on(async {
+        (
+            ctx_core.state.read().await.clone(),
+            ctx_core.reports.read().await.summary(),
+        )
+    });
     let ws_rx = ctx_core.ws_tx.subscribe();
     let gift_catalog = gifts::load_catalog(&data_dir);
     let mic_devices = forminge_core::audio::list_input_devices();
@@ -653,7 +987,8 @@ fn main() {
         }
     };
 
-    // Optional --page <name> CLI shortcut for testing/screenshots
+    // Optional --page <name>, --report-range <0|1|2>, --pip-preview CLI shortcuts for testing/screenshots
+    let mut open_pip_on_start = config.pip_log.open;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--page" {
@@ -661,23 +996,34 @@ fn main() {
                 let idx = match p.to_ascii_lowercase().as_str() {
                     "themes" => 1, "likes" => 2, "alerts" => 3, "avatar" => 4,
                     "valorant" => 5, "mlbb" => 6, "canvas" => 7, "voice" => 8,
-                    "simulator" => 9, "settings" => 10, _ => 0,
+                    "simulator" => 9, "settings" => 10, "music" => 11, _ => 0,
                 };
                 win.global::<Bridge>().set_active_page(idx);
             }
+        } else if a == "--report-range" {
+            if let Some(r) = args.next() {
+                let ri: i32 = r.parse().unwrap_or(0);
+                win.global::<Bridge>().set_report_range_idx(ri.clamp(0, 2));
+            }
+        } else if a == "--pip-preview" {
+            open_pip_on_start = true;
         }
     }
 
     let (ui_tx, ui_rx) = tokio::sync::mpsc::unbounded_channel();
     let store = Rc::new(RefCell::new(AppStore {
-        rt, ctx_core, data_dir, config, state: initial_state, ws_rx, ui_tx, ui_rx,
+        rt, ctx_core, data_dir, config, state: initial_state, reports: initial_reports, ws_rx, ui_tx, ui_rx,
         toast_until: None, tiktok_connect_started: None,
         gift_catalog, filtered_gift_names: Vec::new(),
         mic_devices, output_devices, chat_feed: VecDeque::new(),
-        update_result: None, badge_cache: HashMap::new(), val_badge_cache: HashMap::new(), custom_avatar_cache: HashMap::new(),
+        update_result: None, badge_cache: HashMap::new(), val_badge_cache: HashMap::new(),
+        music_cover_url: String::new(), music_cover_loading: String::new(),
+        music_cover_img: Image::default(), last_music_queue_sig: 0,
+        last_tts_sig: String::new(), last_avatar_speaking: false, last_avatar_level: -1.0,
+        custom_avatar_cache: HashMap::new(),
         default_idle_img: decode_slint_image(DEFAULT_IDLE_BYTES),
         default_talk_img: decode_slint_image(DEFAULT_TALK_BYTES),
-        clipboard: arboard::Clipboard::new().ok(), tray, allow_quit: false,
+        clipboard: arboard::Clipboard::new().ok(), tray, pip_win: None, allow_quit: false,
         snap_x: None, snap_y: None,
     }));
 
@@ -686,6 +1032,10 @@ fn main() {
         win.global::<Bridge>().set_tiktok_username_input(SharedString::from(s.config.tiktok.username.clone()));
         s.sync_all_to_ui(&win);
         s.refresh_logs_tail(&win);
+        if open_pip_on_start {
+            s.config.pip_log.open = true;
+            s.open_or_update_pip_window(&win);
+        }
     }
 
     // Close-to-tray on Windows
@@ -706,11 +1056,11 @@ fn main() {
 
     wire_callbacks(&win, store.clone());
 
-    // Background polling timer (WS updates, tray events, toast expiry, TTS status)
+    // Background polling timer tuned to 150ms with diff-only Slint writes for low CPU usage
     let timer = Timer::default();
     let win_weak = win.as_weak();
     let st_timer = store.clone();
-    timer.start(TimerMode::Repeated, Duration::from_millis(80), move || {
+    timer.start(TimerMode::Repeated, Duration::from_millis(150), move || {
         let Some(win) = win_weak.upgrade() else { return; };
         let mut s = st_timer.borrow_mut();
 
@@ -720,6 +1070,14 @@ fn main() {
         for act in tray_actions {
             match act {
                 TrayAction::Show => { let _ = win.show(); }
+                TrayAction::UnlockPip => {
+                    s.config.pip_log.pinned = false;
+                    s.open_or_update_pip_window(&win);
+                    s.save_config(&win, false);
+                    let _ = win.show();
+                    let msg = s.tr("PiP Log dibuka kuncinya", "PiP Log unlocked").to_string();
+                    s.notify(&win, msg, false);
+                }
                 TrayAction::OpenLogs => { let _ = open_folder_in_os(&active_logs_dir(&s.data_dir)); }
                 TrayAction::Quit => { s.allow_quit = true; let _ = slint::quit_event_loop(); }
             }
@@ -735,9 +1093,15 @@ fn main() {
 
         // Drain WS messages
         let mut dirty_stats = false;
+        let mut dirty_reports = false;
+        let mut dirty_pip = false;
         let mut dirty_mlbb = false;
+        let mut dirty_music = false;
         let mut dirty_chat = false;
         let mut dirty_logs = false;
+        let active_page = win.global::<Bridge>().get_active_page();
+        let active_filter_idx = win.global::<Bridge>().get_event_filter_idx().max(0) as usize;
+        let active_filter = EVENT_FILTERS.get(active_filter_idx).copied().unwrap_or("all");
         loop {
             match s.ws_rx.try_recv() {
                 Ok(msg) => match msg {
@@ -761,10 +1125,17 @@ fn main() {
                     WsMessage::Avatar { level, speaking } => {
                         s.state.audio.level = level;
                         s.state.audio.speaking = speaking;
-                        let b = win.global::<Bridge>();
-                        b.set_avatar_level(level);
-                        b.set_avatar_speaking(speaking);
-                        b.set_avatar_preview_img(s.avatar_image(speaking));
+                        // Avoid redundant software repaints unless avatar page is visible or speaking flipped
+                        if speaking != s.last_avatar_speaking {
+                            s.last_avatar_speaking = speaking;
+                            let b = win.global::<Bridge>();
+                            b.set_avatar_speaking(speaking);
+                            b.set_avatar_preview_img(s.avatar_image(speaking));
+                        }
+                        if active_page == 4 && (level - s.last_avatar_level).abs() > 0.015 {
+                            s.last_avatar_level = level;
+                            win.global::<Bridge>().set_avatar_level(level);
+                        }
                     }
                     WsMessage::Valorant(v) => {
                         let tid = v.tier_id;
@@ -774,10 +1145,20 @@ fn main() {
                         dirty_stats = true;
                     }
                     WsMessage::Mlbb(m) => { s.state.mlbb = m; dirty_mlbb = true; }
+                    WsMessage::Music(m) => { s.state.music = m; dirty_music = true; }
+                    WsMessage::Reports(rep) => { s.reports = rep; dirty_reports = true; }
+                    WsMessage::PipLogUpdated(pl) => {
+                        s.config.pip_log = pl;
+                        dirty_pip = true;
+                        dirty_logs = true;
+                    }
                     WsMessage::EventLog(e) => {
+                        let matches = event_matches_filter(&e.kind, active_filter);
                         if s.state.recent_events.len() >= 100 { s.state.recent_events.pop_back(); }
                         s.state.recent_events.push_front(e);
-                        dirty_logs = true;
+                        if matches {
+                            dirty_logs = true;
+                        }
                     }
                     WsMessage::EventsCleared => { s.state.recent_events.clear(); dirty_logs = true; }
                     WsMessage::Chat { user, comment, simulated, timestamp, .. } => {
@@ -797,12 +1178,14 @@ fn main() {
                 Err(tokio::sync::broadcast::error::TryRecvError::Closed) => break,
             }
         }
-        if dirty_stats { s.sync_all_to_ui(&win); }
+        if dirty_stats { s.sync_stats_to_ui(&win); }
+        if dirty_reports { s.sync_reports_to_ui(&win); }
+        if dirty_pip { s.open_or_update_pip_window(&win); }
         if dirty_mlbb { s.sync_mlbb_to_ui(&win, false); }
+        if dirty_music { s.sync_music_to_ui(&win, false); }
         if dirty_logs { s.sync_logs_model(&win); }
         if dirty_chat { s.sync_chat_feed(&win); }
 
-        let tts_st = s.ctx_core.tts_player.status();
         // Drain async UI events from background Tokio tasks
         loop {
             match s.ui_rx.try_recv() {
@@ -827,6 +1210,30 @@ fn main() {
                         s.notify(&win, msg, out.sync_status == "error");
                     }
                 }
+                Ok(UiEvent::MusicCoverLoaded { url, bytes }) => {
+                    if s.music_cover_loading == url {
+                        s.music_cover_loading.clear();
+                        // Decode & downscale to 96x96 thumbnail so RAM stays tiny
+                        if let Ok(img) = image::load_from_memory(&bytes) {
+                            let thumb = img.thumbnail(96, 96).to_rgba8();
+                            let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                                thumb.as_raw(),
+                                thumb.width(),
+                                thumb.height(),
+                            );
+                            let sl_img = Image::from_rgba8(buf);
+                            s.music_cover_url = url;
+                            s.music_cover_img = sl_img.clone();
+                            let br = win.global::<Bridge>();
+                            br.set_music_cover_img(sl_img);
+                            br.set_music_has_cover(true);
+                        }
+                    }
+                }
+                Ok(UiEvent::MusicActionResult(res)) => match res {
+                    Ok(msg) => s.notify(&win, msg, false),
+                    Err(err) => s.notify(&win, err, true),
+                },
                 Ok(UiEvent::UpdateChecked(res)) => {
                     let br = win.global::<Bridge>();
                     br.set_update_checking(false);
@@ -856,10 +1263,17 @@ fn main() {
             }
         }
 
-        let b = win.global::<Bridge>();
-        b.set_tts_status_text(SharedString::from(format!("{} | Queue: {} | {}", tts_st.backend, tts_st.queued, if tts_st.playing { "Playing" } else { "Idle" })));
-        b.set_tts_paused(tts_st.paused);
-        b.set_tts_error(SharedString::from(tts_st.last_error.unwrap_or_default()));
+        // Only push TTS properties when something actually changed (eliminates idle redraws!)
+        let tts_st = s.ctx_core.tts_player.status();
+        let err_str = tts_st.last_error.as_deref().unwrap_or("");
+        let tts_sig = format!("{}|{}|{}|{}|{err_str}", tts_st.backend, tts_st.queued, tts_st.playing, tts_st.paused);
+        if tts_sig != s.last_tts_sig {
+            s.last_tts_sig = tts_sig;
+            let b = win.global::<Bridge>();
+            b.set_tts_status_text(SharedString::from(format!("{} | Queue: {} | {}", tts_st.backend, tts_st.queued, if tts_st.playing { "Playing" } else { "Idle" })));
+            b.set_tts_paused(tts_st.paused);
+            b.set_tts_error(SharedString::from(err_str));
+        }
     });
 
     if let Err(e) = win.show().and_then(|_| slint::run_event_loop_until_quit()) {
@@ -933,6 +1347,198 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
             });
         });
     }
+    // Stream Reports (Today / 7d / 30d)
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_set_report_range(move |idx| {
+            if let Some(w) = ww.upgrade() {
+                w.global::<Bridge>().set_report_range_idx(idx.clamp(0, 2));
+                let s = st.borrow();
+                s.sync_reports_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_reset_report_today(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let summary = {
+                    let mut rep = c.reports.write().await;
+                    rep.reset_today();
+                    rep.save_to_dir(&c.data_dir);
+                    rep.summary()
+                };
+                c.broadcast(WsMessage::Reports(summary));
+            });
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                let msg = s.tr("Laporan hari ini direset", "Today's report reset").to_string();
+                s.notify(&w, msg, false);
+            }
+        });
+    }
+    // Event Log Filter & Click-Through PiP Popup
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_set_event_filter(move |idx| {
+            if let Some(w) = ww.upgrade() {
+                let filter = EVENT_FILTERS.get(idx.max(0) as usize).copied().unwrap_or("all").to_string();
+                let mut s = st.borrow_mut();
+                s.config.pip_log.filter = filter.clone();
+                s.sync_pip_state_to_ui(&w);
+                s.sync_logs_model(&w);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next;
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pip_toggle_open(move || {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.pip_log.open = !s.config.pip_log.open;
+                if !s.config.pip_log.open {
+                    s.config.pip_log.pinned = false;
+                }
+                s.open_or_update_pip_window(&w);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next;
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pip_set_pinned(move |pinned| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                if let Some(ref pw) = s.pip_win {
+                    if let Some((x, y, rw, rh)) = win_pip::get_pip_window_rect(pw.window()) {
+                        s.config.pip_log.x = x;
+                        s.config.pip_log.y = y;
+                        s.config.pip_log.width = rw;
+                        s.config.pip_log.height = rh;
+                    }
+                }
+                s.config.pip_log.pinned = pinned;
+                s.open_or_update_pip_window(&w);
+                let msg = if pinned {
+                    s.tr("PiP dikunci (klik tembus aktif). Buka kunci dari Dashboard atau Tray.", "PiP pinned (click-through active). Unlock from Dashboard or Tray.").to_string()
+                } else {
+                    s.tr("PiP dibuka kuncinya (bisa digeser/resize).", "PiP unlocked (drag/resize enabled).").to_string()
+                };
+                s.notify(&w, msg, false);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next;
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pip_set_opacity(move |val| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.pip_log.opacity = val.clamp(0.2, 1.0);
+                w.global::<Bridge>().set_pip_opacity(s.config.pip_log.opacity);
+                if let Some(ref pw) = s.pip_win {
+                    win_pip::apply_pip_window_style(pw.window(), s.config.pip_log.pinned, s.config.pip_log.opacity);
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_pip_set_transparent(move |val| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.pip_log.transparent_bg = val;
+                s.sync_pip_state_to_ui(&w);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next;
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_pip_drag_delta(move |dx, dy| {
+            let mut s = st.borrow_mut();
+            if s.config.pip_log.pinned { return; }
+            let nx = s.config.pip_log.x.saturating_add(dx.round() as i32);
+            let ny = s.config.pip_log.y.saturating_add(dy.round() as i32);
+            s.config.pip_log.x = nx;
+            s.config.pip_log.y = ny;
+            if let Some(ref pw) = s.pip_win {
+                #[cfg(windows)]
+                win_pip::set_pip_window_rect(pw.window(), nx, ny, s.config.pip_log.width, s.config.pip_log.height);
+                #[cfg(not(windows))]
+                pw.window().set_position(slint::PhysicalPosition::new(nx, ny));
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_pip_drag_end(move || {
+            let s = st.borrow();
+            let next = s.config.pip_log.clone();
+            let c = s.ctx_core.clone();
+            s.rt.spawn(async move {
+                let mut cfg = c.config.write().await;
+                cfg.pip_log = next;
+                let _ = cfg.save_to_dir(&c.data_dir);
+            });
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_pip_resize_delta(move |dw, dh| {
+            let mut s = st.borrow_mut();
+            if s.config.pip_log.pinned { return; }
+            let nw = (s.config.pip_log.width as i32 + dw.round() as i32).clamp(220, 1200) as u32;
+            let nh = (s.config.pip_log.height as i32 + dh.round() as i32).clamp(160, 1080) as u32;
+            s.config.pip_log.width = nw;
+            s.config.pip_log.height = nh;
+            if let Some(ref pw) = s.pip_win {
+                #[cfg(windows)]
+                win_pip::set_pip_window_rect(pw.window(), s.config.pip_log.x, s.config.pip_log.y, nw, nh);
+                #[cfg(not(windows))]
+                pw.window().set_size(slint::PhysicalSize::new(nw, nh));
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_pip_resize_end(move || {
+            let s = st.borrow();
+            let next = s.config.pip_log.clone();
+            let c = s.ctx_core.clone();
+            s.rt.spawn(async move {
+                let mut cfg = c.config.write().await;
+                cfg.pip_log = next;
+                let _ = cfg.save_to_dir(&c.data_dir);
+            });
+        });
+    }
     // TikTok
     {
         let st = store.clone(); let ww = win.as_weak();
@@ -971,6 +1577,7 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.themes.avatar = "inherit".to_string();
                 s.config.themes.valorant = "inherit".to_string();
                 s.config.themes.mlbb = "inherit".to_string();
+                s.config.themes.music = "inherit".to_string();
                 apply_palette_to_config(&mut s.config, t);
                 s.save_config(&w, true);
             }
@@ -988,6 +1595,7 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.themes.avatar = pick(br.get_ov_avatar_idx());
                 s.config.themes.valorant = pick(br.get_ov_valorant_idx());
                 s.config.themes.mlbb = pick(br.get_ov_mlbb_idx());
+                s.config.themes.music = pick(br.get_ov_music_idx());
                 s.save_config(&w, true);
             }
         });
@@ -1664,7 +2272,160 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.canvas.valorant.visible = br.get_cv_val_vis();
                 s.config.canvas.mlbb.visible = br.get_cv_mlbb_vis();
                 s.config.canvas.avatar.visible = br.get_cv_avatar_vis();
+                s.config.canvas.music.visible = br.get_cv_music_vis();
                 br.set_canvas_dirty(false);
+                s.save_config(&w, true);
+            }
+        });
+    }
+    // Music & Song Request (Aeri)
+    {
+        let st = store.clone();
+        b.on_music_reconnect(move || {
+            let c = st.borrow().ctx_core.clone();
+            let v = *c.aeri_reload_tx.borrow();
+            let _ = c.aeri_reload_tx.send(v.wrapping_add(1));
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_music_control(move |act| {
+            use forminge_core::aeri::AeriCommand;
+            let cmd = match act.as_str() {
+                "toggle" => AeriCommand::Toggle,
+                "next" => AeriCommand::Next,
+                "prev" => AeriCommand::Prev,
+                "shuffle" => AeriCommand::Shuffle,
+                "repeat" => AeriCommand::Repeat,
+                "like" => AeriCommand::Like,
+                "dislike" => AeriCommand::Dislike,
+                _ => return,
+            };
+            let tx = st.borrow().ctx_core.aeri_cmd_tx.clone();
+            st.borrow().rt.spawn(async move { let _ = tx.send(cmd).await; });
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_music_queue_jump(move |idx, id| {
+            let tx = st.borrow().ctx_core.aeri_cmd_tx.clone();
+            let vid = (!id.is_empty()).then(|| id.to_string());
+            st.borrow().rt.spawn(async move {
+                let _ = tx.send(forminge_core::aeri::AeriCommand::Jump { index: idx.max(0) as usize, id: vid }).await;
+            });
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_music_queue_remove(move |idx, id| {
+            let c = st.borrow().ctx_core.clone();
+            let vid = (!id.is_empty()).then(|| id.to_string());
+            st.borrow().rt.spawn(async move {
+                if let Some(ref v) = vid {
+                    c.music_tracker.write().await.remove_requester_for(v);
+                }
+                let _ = c.aeri_cmd_tx.send(forminge_core::aeri::AeriCommand::Remove { index: idx.max(0) as usize, id: vid }).await;
+            });
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_music_submit_request(move |bypass| {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let query = br.get_music_req_input().to_string();
+                let user = if bypass { "Host".to_string() } else { br.get_music_sim_user().to_string() };
+                let role_key = if bypass {
+                    "host"
+                } else {
+                    SIM_ROLE_KEYS.get(br.get_music_sim_role_idx().max(0) as usize).copied().unwrap_or("everyone")
+                };
+                let roles = forminge_core::music::ViewerRoles::from_role_key(role_key);
+                let (c, tx) = { let s = st.borrow(); (s.ctx_core.clone(), s.ui_tx.clone()) };
+                st.borrow().rt.spawn(async move {
+                    let res = forminge_core::aeri::handle_song_request(&c, &user, &roles, &query, true, bypass).await;
+                    let _ = tx.send(UiEvent::MusicActionResult(res));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_music_grant_sim_gift(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let user = br.get_music_sim_user().to_string();
+                let c = st.borrow().ctx_core.clone();
+                st.borrow().rt.spawn(async move {
+                    let cfg = c.config.read().await.music.clone();
+                    let gift_name = if cfg.gift_required_name.trim().is_empty() { "Rose".to_string() } else { cfg.gift_required_name.clone() };
+                    let coins = cfg.gift_min_coins.max(1);
+                    let cnt = {
+                        let mut t = c.music_tracker.write().await;
+                        t.grant_simulated_gift(&user, &gift_name, coins, &cfg);
+                        t.gift_credit_users_count()
+                    };
+                    let snap = { let mut s = c.state.write().await; s.music.gift_credit_users = cnt; s.music.clone() };
+                    c.broadcast(WsMessage::Music(snap));
+                });
+                st.borrow_mut().notify(&w, "Kredit gift simulasi ditambahkan", false);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_music_clear_credits(move || {
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                c.music_tracker.write().await.clear_gift_credits();
+                let snap = { let mut s = c.state.write().await; s.music.gift_credit_users = 0; s.music.clone() };
+                c.broadcast(WsMessage::Music(snap));
+            });
+            if let Some(w) = ww.upgrade() { st.borrow_mut().notify(&w, "Kredit gift direset", false); }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_save_music(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                let mc = &mut s.config.music;
+                mc.enabled = br.get_music_enabled();
+                mc.requests_enabled = br.get_music_requests_enabled();
+                mc.aeri_ws_url = br.get_music_aeri_url().to_string();
+                mc.req_prefix = br.get_music_req_prefix().to_string();
+                mc.skip_prefix = br.get_music_skip_prefix().to_string();
+                mc.remove_prefix = br.get_music_remove_prefix().to_string();
+                mc.allow_everyone = br.get_music_allow_everyone();
+                mc.allow_follower = br.get_music_allow_follower();
+                mc.allow_friend = br.get_music_allow_friend();
+                mc.allow_subscriber = br.get_music_allow_subscriber();
+                mc.allow_moderator = br.get_music_allow_moderator();
+                mc.allow_gift = br.get_music_allow_gift();
+                mc.gift_min_coins = br.get_music_gift_min_coins().parse().unwrap_or(1);
+                mc.gift_required_name = br.get_music_gift_required_name().to_string();
+                mc.gift_consume_credit = br.get_music_gift_consume();
+                mc.skip_allow_requester = br.get_music_skip_requester();
+                mc.skip_allow_moderator = br.get_music_skip_mod();
+                mc.skip_allow_subscriber = br.get_music_skip_sub();
+                mc.skip_allow_everyone = br.get_music_skip_everyone();
+                mc.cooldown_secs = br.get_music_cooldown().parse().unwrap_or(15);
+                mc.max_queue_size = br.get_music_max_queue().parse().unwrap_or(20);
+                mc.max_duration_secs = br.get_music_max_duration().parse().unwrap_or(600);
+                mc.anti_duplicate = br.get_music_anti_dup();
+                mc.show_cover = br.get_music_show_cover();
+                mc.show_progress = br.get_music_show_progress();
+                mc.show_requester = br.get_music_show_requester();
+                mc.show_queue = br.get_music_show_queue();
+                mc.queue_visible_count = br.get_music_queue_visible().clamp(1, 10) as u32;
+                mc.layout = LAYOUTS.get(br.get_music_layout_idx().max(0) as usize).copied().unwrap_or("card").to_string();
+                mc.font_size = br.get_music_font_size().clamp(12, 40) as u32;
+                mc.border_radius = br.get_music_radius().clamp(0, 64) as u32;
+                mc.bg_opacity = br.get_music_opacity();
+                mc.accent_color = br.get_music_accent().to_string();
+                mc.bg_color = br.get_music_bg().to_string();
+                mc.text_color = br.get_music_text().to_string();
                 s.save_config(&w, true);
             }
         });

@@ -199,6 +199,12 @@ pub fn apply_palette_to_config(cfg: &mut AppConfig, t: &ThemeMeta) {
     cfg.mlbb.accent_color = t.accent.to_string();
     cfg.mlbb.border_radius = t.radius;
     cfg.mlbb.bg_opacity = if t.transparent { 0.0 } else { 0.96 };
+
+    cfg.music.bg_color = t.bg.to_string();
+    cfg.music.text_color = t.text.to_string();
+    cfg.music.accent_color = t.accent.to_string();
+    cfg.music.border_radius = t.radius;
+    cfg.music.bg_opacity = if t.transparent { 0.0 } else { 0.96 };
 }
 
 pub fn load_mlbb_slint_image(tier_id: u32) -> Image {

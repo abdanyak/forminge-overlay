@@ -19,12 +19,18 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.2.0 — Dual Edition (`Slint` Ultra-Hemat RAM + `WebView2`)
+## v1.3.0 — Dual Edition (`Slint` Ultra-Hemat RAM + `WebView2`)
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.2.0_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~42 MB RSS** di pengujian Linux headless, nol WebView2/HTML/JS, target `< 150 MB` RAM |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.2.0_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Tampilan HTML/CSS/JS dengan live `iframe` preview + argumen hemat RAM WebView2 |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.3.0_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 150 MB RAM** (nol WebView2/HTML/JS), hemat CPU & click-through Win32 PiP |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.3.0_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | HTML/CSS/JS ringan (30 `iframe` tema diganti kartu CSS), argumen hemat RAM WebView2 |
+
+**Fitur Baru `v1.3.0`:**
+- **Sinkron Musik & Request Lagu ([Aeri](https://github.com/grapedjuice/aeri))**: Mendukung judul & artis, link YouTube/YTM, serta Spotify. Izin request per kategori (`Semua Orang`, `Follower`, `Teman`, `Subscriber/SuperFan`, `Moderator`, & `Gift/Coin`), command **`!play`/`!req`**, **`!skip`**, **`!remove`/`!cancel`**, overlay `/overlay/music` (10 tema + antrean *Up Next*), dan widget Canvas Studio.
+- **Laporan Perkembangan Live (`Hari Ini`, `7 Hari`, `30 Hari`)**: Mencatat total `Like`, `Follow`, `Gift`, `Share`, `Pengunjung Join`, dan **`Durasi Live`** asli ke `reports.json` (retensi 90 hari) lengkap dengan grafik tren harian.
+- **Filter Log Event & Popup PiP Klik-Tembus**: Filter log per jenis (`Semua`, `Like`, `Follow`, `Gift`, `Share`, `Join`, `Chat`, `Musik`), pop-out **Picture-in-Picture** transparan yang bisa digeser/diubah ukuran, lalu **`Pin / Klik Tembus`** (`WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE` di Slint / `set_ignore_cursor_events(true)` di Tauri) agar tidak mencuri fokus saat bermain game seperti Valorant. Buka kunci kembali dari Dashboard atau System Tray.
+- **Optimasi 10 Tema & Galeri Kompak**: Font seragam & tajam (`Plus Jakarta Sans`, `Bahnschrift`, `JetBrains Mono`, `Nunito`, `Palatino Linotype`), tanpa `backdrop-filter` berat, perbaikan chamfer `bc-asta`, badge `#1`–`#10` `ghibli-botanical`, sparkle `pastel-anime`, dan galeri kartu tema ringkas siap tambah tema baru.
 
 > *Catatan arsitektur:* Kedua edisi berbagi engine **`crates/core`** (`127.0.0.1:3847/overlay/*`) untuk melayani **Browser Source** OBS Studio dan TikTok Live Studio.
 

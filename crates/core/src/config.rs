@@ -417,6 +417,92 @@ impl Default for MlbbOverlayConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct MusicOverlayConfig {
+    pub enabled: bool,
+    pub requests_enabled: bool,
+    pub aeri_ws_url: String,
+    pub req_prefix: String,
+    pub skip_prefix: String,
+    pub remove_prefix: String,
+    // Viewer categories allowed to request songs (!play / !req)
+    pub allow_everyone: bool,
+    pub allow_follower: bool,
+    pub allow_friend: bool,
+    pub allow_subscriber: bool,
+    pub allow_moderator: bool,
+    pub allow_gift: bool,
+    pub gift_min_coins: u64,
+    pub gift_required_name: String,
+    pub gift_consume_credit: bool,
+    // !skip permissions
+    pub skip_allow_requester: bool,
+    pub skip_allow_moderator: bool,
+    pub skip_allow_subscriber: bool,
+    pub skip_allow_everyone: bool,
+    // Queue & moderation limits
+    pub cooldown_secs: u64,
+    pub max_queue_size: u32,
+    pub max_duration_secs: u64,
+    pub anti_duplicate: bool,
+    // Overlay appearance
+    pub show_cover: bool,
+    pub show_progress: bool,
+    pub show_requester: bool,
+    pub show_queue: bool,
+    pub queue_visible_count: u32,
+    pub layout: String, // "card" | "compact" | "pill"
+    pub accent_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f32,
+    pub text_color: String,
+    pub border_radius: u32,
+    pub font_size: u32,
+}
+
+impl Default for MusicOverlayConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            requests_enabled: true,
+            aeri_ws_url: "ws://127.0.0.1:26540".to_string(),
+            req_prefix: "!req".to_string(),
+            skip_prefix: "!skip".to_string(),
+            remove_prefix: "!remove".to_string(),
+            allow_everyone: true,
+            allow_follower: true,
+            allow_friend: true,
+            allow_subscriber: true,
+            allow_moderator: true,
+            allow_gift: false,
+            gift_min_coins: 1,
+            gift_required_name: String::new(),
+            gift_consume_credit: true,
+            skip_allow_requester: true,
+            skip_allow_moderator: true,
+            skip_allow_subscriber: false,
+            skip_allow_everyone: false,
+            cooldown_secs: 15,
+            max_queue_size: 20,
+            max_duration_secs: 600,
+            anti_duplicate: true,
+            show_cover: true,
+            show_progress: true,
+            show_requester: true,
+            show_queue: true,
+            queue_visible_count: 5,
+            layout: "card".to_string(),
+            accent_color: "#111111".to_string(),
+            bg_color: "#ffffff".to_string(),
+            bg_opacity: 0.96,
+            text_color: "#111111".to_string(),
+            border_radius: 18,
+            font_size: 18,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ThemeConfig {
     pub global: String,   // "flork-mono" | "neon-cyber" | "pastel-anime" | "manga-shonen" | "eva-mecha" | "ghibli-botanical" | "bc-asta" | "bc-yuno" | "bc-yami" | "transparent-minimal"
     pub likes: String,    // "inherit" | theme id
@@ -424,6 +510,7 @@ pub struct ThemeConfig {
     pub avatar: String,
     pub valorant: String,
     pub mlbb: String,
+    pub music: String,
 }
 
 impl Default for ThemeConfig {
@@ -435,6 +522,7 @@ impl Default for ThemeConfig {
             avatar: "inherit".to_string(),
             valorant: "inherit".to_string(),
             mlbb: "inherit".to_string(),
+            music: "inherit".to_string(),
         }
     }
 }
@@ -520,6 +608,7 @@ pub struct CanvasConfig {
     pub valorant: CanvasItem,
     pub mlbb: CanvasItem,
     pub avatar: CanvasItem,
+    pub music: CanvasItem,
 }
 
 impl Default for CanvasConfig {
@@ -573,6 +662,15 @@ impl Default for CanvasConfig {
                 scale: 1.0,
                 z: 3,
             },
+            music: CanvasItem {
+                visible: false,
+                x: 496.0,
+                y: 800.0,
+                w: 440.0,
+                h: 248.0,
+                scale: 1.0,
+                z: 2,
+            },
         }
     }
 }
@@ -595,6 +693,38 @@ impl Default for UpdaterConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct PipLogConfig {
+    pub open: bool,
+    pub pinned: bool,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub opacity: f32,
+    pub transparent_bg: bool,
+    pub filter: String, // "all" | "like" | "follow" | "gift" | "share" | "join" | "chat" | "music"
+    pub font_size: u32,
+}
+
+impl Default for PipLogConfig {
+    fn default() -> Self {
+        Self {
+            open: false,
+            pinned: false,
+            x: 1460,
+            y: 24,
+            width: 340,
+            height: 420,
+            opacity: 0.78,
+            transparent_bg: true,
+            filter: "all".to_string(),
+            font_size: 12,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppConfig {
     pub language: Language,
     pub server_port: u16,
@@ -605,9 +735,11 @@ pub struct AppConfig {
     pub avatar: AvatarOverlayConfig,
     pub valorant: ValorantOverlayConfig,
     pub mlbb: MlbbOverlayConfig,
+    pub music: MusicOverlayConfig,
     pub themes: ThemeConfig,
     pub tts: TtsConfig,
     pub canvas: CanvasConfig,
+    pub pip_log: PipLogConfig,
     pub updater: UpdaterConfig,
 }
 
@@ -623,9 +755,11 @@ impl Default for AppConfig {
             avatar: AvatarOverlayConfig::default(),
             valorant: ValorantOverlayConfig::default(),
             mlbb: MlbbOverlayConfig::default(),
+            music: MusicOverlayConfig::default(),
             themes: ThemeConfig::default(),
             tts: TtsConfig::default(),
             canvas: CanvasConfig::default(),
+            pip_log: PipLogConfig::default(),
             updater: UpdaterConfig::default(),
         }
     }
@@ -659,6 +793,7 @@ impl AppConfig {
             "alerts": self.alerts,
             "avatar": self.avatar,
             "mlbb": self.mlbb,
+            "music": self.music,
             "canvas": self.canvas,
             "valorant": {
                 "riot_name": self.valorant.riot_name,
@@ -691,6 +826,7 @@ impl AppConfig {
         self.themes.avatar = sanitize_theme_id(&self.themes.avatar, true);
         self.themes.valorant = sanitize_theme_id(&self.themes.valorant, true);
         self.themes.mlbb = sanitize_theme_id(&self.themes.mlbb, true);
+        self.themes.music = sanitize_theme_id(&self.themes.music, true);
 
         self.likes.bg_opacity = self.likes.bg_opacity.clamp(0.0, 1.0);
         self.likes.font_size = self.likes.font_size.clamp(12, 64);
@@ -767,6 +903,19 @@ impl AppConfig {
         self.tts.alert_tts_voice = crate::tts::normalize_voice(&self.tts.alert_tts_voice).to_string();
         self.tts.comment_tts_voice = crate::tts::normalize_voice(&self.tts.comment_tts_voice).to_string();
 
+        self.music.aeri_ws_url = crate::aeri::normalize_aeri_ws_url(&self.music.aeri_ws_url);
+        self.music.cooldown_secs = self.music.cooldown_secs.clamp(0, 600);
+        self.music.max_queue_size = self.music.max_queue_size.clamp(1, 50);
+        self.music.max_duration_secs = self.music.max_duration_secs.clamp(0, 3600);
+        self.music.queue_visible_count = self.music.queue_visible_count.clamp(1, 10);
+        self.music.gift_min_coins = self.music.gift_min_coins.clamp(1, 100_000);
+        self.music.bg_opacity = self.music.bg_opacity.clamp(0.0, 1.0);
+        self.music.font_size = self.music.font_size.clamp(12, 40);
+        self.music.border_radius = self.music.border_radius.clamp(0, 64);
+        if !matches!(self.music.layout.as_str(), "card" | "compact" | "pill") {
+            self.music.layout = "card".to_string();
+        }
+
         if self.canvas.orientation != "portrait" {
             self.canvas.orientation = "landscape".to_string();
         }
@@ -790,6 +939,7 @@ impl AppConfig {
             &mut self.canvas.valorant,
             &mut self.canvas.mlbb,
             &mut self.canvas.avatar,
+            &mut self.canvas.music,
         ] {
             item.w = item.w.clamp(120.0, max_dim);
             item.h = item.h.clamp(60.0, max_dim);
@@ -798,6 +948,17 @@ impl AppConfig {
             item.scale = item.scale.clamp(0.3, 2.5);
             item.z = item.z.clamp(0, 50);
         }
+
+        self.pip_log.width = self.pip_log.width.clamp(220, 1200);
+        self.pip_log.height = self.pip_log.height.clamp(160, 1080);
+        self.pip_log.opacity = self.pip_log.opacity.clamp(0.2, 1.0);
+        self.pip_log.font_size = self.pip_log.font_size.clamp(10, 20);
+        self.pip_log.filter = match self.pip_log.filter.trim().to_ascii_lowercase().as_str() {
+            "like" | "follow" | "gift" | "share" | "join" | "chat" | "music" => {
+                self.pip_log.filter.trim().to_ascii_lowercase()
+            }
+            _ => "all".to_string(),
+        };
     }
 
     pub fn load_from_dir(data_dir: &Path) -> Self {

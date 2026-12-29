@@ -37,6 +37,7 @@
     <iframe id="f-valorant" src="/overlay/valorant?tight=1"></iframe>
     <iframe id="f-mlbb" src="/overlay/mlbb?tight=1"></iframe>
     <iframe id="f-avatar" src="/overlay/avatar?tight=1"></iframe>
+    <iframe id="f-music" src="/overlay/music?tight=1"></iframe>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
@@ -47,8 +48,9 @@
       valorant: document.getElementById('f-valorant'),
       mlbb: document.getElementById('f-mlbb'),
       avatar: document.getElementById('f-avatar'),
+      music: document.getElementById('f-music'),
     };
-    const autoHeights = { likes: 0, valorant: 0, mlbb: 0 };
+    const autoHeights = { likes: 0, valorant: 0, mlbb: 0, music: 0 };
     let cw = 1920;
     let ch = 1080;
 
@@ -75,7 +77,7 @@
         el.style.left = (item.x ?? 0) + 'px';
         el.style.top = (item.y ?? 0) + 'px';
         el.style.width = (item.w ?? 400) + 'px';
-        const targetH = (key === 'likes' || key === 'valorant' || key === 'mlbb') && autoHeights[key] > 0
+        const targetH = (key === 'likes' || key === 'valorant' || key === 'mlbb' || key === 'music') && autoHeights[key] > 0
           ? autoHeights[key]
           : (item.h ?? 220);
         el.style.height = targetH + 'px';
@@ -88,7 +90,7 @@
     window.addEventListener('message', (ev) => {
       const d = ev.data;
       if (!d || d.source !== 'forminge-overlay') return;
-      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb') && Number(d.h) > 0) {
+      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music') && Number(d.h) > 0) {
         const h = Math.ceil(Number(d.h));
         autoHeights[d.widget] = h;
         const el = frames[d.widget];

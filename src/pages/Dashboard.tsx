@@ -1,21 +1,60 @@
-import { useEffect, useRef, useState } from 'react';
-import { api, overlayBaseUrl } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, closePipLogWindow, openPipLogWindow, overlayBaseUrl, setPipLogPinnedNative } from '../api';
 import { t } from '../i18n';
-import type { AppConfig, Language, RuntimeState } from '../types';
+import type { AppConfig, Language, ReportsSummary, RuntimeState } from '../types';
 
 interface Props {
   lang: Language;
   config: AppConfig;
   state: RuntimeState;
+  reports: ReportsSummary | null;
+  onReportsChange: (rep: ReportsSummary) => void;
   onSaveConfig: (next: AppConfig) => Promise<void>;
   notify: (msg: string) => void;
 }
 
-export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) {
+const LOG_FILTERS = [
+  { id: 'all', labelId: 'Semua', labelEn: 'All' },
+  { id: 'like', labelId: 'Like', labelEn: 'Like' },
+  { id: 'follow', labelId: 'Follow', labelEn: 'Follow' },
+  { id: 'gift', labelId: 'Gift', labelEn: 'Gift' },
+  { id: 'share', labelId: 'Share', labelEn: 'Share' },
+  { id: 'join', labelId: 'Join', labelEn: 'Join' },
+  { id: 'chat', labelId: 'Chat', labelEn: 'Chat' },
+  { id: 'music', labelId: 'Musik', labelEn: 'Music' },
+] as const;
+
+function formatDurationHms(secs: number): string {
+  const s = Math.max(0, Math.floor(secs || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}j ${String(m).padStart(2, '0')}m ${String(rem).padStart(2, '0')}d`;
+  if (m > 0) return `${m}m ${String(rem).padStart(2, '0')}d`;
+  return `${rem}d`;
+}
+
+export function Dashboard({ lang, config, state, reports, onReportsChange, onSaveConfig, notify }: Props) {
   const [username, setUsername] = useState(config.tiktok.username || '');
   const [busy, setBusy] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [reportRange, setReportRange] = useState<'today' | 'week' | 'month'>('today');
   const hydratedRef = useRef(Boolean(config.tiktok.username));
+
+  const logFilter = config.pip_log?.filter || 'all';
+  const pipPinned = Boolean(config.pip_log?.pinned);
+  const pipOpacity = config.pip_log?.opacity ?? 0.78;
+  const pipTransparent = config.pip_log?.transparent_bg ?? true;
+  const [localOpacity, setLocalOpacity] = useState(pipOpacity);
+
+  useEffect(() => {
+    setLocalOpacity(pipOpacity);
+  }, [pipOpacity]);
+
+  const filteredEvents = useMemo(
+    () => state.recent_events.filter((ev) => logFilter === 'all' || ev.kind.toLowerCase() === logFilter),
+    [state.recent_events, logFilter]
+  );
 
   useEffect(() => {
     if (!hydratedRef.current && config.tiktok.username) {
@@ -47,6 +86,7 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
     { key: 'url_avatar' as const, path: '/overlay/avatar' },
     { key: 'url_valorant' as const, path: '/overlay/valorant' },
     { key: 'url_mlbb' as const, path: '/overlay/mlbb' },
+    { key: 'url_music' as const, path: '/overlay/music' },
     { key: 'url_all' as const, path: '/overlay/all' },
   ];
 
@@ -88,6 +128,21 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
     }
   }
 
+  const reportTotals = reportRange === 'today'
+    ? reports?.today
+    : reportRange === 'week'
+    ? reports?.week_totals
+    : reports?.month_totals;
+  const reportDays = reportRange === 'week'
+    ? (reports?.daily_7d || [])
+    : reportRange === 'month'
+    ? (reports?.daily_30d || [])
+    : [];
+  const maxLikesDay = Math.max(1, ...reportDays.map((d) => d.likes || 0));
+  const activeReportDays = reportDays.filter(
+    (d) => d.likes > 0 || d.follows > 0 || d.gifts > 0 || d.shares > 0 || d.joins > 0 || d.live_duration_secs > 0
+  );
+
   return (
     <div className="page-inner">
       <div className="stats-grid">
@@ -121,6 +176,155 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
           <div className="stat-value">{state.viewer_count.toLocaleString('en-US')}</div>
           <div className="stat-meta">Share: {state.counters.shares}</div>
         </div>
+      </div>
+
+      {/* Daily / Weekly / Monthly Stream Reports */}
+      <div className="card stack">
+        <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div>
+              <div className="card-title">
+                {lang === 'en' ? 'Stream Analytics & Reports' : 'Laporan Perkembangan Live'}
+              </div>
+              <div className="card-desc">
+                {lang === 'en'
+                  ? 'Daily, 7-day, and 30-day totals (real TikTok Live events & connected Live duration).'
+                  : 'Rekam harian, 7 hari, dan 30 hari (event TikTok Live asli & durasi koneksi Live).'}
+              </div>
+            </div>
+            {reports?.is_live_tracking && (
+              <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
+                ● {lang === 'en' ? 'RECORDING LIVE' : 'MEREKAM LIVE'}
+              </span>
+            )}
+          </div>
+          <div className="btn-row">
+            {([
+              ['today', lang === 'en' ? 'Today' : 'Hari Ini'],
+              ['week', lang === 'en' ? '7 Days' : '7 Hari'],
+              ['month', lang === 'en' ? '30 Days' : '30 Hari'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                id={`report-tab-${key}`}
+                className={`btn btn-sm ${reportRange === key ? 'btn-primary' : ''}`}
+                onClick={() => setReportRange(key)}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              className="btn btn-sm"
+              onClick={async () => {
+                try {
+                  const rep = await api.resetReportToday();
+                  onReportsChange(rep);
+                  notify(lang === 'en' ? "Today's report reset" : 'Laporan hari ini direset');
+                } catch (e) {
+                  notify(String(e));
+                }
+              }}
+            >
+              {lang === 'en' ? 'Reset Today' : 'Reset Hari Ini'}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+          {[
+            ['Likes', (reportTotals?.likes ?? 0).toLocaleString('en-US')],
+            ['Follow', (reportTotals?.follows ?? 0).toLocaleString('en-US')],
+            ['Gift (Coin)', `${(reportTotals?.gifts ?? 0).toLocaleString('en-US')} (${(reportTotals?.diamonds ?? 0).toLocaleString('en-US')})`],
+            ['Share', (reportTotals?.shares ?? 0).toLocaleString('en-US')],
+            [lang === 'en' ? 'Joins' : 'Pengunjung Join', (reportTotals?.joins ?? 0).toLocaleString('en-US')],
+            [lang === 'en' ? 'Live Duration' : 'Durasi Live', formatDurationHms(reportTotals?.live_duration_secs ?? 0)],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              style={{
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'var(--bg-subtle, #f8fafc)',
+                border: '1px solid var(--border, #e4e4e7)',
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted, #71717a)' }}>{label}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+            </div>
+          ))}
+        </div>
+
+        {reportRange !== 'today' && (
+          <div className="stack" style={{ gap: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: reportRange === 'week' ? 10 : 3,
+                height: 92,
+                padding: '12px 10px 8px',
+                borderRadius: 10,
+                background: '#fafafa',
+                border: '1px solid #e4e4e7',
+              }}
+            >
+              {reportDays.map((d, idx) => {
+                const pct = d.likes > 0 ? Math.max(8, Math.round((d.likes / maxLikesDay) * 100)) : 4;
+                const showLbl = reportDays.length <= 7 || idx === 0 || idx === reportDays.length - 1 || idx % 5 === 0;
+                return (
+                  <div
+                    key={d.date}
+                    title={`${d.date}: ${d.likes} likes, ${d.follows} follow, ${d.gifts} gift, ${formatDurationHms(d.live_duration_secs)}`}
+                    style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 4 }}
+                  >
+                    <div
+                      style={{
+                        width: '100%',
+                        height: `${Math.round(pct * 0.56)}px`,
+                        borderRadius: 3,
+                        background: d.likes > 0 ? '#09090b' : '#e4e4e7',
+                      }}
+                    />
+                    <span style={{ fontSize: reportDays.length <= 7 ? 10 : 8, color: '#71717a', minHeight: 11 }}>
+                      {showLbl ? d.date.slice(5) : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {activeReportDays.length > 0 && (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', color: '#71717a', borderBottom: '1px solid #e4e4e7' }}>
+                      <th style={{ padding: '6px 8px' }}>{lang === 'en' ? 'Date' : 'Tanggal'}</th>
+                      <th style={{ padding: '6px 8px' }}>Like</th>
+                      <th style={{ padding: '6px 8px' }}>Follow</th>
+                      <th style={{ padding: '6px 8px' }}>Gift</th>
+                      <th style={{ padding: '6px 8px' }}>Share</th>
+                      <th style={{ padding: '6px 8px' }}>Join</th>
+                      <th style={{ padding: '6px 8px' }}>{lang === 'en' ? 'Duration' : 'Durasi'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...activeReportDays].reverse().map((d) => (
+                      <tr key={d.date} style={{ borderBottom: '1px solid #f4f4f5' }}>
+                        <td style={{ padding: '6px 8px', fontWeight: 700 }}>{d.date}</td>
+                        <td style={{ padding: '6px 8px' }}>{d.likes.toLocaleString('en-US')}</td>
+                        <td style={{ padding: '6px 8px' }}>{d.follows}</td>
+                        <td style={{ padding: '6px 8px' }}>{d.gifts} ({d.diamonds})</td>
+                        <td style={{ padding: '6px 8px' }}>{d.shares}</td>
+                        <td style={{ padding: '6px 8px' }}>{d.joins}</td>
+                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>{formatDurationHms(d.live_duration_secs)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid-2">
@@ -228,11 +432,55 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
 
       <div className="grid-split">
         <div className="card stack">
-          <div className="card-header" style={{ marginBottom: 4 }}>
+          <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
             <div>
               <div className="card-title">{t(lang, 'recent_feed_title')}</div>
             </div>
-            <div className="btn-row">
+            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              <button
+                id="pip-log-open-btn"
+                className="btn btn-sm"
+                onClick={async () => {
+                  await api.updatePipLog({ open: true });
+                  await openPipLogWindow();
+                }}
+              >
+                {lang === 'en' ? 'Pop Out PiP' : 'Popup PiP'}
+              </button>
+              {pipPinned ? (
+                <button
+                  id="pip-log-unlock-btn"
+                  className="btn btn-sm btn-primary"
+                  onClick={async () => {
+                    await setPipLogPinnedNative(false);
+                    await api.updatePipLog({ pinned: false });
+                    notify(lang === 'en' ? 'PiP unlocked' : 'PiP dibuka kuncinya');
+                  }}
+                >
+                  {lang === 'en' ? 'Unlock PiP' : 'Buka Kunci PiP'}
+                </button>
+              ) : (
+                <button
+                  id="pip-log-pin-btn"
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    await api.updatePipLog({ open: true, pinned: true });
+                    await setPipLogPinnedNative(true);
+                    notify(lang === 'en' ? 'PiP pinned (click-through)' : 'PiP dikunci (klik tembus)');
+                  }}
+                >
+                  {lang === 'en' ? 'Pin / Fix PiP' : 'Pin / Klik Tembus'}
+                </button>
+              )}
+              <button
+                className="btn btn-sm"
+                onClick={async () => {
+                  await closePipLogWindow();
+                  await api.updatePipLog({ open: false, pinned: false });
+                }}
+              >
+                {lang === 'en' ? 'Close PiP' : 'Tutup PiP'}
+              </button>
               <button
                 id="clear-events-btn"
                 className="btn btn-sm btn-danger"
@@ -256,11 +504,57 @@ export function Dashboard({ lang, config, state, onSaveConfig, notify }: Props) 
             </div>
           </div>
 
-          {state.recent_events.length === 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
+            <span style={{ color: '#71717a', fontWeight: 600 }}>
+              {lang === 'en' ? 'PiP Opacity:' : 'Opasitas PiP:'}
+            </span>
+            <input
+              type="range"
+              min={0.25}
+              max={1}
+              step={0.05}
+              value={localOpacity}
+              onChange={(e) => setLocalOpacity(Number(e.target.value))}
+              onMouseUp={() => void api.updatePipLog({ opacity: localOpacity })}
+              onTouchEnd={() => void api.updatePipLog({ opacity: localOpacity })}
+              onKeyUp={() => void api.updatePipLog({ opacity: localOpacity })}
+              style={{ width: 120 }}
+            />
+            <span style={{ fontWeight: 700, minWidth: 36 }}>{Math.round(localOpacity * 100)}%</span>
+            <button
+              className={`btn btn-sm ${pipTransparent ? 'btn-primary' : ''}`}
+              onClick={() => void api.updatePipLog({ transparent_bg: !pipTransparent })}
+            >
+              {pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}
+            </button>
+            {pipPinned && (
+              <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
+                {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {LOG_FILTERS.map((f) => {
+              const active = logFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  id={`log-filter-${f.id}`}
+                  className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                  onClick={() => void api.updatePipLog({ filter: f.id })}
+                >
+                  {lang === 'en' ? f.labelEn : f.labelId}
+                </button>
+              );
+            })}
+          </div>
+
+          {filteredEvents.length === 0 ? (
             <div className="notice">{t(lang, 'recent_feed_empty')}</div>
           ) : (
             <div className="feed-list">
-              {state.recent_events.map((ev) => (
+              {filteredEvents.map((ev) => (
                 <div className="feed-item" key={ev.id}>
                   <span className={`feed-tag tag-${ev.kind}`}>{ev.kind}</span>
                   <span className="feed-user">{ev.user}</span>

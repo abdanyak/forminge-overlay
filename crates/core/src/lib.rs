@@ -1,3 +1,4 @@
+pub mod aeri;
 pub mod alerts;
 pub mod assets;
 pub mod audio;
@@ -5,6 +6,9 @@ pub mod config;
 pub mod gifts;
 pub mod logging;
 pub mod mlbb;
+pub mod music;
+pub mod music_resolver;
+pub mod reports;
 pub mod server;
 pub mod simulator;
 pub mod state;

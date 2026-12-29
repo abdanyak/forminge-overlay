@@ -9,10 +9,12 @@ const dict = {
     nav_avatar: 'Reactive Avatar',
     nav_valorant: 'Valorant Rank',
     nav_mlbb: 'MLBB Rank',
+    nav_music: 'Musik & Req',
     nav_simulator: 'Simulator',
     nav_settings: 'Pengaturan',
-    themes_desc: 'Pilih 9 tema visual dengan model & notifikasi berbeda (termasuk Anime & Black Clover), terapkan global atau satuan.',
+    themes_desc: 'Pilih 10 tema visual dengan model & notifikasi berbeda (termasuk Anime, Black Clover & Transparan), terapkan global atau satuan.',
     mlbb_desc: 'Atur overlay rank Mobile Legends, jumlah bintang, serta kontrol cepat Win/Lose.',
+    music_desc: 'Sinkron Aeri (ws://127.0.0.1:26540) untuk request lagu judul/artis, link Spotify/YouTube, kategori viewer, dan daftar antrean.',
 
     status_disconnected: 'Terputus',
     status_connecting: 'Menyambung...',
@@ -57,6 +59,7 @@ const dict = {
     url_avatar: 'Reactive Avatar',
     url_valorant: 'Valorant Rank',
     url_mlbb: 'MLBB Rank',
+    url_music: 'Musik & Request (Aeri)',
     url_all: 'Semua Overlay',
 
     quick_test_title: 'Tes Cepat',
@@ -287,10 +290,12 @@ const dict = {
     nav_avatar: 'Reactive Avatar',
     nav_valorant: 'Valorant Rank',
     nav_mlbb: 'MLBB Rank',
+    nav_music: 'Music & Req',
     nav_simulator: 'Simulator',
     nav_settings: 'Settings',
-    themes_desc: 'Choose from 9 distinct overlay themes (incl. Anime & Black Clover styles) and apply globally or per overlay.',
+    themes_desc: 'Choose from 10 distinct overlay themes (incl. Anime, Black Clover & Transparent) and apply globally or per overlay.',
     mlbb_desc: 'Configure the Mobile Legends rank overlay, star count, and quick Win/Lose controls.',
+    music_desc: 'Sync with Aeri (ws://127.0.0.1:26540) for title/artist & Spotify/YouTube requests, viewer tiers, and queue list.',
 
     status_disconnected: 'Disconnected',
     status_connecting: 'Connecting...',
@@ -335,6 +340,7 @@ const dict = {
     url_avatar: 'Reactive Avatar',
     url_valorant: 'Valorant Rank',
     url_mlbb: 'MLBB Rank',
+    url_music: 'Music & Request (Aeri)',
     url_all: 'All Overlays',
 
     quick_test_title: 'Quick Test',

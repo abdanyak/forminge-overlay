@@ -176,6 +176,8 @@ pub struct RuntimeState {
     pub valorant: ValorantState,
     #[serde(default)]
     pub mlbb: crate::mlbb::MlbbState,
+    #[serde(default)]
+    pub music: crate::music::MusicState,
     pub audio: AudioState,
     pub auto_sim_running: bool,
     pub recent_events: VecDeque<EventLogEntry>,
@@ -197,6 +199,7 @@ impl Default for RuntimeState {
             counters: SessionCounters::default(),
             valorant: ValorantState::default(),
             mlbb: crate::mlbb::MlbbState::default(),
+            music: crate::music::MusicState::default(),
             audio: AudioState::default(),
             auto_sim_running: false,
             recent_events: VecDeque::new(),
@@ -370,6 +373,7 @@ pub enum WsMessage {
     },
     Valorant(ValorantState),
     Mlbb(crate::mlbb::MlbbState),
+    Music(crate::music::MusicState),
     EventLog(EventLogEntry),
     EventsCleared,
     Chat {
@@ -381,6 +385,8 @@ pub enum WsMessage {
         timestamp: DateTime<Utc>,
     },
     Counters(SessionCounters),
+    Reports(crate::reports::ReportsSummary),
+    PipLogUpdated(crate::config::PipLogConfig),
     SimStatus {
         running: bool,
     },
@@ -398,6 +404,7 @@ pub struct AppContext {
     pub data_dir: PathBuf,
     pub config: Arc<RwLock<AppConfig>>,
     pub state: Arc<RwLock<RuntimeState>>,
+    pub reports: Arc<RwLock<crate::reports::ReportsStore>>,
     pub ws_tx: broadcast::Sender<WsMessage>,
     pub alert_tx: mpsc::Sender<AlertQueueCommand>,
     pub tiktok_stop_tx: Arc<RwLock<Option<watch::Sender<bool>>>>,
@@ -406,23 +413,32 @@ pub struct AppContext {
     pub audio_reload_tx: watch::Sender<u64>,
     pub sim_stop_tx: Arc<RwLock<Option<watch::Sender<bool>>>>,
     pub valorant_refresh_tx: mpsc::Sender<()>,
+    pub aeri_cmd_tx: mpsc::Sender<crate::aeri::AeriCommand>,
+    pub aeri_reload_tx: watch::Sender<u64>,
+    pub music_tracker: Arc<RwLock<crate::music::MusicTracker>>,
     pub http_client: reqwest::Client,
     pub tts_player: crate::tts_player::TtsPlayerHandle,
     session_dirty: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl AppContext {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         data_dir: PathBuf,
         config: AppConfig,
         alert_tx: mpsc::Sender<AlertQueueCommand>,
         audio_reload_tx: watch::Sender<u64>,
         valorant_refresh_tx: mpsc::Sender<()>,
+        aeri_cmd_tx: mpsc::Sender<crate::aeri::AeriCommand>,
+        aeri_reload_tx: watch::Sender<u64>,
     ) -> Self {
         let state = RuntimeState::load_session(&data_dir);
+        let reports = crate::reports::ReportsStore::load_from_dir(&data_dir);
         let (ws_tx, _) = broadcast::channel(512);
         let http_client = reqwest::Client::builder()
             .user_agent(format!("FormingeOverlay/{}", APP_VERSION))
+            .pool_max_idle_per_host(2)
+            .pool_idle_timeout(std::time::Duration::from_secs(30))
             .timeout(std::time::Duration::from_secs(12))
             .build()
             .unwrap_or_default();
@@ -432,6 +448,7 @@ impl AppContext {
             data_dir,
             config: Arc::new(RwLock::new(config)),
             state: Arc::new(RwLock::new(state)),
+            reports: Arc::new(RwLock::new(reports)),
             ws_tx,
             alert_tx,
             tiktok_stop_tx: Arc::new(RwLock::new(None)),
@@ -440,6 +457,9 @@ impl AppContext {
             audio_reload_tx,
             sim_stop_tx: Arc::new(RwLock::new(None)),
             valorant_refresh_tx,
+            aeri_cmd_tx,
+            aeri_reload_tx,
+            music_tracker: Arc::new(RwLock::new(crate::music::MusicTracker::default())),
             http_client,
             tts_player,
             session_dirty: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -469,6 +489,21 @@ impl AppContext {
                 {
                     let state = ctx.state.read().await;
                     state.save_session(&ctx.data_dir);
+                }
+                let report_summary = {
+                    let mut rep = ctx.reports.write().await;
+                    let accrued = rep.accrue_live_duration();
+                    if rep.is_dirty() {
+                        rep.save_to_dir(&ctx.data_dir);
+                        Some(rep.summary())
+                    } else if accrued > 0 {
+                        Some(rep.summary())
+                    } else {
+                        None
+                    }
+                };
+                if let Some(summary) = report_summary {
+                    ctx.broadcast(WsMessage::Reports(summary));
                 }
             }
         });
@@ -546,6 +581,7 @@ impl AppContext {
             viewer_count: viewers,
         });
         if !simulated {
+            self.reports.write().await.record_likes(actual_delta);
             self.persist_session().await;
         }
     }
@@ -640,7 +676,41 @@ impl AppContext {
 
         self.broadcast(WsMessage::Counters(counters));
         self.broadcast(WsMessage::EventLog(log_entry));
+        if !simulated {
+            let mut rep = self.reports.write().await;
+            match kind {
+                AlertKind::Join => rep.record_join(),
+                AlertKind::Follow => rep.record_follow(),
+                AlertKind::Share => rep.record_share(),
+                AlertKind::Gift => rep.record_gift(count.max(1), diamonds),
+                AlertKind::Subscribe => {}
+            }
+            drop(rep);
+        }
         self.persist_session().await;
+
+        if kind == AlertKind::Gift {
+            let music_cfg = self.config.read().await.music.clone();
+            if music_cfg.allow_gift && (diamonds > 0 || count > 0) {
+                let credit_users = {
+                    let mut tracker = self.music_tracker.write().await;
+                    tracker.add_gift_credit(
+                        &display_user,
+                        gift_name.as_deref(),
+                        diamonds,
+                        count,
+                        &music_cfg,
+                    );
+                    tracker.gift_credit_users_count()
+                };
+                let music_snap = {
+                    let mut s = self.state.write().await;
+                    s.music.gift_credit_users = credit_users;
+                    s.music.clone()
+                };
+                self.broadcast(WsMessage::Music(music_snap));
+            }
+        }
 
         if !alerts_enabled {
             return;
@@ -775,6 +845,24 @@ impl AppContext {
         avatar_url: Option<String>,
         simulated: bool,
     ) {
+        self.handle_chat_with_roles(
+            user,
+            comment,
+            avatar_url,
+            crate::music::ViewerRoles::everyone(),
+            simulated,
+        )
+        .await;
+    }
+
+    pub async fn handle_chat_with_roles(
+        &self,
+        user: String,
+        comment: String,
+        avatar_url: Option<String>,
+        roles: crate::music::ViewerRoles,
+        simulated: bool,
+    ) {
         let display_user = if user.trim().is_empty() {
             "TikTok Viewer".to_string()
         } else {
@@ -789,7 +877,32 @@ impl AppContext {
             let mut state = self.state.write().await;
             state.push_log("chat", display_user.clone(), clean_comment.clone(), simulated)
         };
-        let tts_cfg = self.config.read().await.tts.clone();
+        let (tts_cfg, music_cfg) = {
+            let cfg = self.config.read().await;
+            (cfg.tts.clone(), cfg.music.clone())
+        };
+
+        if let Some(cmd) = crate::music::parse_music_command(&clean_comment, &music_cfg) {
+            if music_cfg.enabled || simulated {
+                let c = self.clone();
+                let u = display_user.clone();
+                let r = roles.clone();
+                tokio::spawn(async move {
+                    match cmd {
+                        crate::music::MusicChatCommand::Play { query } => {
+                            let _ = crate::aeri::handle_song_request(&c, &u, &r, &query, simulated, false).await;
+                        }
+                        crate::music::MusicChatCommand::Skip => {
+                            let _ = crate::aeri::handle_skip_command(&c, &u, &r, simulated, false).await;
+                        }
+                        crate::music::MusicChatCommand::Remove { index } => {
+                            let _ = crate::aeri::handle_remove_command(&c, &u, &r, index, simulated, false).await;
+                        }
+                    }
+                });
+            }
+        }
+
         if tts_cfg.comment_tts_enabled {
             let min_len = tts_cfg.comment_tts_min_len.max(1) as usize;
             let pass_len = clean_comment.chars().count() >= min_len;

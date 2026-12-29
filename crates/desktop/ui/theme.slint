@@ -66,6 +66,30 @@ export struct AlertRuleData {
     min-diamonds: string,
 }
 
+export struct MusicQueueItemData {
+    pos: int,
+    queue-index: int,
+    id: string,
+    title: string,
+    artist: string,
+    duration: string,
+    requested-by: string,
+    from-gift: bool,
+}
+
+export struct ReportDayBarData {
+    label: string,
+    date: string,
+    likes: string,
+    follows: string,
+    gifts: string,
+    shares: string,
+    joins: string,
+    duration: string,
+    ratio: float,
+    has-activity: bool,
+}
+
 export global Palette {
     out property <color> bg: #F5F5F7;
     out property <color> surface: #FFFFFF;

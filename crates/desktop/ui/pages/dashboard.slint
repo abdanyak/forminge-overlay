@@ -1,3 +1,4 @@
+import { Slider } from "std-widgets.slint";
 import { Palette } from "../theme.slint";
 import { Bridge } from "../bridge.slint";
 import { Card, PageHeader, SectionTitle, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, PillBadge, StatTile } from "../components.slint";
@@ -144,6 +145,157 @@ export component DashboardPage inherits VerticalLayout {
         }
     }
 
+    // Daily / Weekly / Monthly Stream Reports
+    Card {
+        HorizontalLayout {
+            alignment: space-between;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                SectionTitle {
+                    text: Bridge.is-en ? "Stream Analytics & Reports" : "Laporan Perkembangan Live";
+                    vertical-alignment: center;
+                }
+                if Bridge.report-is-live : PillBadge {
+                    text: Bridge.is-en ? "RECORDING LIVE" : "MEREKAM LIVE";
+                    bg: Palette.green-soft;
+                    fg: Palette.green-text;
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+                for label[idx] in [
+                    Bridge.is-en ? "Today" : "Hari Ini",
+                    Bridge.is-en ? "7 Days" : "7 Hari",
+                    Bridge.is-en ? "30 Days" : "30 Hari",
+                ] : Rectangle {
+                    height: 30px;
+                    border-radius: 8px;
+                    background: Bridge.report-range-idx == idx ? Palette.ink : Palette.surface-hover;
+                    border-width: 1px;
+                    border-color: Bridge.report-range-idx == idx ? Palette.ink : Palette.border;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text {
+                            text: label;
+                            font-size: 11.5px;
+                            font-weight: 700;
+                            color: Bridge.report-range-idx == idx ? #FFFFFF : Palette.text;
+                            vertical-alignment: center;
+                        }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { Bridge.set-report-range(idx); }
+                    }
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Reset Today" : "Reset Hari Ini";
+                    clicked => { Bridge.reset-report-today(); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            StatTile { label: "Likes"; value: Bridge.report-likes; }
+            StatTile { label: "Follow"; value: Bridge.report-follows; }
+            StatTile { label: "Gift (Coin)"; value: Bridge.report-gifts; }
+            StatTile { label: "Share"; value: Bridge.report-shares; }
+            StatTile { label: Bridge.is-en ? "Joins" : "Pengunjung Join"; value: Bridge.report-joins; }
+            StatTile { label: Bridge.is-en ? "Live Duration" : "Durasi Live"; value: Bridge.report-duration; }
+        }
+
+        if Bridge.report-range-idx > 0 : VerticalLayout {
+            spacing: 8px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: Bridge.is-en
+                        ? ("Daily Likes Trend • " + Bridge.report-active-days + " active day(s)")
+                        : ("Tren Like Harian • " + Bridge.report-active-days + " hari aktif");
+                    font-size: 11.5px;
+                    font-weight: 700;
+                    color: Palette.muted;
+                }
+            }
+
+            Rectangle {
+                height: 88px;
+                border-radius: 10px;
+                background: Palette.surface-alt;
+                border-width: 1px;
+                border-color: Palette.border;
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: Bridge.report-range-idx == 1 ? 10px : 3px;
+                    alignment: stretch;
+                    for d in Bridge.report-bars : VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        alignment: end;
+                        Rectangle {
+                            height: max(4px, 52px * d.ratio);
+                            border-radius: 3px;
+                            background: d.has-activity ? Palette.ink : Palette.border;
+                        }
+                        Text {
+                            text: d.label;
+                            font-size: Bridge.report-range-idx == 1 ? 9.5px : 7.5px;
+                            font-weight: 600;
+                            color: Palette.subtle;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Compact daily breakdown table (recent active / latest days)
+            VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-left: 8px; padding-right: 8px; spacing: 8px;
+                    Text { width: 88px; text: Bridge.is-en ? "Date" : "Tanggal"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { horizontal-stretch: 1; text: "Like"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { horizontal-stretch: 1; text: "Follow"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { horizontal-stretch: 1; text: "Gift"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { horizontal-stretch: 1; text: "Share"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { horizontal-stretch: 1; text: "Join"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                    Text { width: 82px; text: Bridge.is-en ? "Duration" : "Durasi"; font-size: 10.5px; font-weight: 700; color: Palette.subtle; }
+                }
+                for d in Bridge.report-bars : Rectangle {
+                    height: d.has-activity ? 26px : 0px;
+                    visible: d.has-activity;
+                    border-radius: 6px;
+                    background: Palette.surface-alt;
+                    HorizontalLayout {
+                        padding-left: 8px; padding-right: 8px; spacing: 8px;
+                        Text { width: 88px; text: d.date; font-size: 11px; font-weight: 700; color: Palette.ink; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: d.likes; font-size: 11px; color: Palette.text; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: d.follows; font-size: 11px; color: Palette.text; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: d.gifts; font-size: 11px; color: Palette.text; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: d.shares; font-size: 11px; color: Palette.text; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: d.joins; font-size: 11px; color: Palette.text; vertical-alignment: center; }
+                        Text { width: 82px; text: d.duration; font-size: 11px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: Bridge.is-en
+                ? "Note: Only real TikTok Live events and connected Live duration are recorded into daily/weekly/monthly reports (Simulator events are excluded)."
+                : "Catatan: Hanya event TikTok Live asli & durasi koneksi Live yang dicatat ke laporan harian/mingguan/bulanan (event Simulator tidak dihitung).";
+            font-size: 11px;
+            color: Palette.subtle;
+            wrap: word-wrap;
+        }
+    }
+
     // OBS Browser Source URLs
     Card {
         SectionTitle {
@@ -182,7 +334,7 @@ export component DashboardPage inherits VerticalLayout {
         }
     }
 
-    // Recent Event Log
+    // Recent Event Log + Filters + PiP Popup Controls
     Card {
         HorizontalLayout {
             alignment: space-between;
@@ -190,10 +342,103 @@ export component DashboardPage inherits VerticalLayout {
                 text: Bridge.is-en ? "Recent Event Log" : "Log Event Terbaru";
                 vertical-alignment: center;
             }
-            DangerBtn {
-                height: 30px;
-                text: Bridge.is-en ? "Clear Log" : "Hapus Log";
-                clicked => { Bridge.clear-event-log(); }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.pip-open
+                        ? (Bridge.is-en ? "Close PiP" : "Tutup PiP")
+                        : (Bridge.is-en ? "Pop Out PiP" : "Popup PiP");
+                    clicked => { Bridge.pip-toggle-open(); }
+                }
+                if Bridge.pip-open && !Bridge.pip-pinned : PrimaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Pin / Click-Through" : "Pin / Klik Tembus";
+                    clicked => { Bridge.pip-set-pinned(true); }
+                }
+                if Bridge.pip-pinned : SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Unlock PiP" : "Buka Kunci PiP";
+                    clicked => { Bridge.pip-set-pinned(false); }
+                }
+                DangerBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Clear Log" : "Hapus Log";
+                    clicked => { Bridge.clear-event-log(); }
+                }
+            }
+        }
+
+        // PiP opacity & transparency quick bar
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: Bridge.is-en ? "PiP Opacity:" : "Opasitas PiP:";
+                font-size: 11.5px;
+                font-weight: 600;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+            Slider {
+                width: 140px;
+                minimum: 0.25;
+                maximum: 1.0;
+                value: Bridge.pip-opacity;
+                changed(val) => { Bridge.pip-set-opacity(val); }
+            }
+            Text {
+                width: 42px;
+                text: Math.round(Bridge.pip-opacity * 100) + "%";
+                font-size: 11.5px;
+                font-weight: 700;
+                color: Palette.ink;
+                vertical-alignment: center;
+            }
+            SecondaryBtn {
+                height: 26px;
+                text: Bridge.pip-transparent-bg
+                    ? (Bridge.is-en ? "Transparent: ON" : "Transparan: ON")
+                    : (Bridge.is-en ? "Transparent: OFF" : "Transparan: OFF");
+                clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); }
+            }
+            if Bridge.pip-pinned : PillBadge {
+                text: Bridge.is-en ? "PINNED (CLICK-THROUGH)" : "TERKUNCI (KLIK TEMBUS)";
+                bg: Palette.green-soft;
+                fg: Palette.green-text;
+            }
+        }
+
+        // Event Filter Chips
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            for f[idx] in [
+                Bridge.is-en ? "All" : "Semua",
+                "Like", "Follow", "Gift", "Share", "Join", "Chat",
+                Bridge.is-en ? "Music" : "Musik"
+            ] : Rectangle {
+                height: 28px;
+                border-radius: 7px;
+                background: Bridge.event-filter-idx == idx ? Palette.ink : Palette.surface-hover;
+                border-width: 1px;
+                border-color: Bridge.event-filter-idx == idx ? Palette.ink : Palette.border;
+                HorizontalLayout {
+                    padding-left: 11px;
+                    padding-right: 11px;
+                    Text {
+                        text: f;
+                        font-size: 11.5px;
+                        font-weight: 700;
+                        color: Bridge.event-filter-idx == idx ? #FFFFFF : Palette.text;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Bridge.set-event-filter(idx); }
+                }
             }
         }
 
@@ -205,8 +450,8 @@ export component DashboardPage inherits VerticalLayout {
             border-color: Palette.border;
             Text {
                 text: Bridge.is-en
-                    ? "No live events yet. Connect TikTok or fire a test from Simulator."
-                    : "Belum ada event live. Hubungkan TikTok atau uji dari halaman Simulator.";
+                    ? "No matching events yet. Connect TikTok or fire a test from Simulator."
+                    : "Belum ada event yang cocok. Hubungkan TikTok atau uji dari Simulator.";
                 font-size: 12.5px;
                 color: Palette.muted;
                 horizontal-alignment: center;

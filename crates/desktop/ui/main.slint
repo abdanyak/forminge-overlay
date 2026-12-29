@@ -15,12 +15,14 @@ import { AlertsPage } from "pages/alerts.slint";
 import { AvatarPage } from "pages/avatar.slint";
 import { ValorantPage } from "pages/valorant.slint";
 import { MlbbPage } from "pages/mlbb.slint";
+import { MusicPage } from "pages/music.slint";
 import { CanvasPage } from "pages/canvas.slint";
 import { VoicePage } from "pages/voice.slint";
 import { SimulatorPage } from "pages/simulator.slint";
 import { SettingsPage } from "pages/settings.slint";
+import { PipLogWindow } from "pip_log.slint";
 
-export { Bridge, Palette }
+export { Bridge, Palette, PipLogWindow }
 
 export component AppWindow inherits Window {
     title: "Forminge Overlay";
@@ -135,6 +137,12 @@ export component AppWindow inherits Window {
                     active: Bridge.active-page == 6;
                     icon-commands: "M12 2l2.9 6.3L22 9.2l-5 4.8 1.2 7L12 17.8 5.8 21 7 14l-5-4.8 7.1-.9L12 2z";
                     clicked => { Bridge.active-page = 6; }
+                }
+                NavItem {
+                    text: Bridge.is-en ? "Music & Req" : "Musik & Req";
+                    active: Bridge.active-page == 11;
+                    icon-commands: "M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
+                    clicked => { Bridge.active-page = 11; }
                 }
                 NavItem {
                     text: "Canvas Studio";
@@ -294,6 +302,7 @@ export component AppWindow inherits Window {
                     if Bridge.active-page == 8 : VoicePage { width: parent.width; }
                     if Bridge.active-page == 9 : SimulatorPage { width: parent.width; }
                     if Bridge.active-page == 10 : SettingsPage { width: parent.width; }
+                    if Bridge.active-page == 11 : MusicPage { width: parent.width; }
                 }
             }
         }
