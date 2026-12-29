@@ -6,6 +6,7 @@ import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, M
 component CanvasWidgetBox inherits Rectangle {
     in property <string> key;
     in property <string> label;
+    in property <string> tf-tag: "";
     in property <color> box-bg;
     in property <color> box-fg;
     in property <bool> show-mlbb-badge: false;
@@ -50,7 +51,7 @@ component CanvasWidgetBox inherits Rectangle {
             y: (parent.height - self.height) / 2;
         }
         Text {
-            text: root.label;
+            text: root.label + root.tf-tag;
             font-size: 11px;
             font-weight: 700;
             color: root.box-fg;
@@ -64,7 +65,13 @@ component CanvasWidgetBox inherits Rectangle {
         private property <float> start-x;
         private property <float> start-y;
         pointer-event(ev) => {
-            if (ev.kind == PointerEventKind.down) {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                Bridge.canvas-select(root.key);
+                Bridge.canvas-ctx-x = max(8px, root.x + self.mouse-x);
+                Bridge.canvas-ctx-y = max(8px, root.y + self.mouse-y);
+                Bridge.canvas-ctx-open = true;
+            } else if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                Bridge.canvas-ctx-open = false;
                 Bridge.canvas-select(root.key);
                 self.start-x = root.wx;
                 self.start-y = root.wy;
@@ -118,41 +125,68 @@ component CanvasWidgetBox inherits Rectangle {
 }
 
 export component CanvasPage inherits VerticalLayout {
-    spacing: 16px;
-    padding: 28px;
+    spacing: 14px;
+    padding: 24px;
 
     PageHeader {
         title: "Canvas Overlay Studio";
         subtitle: Bridge.is-en
-            ? "Drag cards anywhere with Smart Magnetic Snap Guides. Paste /overlay/all once into OBS / TikTok Live Studio."
-            : "Tarik seluruh kartu overlay bebas ke mana saja dengan Garis Bantu Magnet. Tempel cukup 1 URL (/overlay/all) di OBS / TikTok Live Studio.";
+            ? "Drag cards anywhere with Smart Snap Guides. Right-click for Flip / Rotate. Paste /overlay/all once in OBS."
+            : "Tarik kartu dengan Garis Bantu Magnet. Klik kanan widget untuk Flip / Rotate. Tempel cukup 1 URL (/overlay/all) di OBS.";
     }
 
     Card {
         HorizontalLayout {
-            spacing: 10px;
+            spacing: 8px;
             alignment: start;
             ComboBox {
-                width: 196px;
+                width: 185px;
                 model: ["1920x1080 (16:9 FHD)", "1280x720 (16:9 HD)", "1080x1920 (9:16 TikTok)", "720x1280 (9:16 HD)"];
                 current-index <=> Bridge.canvas-res-idx;
                 selected => { Bridge.canvas-set-res(self.current-index); }
             }
-            FieldLabel { text: "Zoom " + Math.round(Bridge.canvas-zoom * 100) + "%"; vertical-alignment: center; }
-            ModernSlider { width: 130px; minimum: 0.2; maximum: 0.75; value <=> Bridge.canvas-zoom; }
-            SecondaryBtn { text: "Fit"; clicked => { Bridge.canvas-fit(); } }
+            ModernInput { width: 66px; text <=> Bridge.canvas-w-input; placeholder: "1920"; }
+            Text { text: "×"; font-size: 13px; color: Palette.muted; vertical-alignment: center; }
+            ModernInput { width: 66px; text <=> Bridge.canvas-h-input; placeholder: "1080"; }
+            SecondaryBtn { height: 32px; text: "Set 1px"; clicked => { Bridge.canvas-apply-res(); } }
+            FieldLabel { text: Math.round(Bridge.canvas-zoom * 100) + "%"; vertical-alignment: center; }
+            ModernSlider { width: 96px; minimum: 0.2; maximum: 0.75; value <=> Bridge.canvas-zoom; }
+            SecondaryBtn { height: 32px; text: "Fit"; clicked => { Bridge.canvas-fit(); } }
             SecondaryBtn {
-                text: Bridge.is-en ? "Copy /overlay/all" : "Salin /overlay/all";
+                height: 32px;
+                text: Bridge.is-en ? "Copy URL" : "Salin URL";
                 clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/all", "All Overlays Canvas"); }
             }
             PrimaryBtn {
-                text: Bridge.canvas-dirty ? (Bridge.is-en ? "Save Layout *" : "Simpan Layout *") : (Bridge.is-en ? "Save Layout" : "Simpan Layout");
+                height: 32px;
+                text: Bridge.canvas-dirty ? (Bridge.is-en ? "Save *" : "Simpan *") : (Bridge.is-en ? "Save" : "Simpan");
                 clicked => { Bridge.save-canvas(); }
             }
         }
 
+        // Saved Canvas Layout Profiles bar
         HorizontalLayout {
-            spacing: 18px;
+            spacing: 8px;
+            alignment: start;
+            FieldLabel { text: Bridge.is-en ? "Profiles:" : "Profil:"; vertical-alignment: center; }
+            ComboBox {
+                width: 190px;
+                model: Bridge.canvas-profile-names;
+                current-index <=> Bridge.canvas-profile-idx;
+                selected => { Bridge.canvas-load-profile(self.current-index); }
+            }
+            ModernInput {
+                width: 165px;
+                text <=> Bridge.canvas-profile-name-input;
+                placeholder: Bridge.is-en ? "Profile name..." : "Nama profil...";
+            }
+            PrimaryBtn { height: 32px; text: Bridge.is-en ? "+ Save New" : "+ Simpan Baru"; clicked => { Bridge.canvas-save-profile(); } }
+            SecondaryBtn { height: 32px; text: Bridge.is-en ? "Update" : "Perbarui"; clicked => { Bridge.canvas-update-profile(); } }
+            SecondaryBtn { height: 32px; text: Bridge.is-en ? "Delete" : "Hapus"; clicked => { Bridge.canvas-delete-profile(); } }
+        }
+
+        HorizontalLayout {
+            spacing: 16px;
             alignment: start;
             ToggleSwitch { checked <=> Bridge.cv-likes-vis; label: "Likes"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-alerts-vis; label: "Alerts"; toggled => { Bridge.canvas-dirty = true; } }
@@ -167,7 +201,7 @@ export component CanvasPage inherits VerticalLayout {
     Card {
         pad: 12px;
         Flickable {
-            height: 500px;
+            height: 460px;
             content-width: max(self.width, Bridge.canvas-w * Bridge.canvas-zoom * 1px + 24px);
             content-height: max(self.height, Bridge.canvas-h * Bridge.canvas-zoom * 1px + 24px);
 
@@ -179,42 +213,46 @@ export component CanvasPage inherits VerticalLayout {
                 border-width: 2px;
                 border-color: Palette.ink;
 
+                TouchArea {
+                    clicked => { Bridge.canvas-ctx-open = false; }
+                }
+
                 // Subtle center crosshair guides
                 Rectangle { x: parent.width / 2; y: 0; width: 1px; height: parent.height; background: #00000018; }
                 Rectangle { x: 0; y: parent.height / 2; width: parent.width; height: 1px; background: #00000018; }
 
                 if Bridge.cv-likes-vis : CanvasWidgetBox {
-                    key: "likes"; label: "LIKES • " + Bridge.stat-likes;
+                    key: "likes"; label: "LIKES • " + Bridge.stat-likes; tf-tag: Bridge.cv-likes-tf;
                     box-bg: #FFFFFFEA; box-fg: #09090B;
                     wx: Bridge.cv-likes-x; wy: Bridge.cv-likes-y; ww: Bridge.cv-likes-w; wh: Bridge.cv-likes-h; ws: Bridge.cv-likes-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-alerts-vis : CanvasWidgetBox {
-                    key: "alerts"; label: "LIVE ALERTS";
+                    key: "alerts"; label: "LIVE ALERTS"; tf-tag: Bridge.cv-alerts-tf;
                     box-bg: #FAFAFAEA; box-fg: #09090B;
                     wx: Bridge.cv-alerts-x; wy: Bridge.cv-alerts-y; ww: Bridge.cv-alerts-w; wh: Bridge.cv-alerts-h; ws: Bridge.cv-alerts-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-val-vis : CanvasWidgetBox {
-                    key: "valorant"; label: "VALORANT • " + Bridge.val-tier-name + " (" + Bridge.val-rr + " RR)";
+                    key: "valorant"; label: "VALORANT • " + Bridge.val-tier-name + " (" + Bridge.val-rr + " RR)"; tf-tag: Bridge.cv-val-tf;
                     box-bg: #18181BE8; box-fg: #FFFFFF; show-val-badge: true;
                     wx: Bridge.cv-val-x; wy: Bridge.cv-val-y; ww: Bridge.cv-val-w; wh: Bridge.cv-val-h; ws: Bridge.cv-val-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-mlbb-vis : CanvasWidgetBox {
-                    key: "mlbb"; label: Bridge.mlbb-rank-label + " ★ " + Bridge.mlbb-stars + "/" + (Bridge.mlbb-is-mythic ? Bridge.mlbb-target-stars : Bridge.mlbb-max-stars);
+                    key: "mlbb"; label: Bridge.mlbb-rank-label + " ★ " + Bridge.mlbb-stars + "/" + (Bridge.mlbb-is-mythic ? Bridge.mlbb-target-stars : Bridge.mlbb-max-stars); tf-tag: Bridge.cv-mlbb-tf;
                     box-bg: #0C1426EC; box-fg: #FFFFFF; show-mlbb-badge: true;
                     wx: Bridge.cv-mlbb-x; wy: Bridge.cv-mlbb-y; ww: Bridge.cv-mlbb-w; wh: Bridge.cv-mlbb-h; ws: Bridge.cv-mlbb-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-avatar-vis : CanvasWidgetBox {
-                    key: "avatar"; label: "REACTIVE AVATAR";
+                    key: "avatar"; label: "REACTIVE AVATAR"; tf-tag: Bridge.cv-avatar-tf;
                     box-bg: #E4E4E7E0; box-fg: #09090B;
                     wx: Bridge.cv-avatar-x; wy: Bridge.cv-avatar-y; ww: Bridge.cv-avatar-w; wh: Bridge.cv-avatar-h; ws: Bridge.cv-avatar-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-music-vis : CanvasWidgetBox {
-                    key: "music"; label: "♪ " + Bridge.music-cur-title + " (" + Bridge.music-req-count + " req)";
+                    key: "music"; label: "♪ " + Bridge.music-cur-title + " (" + Bridge.music-req-count + " req)"; tf-tag: Bridge.cv-music-tf;
                     box-bg: #18181BE8; box-fg: #FFFFFF;
                     wx: Bridge.cv-music-x; wy: Bridge.cv-music-y; ww: Bridge.cv-music-w; wh: Bridge.cv-music-h; ws: Bridge.cv-music-s; zoom: Bridge.canvas-zoom;
                 }
                 if Bridge.cv-gifters-vis : CanvasWidgetBox {
-                    key: "gifters"; label: "👑 TOP GIFTERS (" + Bridge.gifters-total-coins + ")";
+                    key: "gifters"; label: "👑 TOP GIFTERS (" + Bridge.gifters-total-coins + ")"; tf-tag: Bridge.cv-gifters-tf;
                     box-bg: #FEF3C7EE; box-fg: #09090B;
                     wx: Bridge.cv-gifters-x; wy: Bridge.cv-gifters-y; ww: Bridge.cv-gifters-w; wh: Bridge.cv-gifters-h; ws: Bridge.cv-gifters-s; zoom: Bridge.canvas-zoom;
                 }
@@ -230,6 +268,42 @@ export component CanvasPage inherits VerticalLayout {
                     width: parent.width; height: 1.5px;
                     background: Palette.red;
                 }
+
+                // Floating Right-Click Context Menu for Flip / Rotate
+                if Bridge.canvas-ctx-open : Rectangle {
+                    x: min(Bridge.canvas-ctx-x, max(4px, parent.width - 196px));
+                    y: min(Bridge.canvas-ctx-y, max(4px, parent.height - 236px));
+                    width: 190px;
+                    background: #FFFFFF;
+                    border-width: 1.5px;
+                    border-color: Palette.ink;
+                    border-radius: 9px;
+                    drop-shadow-blur: 14px;
+                    drop-shadow-color: #00000033;
+
+                    VerticalLayout {
+                        padding: 6px;
+                        spacing: 4px;
+                        Text {
+                            text: Bridge.canvas-selected;
+                            font-size: 11px;
+                            font-weight: 800;
+                            color: Palette.muted;
+                            horizontal-alignment: center;
+                        }
+                        SecondaryBtn { height: 26px; active: Bridge.cv-sel-flip-x; text: "↔ Flip Horizontal"; clicked => { Bridge.canvas-toggle-flip-x(); Bridge.canvas-ctx-open = false; } }
+                        SecondaryBtn { height: 26px; active: Bridge.cv-sel-flip-y; text: "↕ Flip Vertikal"; clicked => { Bridge.canvas-toggle-flip-y(); Bridge.canvas-ctx-open = false; } }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            SecondaryBtn { horizontal-stretch: 1; height: 26px; text: "↺ -90°"; clicked => { Bridge.canvas-rotate-by(-90.0); Bridge.canvas-ctx-open = false; } }
+                            SecondaryBtn { horizontal-stretch: 1; height: 26px; text: "↻ +90°"; clicked => { Bridge.canvas-rotate-by(90.0); Bridge.canvas-ctx-open = false; } }
+                            SecondaryBtn { horizontal-stretch: 1; height: 26px; text: "180°"; clicked => { Bridge.canvas-rotate-by(180.0); Bridge.canvas-ctx-open = false; } }
+                        }
+                        SecondaryBtn { height: 26px; text: "Reset Transform"; clicked => { Bridge.canvas-reset-transform(); Bridge.canvas-ctx-open = false; } }
+                        SecondaryBtn { height: 26px; text: Bridge.is-en ? "Center Canvas" : "Tengah Canvas"; clicked => { Bridge.canvas-center-selected(); Bridge.canvas-ctx-open = false; } }
+                        SecondaryBtn { height: 26px; text: Bridge.is-en ? "Hide Widget" : "Sembunyikan"; clicked => { Bridge.canvas-hide-selected(); Bridge.canvas-ctx-open = false; } }
+                    }
+                }
             }
         }
     }
@@ -242,15 +316,32 @@ export component CanvasPage inherits VerticalLayout {
         }
         HorizontalLayout {
             spacing: 12px;
-            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "X"; } ModernInput { text <=> Bridge.cv-sel-x; } }
-            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "Y"; } ModernInput { text <=> Bridge.cv-sel-y; } }
-            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "W"; } ModernInput { text <=> Bridge.cv-sel-w; } }
-            VerticalLayout { spacing: 4px; width: 88px; FieldLabel { text: "H"; } ModernInput { text <=> Bridge.cv-sel-h; } }
+            VerticalLayout { spacing: 4px; width: 82px; FieldLabel { text: "X"; } ModernInput { text <=> Bridge.cv-sel-x; } }
+            VerticalLayout { spacing: 4px; width: 82px; FieldLabel { text: "Y"; } ModernInput { text <=> Bridge.cv-sel-y; } }
+            VerticalLayout { spacing: 4px; width: 82px; FieldLabel { text: "W"; } ModernInput { text <=> Bridge.cv-sel-w; } }
+            VerticalLayout { spacing: 4px; width: 82px; FieldLabel { text: "H"; } ModernInput { text <=> Bridge.cv-sel-h; } }
             VerticalLayout {
                 spacing: 4px; horizontal-stretch: 1;
                 FieldLabel { text: "Scale: " + Math.round(Bridge.cv-sel-scale * 100) + "%"; }
                 ModernSlider { minimum: 0.3; maximum: 2.5; value <=> Bridge.cv-sel-scale; }
             }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            SecondaryBtn { height: 30px; active: Bridge.cv-sel-flip-x; text: "↔ Flip H"; clicked => { Bridge.canvas-toggle-flip-x(); } }
+            SecondaryBtn { height: 30px; active: Bridge.cv-sel-flip-y; text: "↕ Flip V"; clicked => { Bridge.canvas-toggle-flip-y(); } }
+            SecondaryBtn { height: 30px; text: "↺ -90°"; clicked => { Bridge.canvas-rotate-by(-90.0); } }
+            SecondaryBtn { height: 30px; text: "↻ +90°"; clicked => { Bridge.canvas-rotate-by(90.0); } }
+            SecondaryBtn { height: 30px; text: "180°"; clicked => { Bridge.canvas-rotate-by(180.0); } }
+            SecondaryBtn { height: 30px; text: "Reset"; clicked => { Bridge.canvas-reset-transform(); } }
+            FieldLabel { text: (Bridge.is-en ? "Rotate: " : "Rotasi: ") + Math.round(Bridge.cv-sel-rot) + "°"; vertical-alignment: center; }
+            ModernSlider {
+                width: 120px; minimum: 0.0; maximum: 359.0;
+                value <=> Bridge.cv-sel-rot;
+                changed(v) => { Bridge.canvas-set-rot(Math.round(v)); }
+            }
+            ModernInput { width: 58px; text <=> Bridge.cv-sel-rot-text; }
         }
     }
 }

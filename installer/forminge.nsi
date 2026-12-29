@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.4.4"
+  !define VERSION "1.4.5"
 !endif
 
 Name "Forminge Overlay v${VERSION}"

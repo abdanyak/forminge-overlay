@@ -295,6 +295,7 @@ pub fn ytdlp_local_path(data_dir: &Path) -> PathBuf {
 
 pub fn detect_ytdlp(data_dir: &Path) -> Option<PathBuf> {
     let fname = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+    let mut candidates: Vec<PathBuf> = Vec::new();
 
     // 1. Check bundled binary packaged with the installer next to the executable
     if let Ok(exe_path) = std::env::current_exe() {
@@ -305,16 +306,26 @@ pub fn detect_ytdlp(data_dir: &Path) -> Option<PathBuf> {
                 exe_dir.join("bin").join(fname),
             ] {
                 if cand.is_file() {
-                    return Some(cand);
+                    candidates.push(cand);
                 }
             }
         }
     }
 
-    // 2. Check user data directory cache
+    // 2. Check user data directory cache (may hold a newer auto-updated binary)
     let local = ytdlp_local_path(data_dir);
     if local.is_file() {
-        return Some(local);
+        candidates.push(local);
+    }
+
+    if !candidates.is_empty() {
+        // Pick the newest binary by mtime so an updated user copy isn't shadowed by an older bundled exe.
+        candidates.sort_by_key(|p| {
+            std::fs::metadata(p)
+                .and_then(|m| m.modified())
+                .ok()
+        });
+        return candidates.pop();
     }
 
     // 3. Fallback to system PATH
@@ -386,11 +397,28 @@ fn cleanup_old_cache_files(cache_dir: &Path) {
     }
 }
 
+const YTDLP_FMT_AUDIO: &str =
+    "bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=m4a]/140/bestaudio[ext=mp3]/bestaudio[ext=ogg][acodec^=vorbis]";
+const YTDLP_FMT_HLS_MP4: &str =
+    "bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=m4a]/140/bestaudio[ext=mp3]/bestaudio[ext=ogg][acodec^=vorbis]/best[ext=mp4][acodec^=mp4a][height<=360]/91/92";
+
+fn is_non_retryable_ytdlp_error(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("private video")
+        || lower.contains("video unavailable")
+        || lower.contains("has been removed")
+        || lower.contains("this video is not available")
+        || lower.contains("sign in to confirm your age")
+        || lower.contains("members-only")
+}
+
 async fn run_ytdlp_attempt(
     ytdlp_bin: &Path,
     cache_dir: &Path,
     track_id: &str,
+    format_spec: &str,
     extractor_args: Option<&str>,
+    no_cache: bool,
 ) -> Result<PathBuf, String> {
     cleanup_old_cache_files(cache_dir);
     let out_tpl = cache_dir.join("current_track.%(ext)s");
@@ -399,14 +427,21 @@ async fn run_ytdlp_attempt(
     let mut cmd = tokio::process::Command::new(ytdlp_bin);
     cmd.args([
         "-f",
-        "140/bestaudio[ext=m4a][acodec^=mp4a]/bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=ogg]",
+        format_spec,
         "--no-playlist",
         "--no-part",
         "--no-warnings",
         "--force-overwrites",
+        "--retries",
+        "2",
+        "--fragment-retries",
+        "2",
         "-o",
         &out_tpl.to_string_lossy(),
     ]);
+    if no_cache {
+        cmd.arg("--no-cache-dir");
+    }
     if let Some(ext_args) = extractor_args {
         cmd.args(["--extractor-args", ext_args]);
     }
@@ -418,7 +453,7 @@ async fn run_ytdlp_attempt(
         cmd.creation_flags(0x08000000);
     }
 
-    let output = tokio::time::timeout(Duration::from_secs(60), cmd.output())
+    let output = tokio::time::timeout(Duration::from_secs(35), cmd.output())
         .await
         .map_err(|_| "Timeout mengunduh audio via yt-dlp.".to_string())?
         .map_err(|e| format!("Gagal menjalankan yt-dlp: {e}"))?;
@@ -456,15 +491,56 @@ async fn download_track_with_ytdlp(
     std::fs::create_dir_all(cache_dir)
         .map_err(|e| format!("Gagal membuat folder cache musik: {e}"))?;
 
-    match run_ytdlp_attempt(ytdlp_bin, cache_dir, track_id, Some("youtube:player_client=android,web")).await {
-        Ok(p) => Ok(p),
-        Err(first_err) => {
-            tracing::warn!("yt-dlp first attempt failed ({first_err}); retrying default client");
-            run_ytdlp_attempt(ytdlp_bin, cache_dir, track_id, None).await.map_err(|e| {
-                tracing::warn!("yt-dlp retry also failed: {e}");
-                e
-            })
+    // YouTube PO-Token enforcement (2026): avoid forcing `android,web` (both often 403).
+    // Try default first, then PO-token-free android_vr, tv_simply, and web_safari HLS MP4.
+    let strategies: [(&str, Option<&str>, bool, &str); 4] = [
+        (YTDLP_FMT_AUDIO, None, false, "default"),
+        (
+            YTDLP_FMT_AUDIO,
+            Some("youtube:player_client=android_vr"),
+            false,
+            "android_vr",
+        ),
+        (
+            YTDLP_FMT_AUDIO,
+            Some("youtube:player_client=tv_simply,default"),
+            false,
+            "tv_simply",
+        ),
+        (
+            YTDLP_FMT_HLS_MP4,
+            Some("youtube:player_client=web_safari"),
+            true,
+            "web_safari-hls",
+        ),
+    ];
+
+    let mut last_err = String::from("Gagal mengunduh audio.");
+    for (idx, (fmt, ext_args, no_cache, label)) in strategies.iter().enumerate() {
+        match run_ytdlp_attempt(ytdlp_bin, cache_dir, track_id, fmt, *ext_args, *no_cache).await {
+            Ok(p) => {
+                if idx > 0 {
+                    tracing::info!("yt-dlp succeeded on fallback strategy '{label}' for {track_id}");
+                }
+                return Ok(p);
+            }
+            Err(e) => {
+                tracing::warn!("yt-dlp attempt '{label}' failed for {track_id}: {e}");
+                let stop = is_non_retryable_ytdlp_error(&e);
+                last_err = e;
+                if stop {
+                    break;
+                }
+            }
         }
+    }
+
+    if last_err.contains("403") || last_err.to_ascii_lowercase().contains("forbidden") {
+        Err(format!(
+            "{last_err} — YouTube membatasi stream audio untuk video/IP ini. Coba klik \"Siapkan Audio\" untuk perbarui yt-dlp, pilih lagu/upload lain, atau gunakan \"Cadangan Web\" / sinkron Aeri asli."
+        ))
+    } else {
+        Err(last_err)
     }
 }
 
@@ -518,7 +594,17 @@ impl SymphoniaAudioSource {
         let track = format
             .tracks()
             .iter()
-            .find(|t| t.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+            .find(|t| {
+                t.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL
+                    && t.codec_params.sample_rate.is_some()
+                    && t.codec_params.channels.is_some()
+            })
+            .or_else(|| {
+                format
+                    .tracks()
+                    .iter()
+                    .find(|t| t.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+            })
             .ok_or_else(|| "File audio tidak memiliki stream suara.".to_string())?;
 
         let track_id = track.id;

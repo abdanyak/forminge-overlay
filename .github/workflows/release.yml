@@ -175,11 +175,11 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **MLBB Login OTP Mail In-Game (Tanpa Password)**: Login via Game ID + Server ID → kode OTP 4 digit di Mail in-game MLBB untuk sinkron otomatis **Nickname, Rank, Divisi/Bintang & Peak Rank** (*Data from Rone Arena API. Game data © Moonton*). *Info jujur:* riwayat match & W/L otomatis (`battlereport/*`) masih ditutup Moonton (`error 10407`) sejak 30 Juni 2026 — gunakan tombol `+1 Win / +1 Lose` untuk W/L sesi. Token sesi JWT tidak pernah diekspos ke overlay publik.
-            - **Output Audio Musik Privat (Headset / Speaker)**: Pilih perangkat output khusus untuk *built-in music player* (bisa ganti headset langsung saat lagu berjalan) di kedua edisi, seperti *Suara & Chat*.
-            - **Toggle Target Bintang MLBB**: Tambah switch **`Tampilkan Target Bintang`** di edisi WebView2 dan sinkron ke `mlbb.html`.
-            - **Katalog Gift TikTok di Record Gifter**: Form manual gift kini memakai **dropdown katalog TikTok** (WebView2 `GiftPicker` & Slint `ComboBox`) dengan koin otomatis terisi.
-            - **Valorant Rank Tanpa Kotak di Semua 10 Tema**: Menghapus seluruh frame/border/background `.icon-bay` sehingga hanya menampilkan emblem rank murni di semua tema.
+            - **Canvas Flip Vertical, Flip Horizontal & Rotasi + Menu Klik Kanan Kustom**: Kedua edisi (`WebView2` & `Slint`) mendukung **Flip H/V**, **−90° / +90° / 180°**, **0–359°**, dan **Reset Transform** dari *inspector* maupun menu klik kanan kustom pada semua widget, berputar tepat di titik tengah di `/overlay/all`.
+            - **Profil Layout Canvas**: Simpan, muat/ganti, perbarui (rename), dan hapus hingga **24 profil layout** secara persisten di `config.json` pada kedua edisi (plus perbaikan Slint agar visibilitas **`gifters`** ikut tersimpan).
+            - **Resolusi Canvas 1 px**: Input lebar/tinggi WebView2 diubah ke **`step={1}`** dan edisi Slint mendapat input `W × H` + tombol **`Set 1px`**.
+            - **Perbaikan `yt-dlp` `HTTP Error 403: Forbidden`**: Rantai fallback 4 tahap (`default` → `android_vr` → `tv_simply,default` → `web_safari` HLS MP4) sesuai codec `symphonia` (`m4a`/`mp4`/`mp3`/`ogg`), plus memilih binary `yt-dlp` terbaru. *Catatan jujur:* sebagian video YouTube yang dibatasi PO-Token/IP tetap bisa menolak unduhan — gunakan **`"Cadangan Web"`** atau Aeri asli.
+            - **Bubble Chat PiP Tanpa Shadow**: Menghapus `boxShadow` di belakang bubble chat dan lingkaran avatar di `PipLogPage.tsx` agar tampilan overlay bubble chat bersih tanpa bayangan gelap.
             - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false

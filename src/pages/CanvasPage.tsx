@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE, overlayBaseUrl } from '../api';
 import { t } from '../i18n';
-import type { AppConfig, CanvasConfig, CanvasItem, Language } from '../types';
+import type { AppConfig, CanvasConfig, CanvasItem, CanvasProfile, Language } from '../types';
 
 interface Props {
   lang: Language;
@@ -106,6 +106,21 @@ function normalizeCanvas(c: CanvasConfig, musicLayout?: string): NormalizedCanva
   return { ...c, width, height, mlbb, music, gifters };
 }
 
+function normRot(val?: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return 0;
+  const m = ((val % 360) + 360) % 360;
+  return Math.round(m);
+}
+
+function fmtTransformTag(it: CanvasItem): string {
+  const parts: string[] = [];
+  if (it.flip_x) parts.push('↔');
+  if (it.flip_y) parts.push('↕');
+  const r = normRot(it.rotation);
+  if (r !== 0) parts.push(`${r}°`);
+  return parts.length ? ` · ${parts.join(' ')}` : '';
+}
+
 function roundSnap(val: number, step: number): number {
   return step <= 1 ? Math.round(val) : Math.round(val / step) * step;
 }
@@ -129,11 +144,44 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [activeGuides, setActiveGuides] = useState<SmartGuide[]>([]);
+  const [ctxMenu, setCtxMenu] = useState<{ key: WidgetKey; x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.5);
 
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setCtxMenu(null);
+    };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ctxMenu]);
+
   const cw = Math.max(320, Math.min(3840, draft.width || (draft.orientation === 'portrait' ? 1080 : 1920)));
   const ch = Math.max(320, Math.min(3840, draft.height || (draft.orientation === 'portrait' ? 1920 : 1080)));
+  const [profiles, setProfiles] = useState<CanvasProfile[]>(() => config.canvas_profiles || []);
+  const [activeProfileId, setActiveProfileId] = useState<string>('');
+  const [profileName, setProfileName] = useState<string>('');
+  const [wInput, setWInput] = useState<string>(() => String(cw));
+  const [hInput, setHInput] = useState<string>(() => String(ch));
+
+  useEffect(() => {
+    setWInput(String(cw));
+    setHInput(String(ch));
+  }, [cw, ch]);
+
+  useEffect(() => {
+    if (Array.isArray(config.canvas_profiles)) {
+      setProfiles(config.canvas_profiles);
+    }
+  }, [config.canvas_profiles]);
 
   // Workspace padding in canvas-pixels so overflowing scaled widgets & edge labels stay visible
   const padX = Math.round(Math.max(120, cw * 0.08));
@@ -229,8 +277,10 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
   }, [selected, keepInside, cw, ch]);
 
   function startDrag(e: React.PointerEvent, key: WidgetKey, mode: HandleMode) {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    setCtxMenu(null);
     setSelected(key);
     setDragging(true);
     const startX = e.clientX;
@@ -470,10 +520,98 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     patchItem(key, { x: Math.round(nx), y: Math.round(ny), scale: nextScale });
   }
 
+  function commitResolutionInputs(nextWStr?: string, nextHStr?: string) {
+    const rw = Math.round(Number(nextWStr ?? wInput));
+    const rh = Math.round(Number(nextHStr ?? hInput));
+    const safeW = Number.isFinite(rw) ? Math.max(320, Math.min(3840, rw)) : cw;
+    const safeH = Number.isFinite(rh) ? Math.max(320, Math.min(3840, rh)) : ch;
+    setWInput(String(safeW));
+    setHInput(String(safeH));
+    if (safeW !== cw || safeH !== ch) applyResolution(safeW, safeH);
+  }
+
+  async function persistProfiles(nextProfiles: CanvasProfile[], nextCanvas: NormalizedCanvas, toastMsg: string) {
+    setSaving(true);
+    try {
+      setProfiles(nextProfiles);
+      await onSaveConfig({ ...config, canvas: nextCanvas, canvas_profiles: nextProfiles });
+      notify(toastMsg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveNewProfile() {
+    const baseName = profileName.trim() || `Profile ${profiles.length + 1} (${cw}×${ch})`;
+    const id = `prof-${Date.now()}`;
+    const snapCanvas: NormalizedCanvas = { ...draft, width: cw, height: ch };
+    const nextProfiles = [...profiles.slice(0, 23), { id, name: baseName.slice(0, 48), canvas: snapCanvas }];
+    setActiveProfileId(id);
+    setProfileName(baseName.slice(0, 48));
+    await persistProfiles(
+      nextProfiles,
+      snapCanvas,
+      lang === 'en' ? `Profile "${baseName}" saved!` : `Profile "${baseName}" tersimpan!`,
+    );
+  }
+
+  async function updateActiveProfile() {
+    if (!activeProfileId) {
+      await saveNewProfile();
+      return;
+    }
+    const target = profiles.find((p) => p.id === activeProfileId);
+    if (!target) {
+      await saveNewProfile();
+      return;
+    }
+    const nextName = (profileName.trim() || target.name).slice(0, 48);
+    const snapCanvas: NormalizedCanvas = { ...draft, width: cw, height: ch };
+    const nextProfiles = profiles.map((p) => (p.id === activeProfileId ? { ...p, name: nextName, canvas: snapCanvas } : p));
+    setProfileName(nextName);
+    await persistProfiles(
+      nextProfiles,
+      snapCanvas,
+      lang === 'en' ? `Profile "${nextName}" updated!` : `Profile "${nextName}" diperbarui!`,
+    );
+  }
+
+  async function loadProfile(id: string) {
+    setActiveProfileId(id);
+    const found = profiles.find((p) => p.id === id);
+    if (!found) {
+      setProfileName('');
+      return;
+    }
+    const loaded = normalizeCanvas(found.canvas, config.music?.layout);
+    setDraft(loaded);
+    setProfileName(found.name);
+    await persistProfiles(
+      profiles,
+      loaded,
+      lang === 'en' ? `Loaded profile "${found.name}"` : `Profile "${found.name}" dimuat!`,
+    );
+  }
+
+  async function deleteActiveProfile() {
+    if (!activeProfileId) return;
+    const found = profiles.find((p) => p.id === activeProfileId);
+    const nextProfiles = profiles.filter((p) => p.id !== activeProfileId);
+    setActiveProfileId('');
+    setProfileName('');
+    await persistProfiles(
+      nextProfiles,
+      { ...draft, width: cw, height: ch },
+      lang === 'en'
+        ? `Deleted profile "${found?.name || ''}"`
+        : `Profile "${found?.name || ''}" dihapus!`,
+    );
+  }
+
   async function save() {
     setSaving(true);
     try {
-      await onSaveConfig({ ...config, canvas: { ...draft, width: cw, height: ch } });
+      await onSaveConfig({ ...config, canvas: { ...draft, width: cw, height: ch }, canvas_profiles: profiles });
       notify(t(lang, 'saved'));
     } finally {
       setSaving(false);
@@ -577,12 +715,18 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                 type="number"
                 min={320}
                 max={3840}
-                step={10}
-                style={{ width: 74, height: 32, padding: '0 6px', fontSize: 12 }}
-                value={cw}
+                step={1}
+                style={{ width: 78, height: 32, padding: '0 6px', fontSize: 12 }}
+                value={wInput}
                 onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (v >= 320 && v <= 3840) applyResolution(v, ch);
+                  const s = e.target.value;
+                  setWInput(s);
+                  const v = Math.round(Number(s));
+                  if (Number.isFinite(v) && v >= 320 && v <= 3840) applyResolution(v, ch);
+                }}
+                onBlur={() => commitResolutionInputs()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitResolutionInputs();
                 }}
               />
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>×</span>
@@ -592,12 +736,18 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                 type="number"
                 min={320}
                 max={3840}
-                step={10}
-                style={{ width: 74, height: 32, padding: '0 6px', fontSize: 12 }}
-                value={ch}
+                step={1}
+                style={{ width: 78, height: 32, padding: '0 6px', fontSize: 12 }}
+                value={hInput}
                 onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (v >= 320 && v <= 3840) applyResolution(cw, v);
+                  const s = e.target.value;
+                  setHInput(s);
+                  const v = Math.round(Number(s));
+                  if (Number.isFinite(v) && v >= 320 && v <= 3840) applyResolution(cw, v);
+                }}
+                onBlur={() => commitResolutionInputs()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitResolutionInputs();
                 }}
               />
             </div>
@@ -653,6 +803,66 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               {t(lang, 'bg_light')}
             </button>
           </div>
+        </div>
+
+        {/* Saved Canvas Layout Profiles */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 6,
+            padding: '7px 10px',
+            marginBottom: 10,
+            borderRadius: 10,
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', marginRight: 2 }}>
+            {lang === 'en' ? 'Profiles:' : 'Profil Layout:'}
+          </span>
+          <select
+            aria-label="Canvas Profile"
+            className="select"
+            style={{ width: 'auto', minWidth: 165, height: 30, padding: '0 8px', fontSize: 12 }}
+            value={activeProfileId}
+            onChange={(e) => void loadProfile(e.target.value)}
+          >
+            <option value="">{lang === 'en' ? '— Current (Unsaved) —' : '— Pilih / Muat Profil —'}</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.canvas.width}×{p.canvas.height})
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Profile Name"
+            className="input"
+            style={{ width: 175, height: 30, padding: '0 8px', fontSize: 12 }}
+            placeholder={lang === 'en' ? 'Profile name (e.g. Valorant)' : 'Nama profil (mis. Valorant)'}
+            value={profileName}
+            onChange={(e) => setProfileName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void (activeProfileId ? updateActiveProfile() : saveNewProfile());
+            }}
+          />
+          <button className="btn btn-sm btn-primary" disabled={saving} onClick={() => void saveNewProfile()}>
+            {lang === 'en' ? '+ Save New' : '+ Simpan Baru'}
+          </button>
+          {activeProfileId && (
+            <>
+              <button className="btn btn-sm" disabled={saving} onClick={() => void updateActiveProfile()}>
+                {lang === 'en' ? 'Update' : 'Perbarui'}
+              </button>
+              <button className="btn btn-sm btn-danger" disabled={saving} onClick={() => void deleteActiveProfile()}>
+                {lang === 'en' ? 'Delete' : 'Hapus'}
+              </button>
+            </>
+          )}
+          <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>
+            {lang === 'en' ? 'Tip: Right-click any widget for Flip / Rotate' : 'Tip: Klik kanan widget untuk Flip / Rotate'}
+          </span>
         </div>
 
         {/* Unclipped artboard workspace with padded margin around the OBS output frame */}
@@ -759,6 +969,15 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               {WIDGET_META.map((m) => {
                 const wItem = draft[m.key];
                 if (!wItem.visible) return null;
+                const fx = wItem.flip_x ? -1 : 1;
+                const fy = wItem.flip_y ? -1 : 1;
+                const rot = normRot(wItem.rotation);
+                const cx = wItem.w / 2;
+                const cy = wItem.h / 2;
+                const tf =
+                  fx === 1 && fy === 1 && rot === 0
+                    ? `scale(${wItem.scale})`
+                    : `scale(${wItem.scale}) translate(${cx}px, ${cy}px) rotate(${rot}deg) scale(${fx}, ${fy}) translate(${-cx}px, ${-cy}px)`;
                 return (
                   <div
                     key={m.key}
@@ -769,7 +988,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                       width: wItem.w,
                       height: wItem.h,
                       zIndex: wItem.z,
-                      transform: `scale(${wItem.scale})`,
+                      transform: tf,
                       transformOrigin: 'top left',
                       userSelect: 'none',
                       touchAction: 'none',
@@ -827,6 +1046,12 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                   <div
                     key={m.key}
                     onPointerDown={(e) => startDrag(e, m.key, 'move')}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSelected(m.key);
+                      setCtxMenu({ key: m.key, x: e.clientX, y: e.clientY });
+                    }}
                     style={{
                       position: 'absolute',
                       left,
@@ -859,7 +1084,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
                       }}
                     >
                       {lang === 'en' ? m.labelEn : m.labelId}
-                      {isSel ? ` · ${Math.round(wItem.x)},${Math.round(wItem.y)} · ${Math.round(wItem.w * wItem.scale)}×${Math.round(wItem.h * wItem.scale)} (${wItem.scale.toFixed(2)}×)` : ''}
+                      {isSel ? ` · ${Math.round(wItem.x)},${Math.round(wItem.y)} · ${Math.round(wItem.w * wItem.scale)}×${Math.round(wItem.h * wItem.scale)} (${wItem.scale.toFixed(2)}×)${fmtTransformTag(wItem)}` : fmtTransformTag(wItem)}
                     </span>
                   </div>
                 );
@@ -1118,6 +1343,65 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               <input className="input input-mono" type="number" min={0} max={50} value={item.z} onChange={(e) => patchItem(selected, { z: Number(e.target.value) || 1 })} />
             </div>
           </div>
+
+          <div className="stack" style={{ gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="label" style={{ margin: 0 }}>{lang === 'en' ? 'Flip & Rotate' : 'Flip & Rotasi'}</label>
+              <span className="pill-mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {item.flip_x ? '↔ ' : ''}{item.flip_y ? '↕ ' : ''}{normRot(item.rotation)}°
+              </span>
+            </div>
+            <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <button
+                className={`btn btn-sm ${item.flip_x ? 'btn-primary' : ''}`}
+                onClick={() => patchItem(selected, { flip_x: !item.flip_x })}
+              >
+                ↔ {lang === 'en' ? 'Flip H' : 'Flip Horizontal'}
+              </button>
+              <button
+                className={`btn btn-sm ${item.flip_y ? 'btn-primary' : ''}`}
+                onClick={() => patchItem(selected, { flip_y: !item.flip_y })}
+              >
+                ↕ {lang === 'en' ? 'Flip V' : 'Flip Vertikal'}
+              </button>
+              <button className="btn btn-sm" onClick={() => patchItem(selected, { rotation: normRot((item.rotation ?? 0) - 90) })}>
+                ↺ -90°
+              </button>
+              <button className="btn btn-sm" onClick={() => patchItem(selected, { rotation: normRot((item.rotation ?? 0) + 90) })}>
+                ↻ +90°
+              </button>
+              <button className="btn btn-sm" onClick={() => patchItem(selected, { rotation: normRot((item.rotation ?? 0) + 180) })}>
+                180°
+              </button>
+              <button className="btn btn-sm" onClick={() => patchItem(selected, { flip_x: false, flip_y: false, rotation: 0 })}>
+                Reset
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                className="range"
+                style={{ flex: 1 }}
+                type="range"
+                min={0}
+                max={359}
+                step={1}
+                value={normRot(item.rotation)}
+                onChange={(e) => patchItem(selected, { rotation: Number(e.target.value) })}
+              />
+              <input
+                aria-label="Rotation degrees"
+                className="input input-mono"
+                type="number"
+                min={0}
+                max={359}
+                step={1}
+                style={{ width: 68 }}
+                value={normRot(item.rotation)}
+                onChange={(e) => patchItem(selected, { rotation: normRot(Number(e.target.value)) })}
+              />
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>°</span>
+            </div>
+          </div>
         </div>
 
         <div className="card stack">
@@ -1159,6 +1443,98 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
           </div>
         </div>
       </div>
+
+      {ctxMenu && (() => {
+        const mKey = ctxMenu.key;
+        const mItem = draft[mKey];
+        const mMeta = WIDGET_META.find((m) => m.key === mKey)!;
+        const left = Math.min(ctxMenu.x, Math.max(8, window.innerWidth - 220));
+        const top = Math.min(ctxMenu.y, Math.max(8, window.innerHeight - 310));
+        const menuBtn: React.CSSProperties = {
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '7px 11px',
+          border: 0,
+          borderRadius: 7,
+          background: 'transparent',
+          color: '#09090b',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+          textAlign: 'left',
+        };
+        const run = (fn: () => void) => {
+          fn();
+          setCtxMenu(null);
+        };
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{
+              position: 'fixed',
+              left,
+              top,
+              width: 212,
+              background: '#ffffff',
+              border: '1.5px solid #09090b',
+              borderRadius: 10,
+              boxShadow: '0 10px 28px rgba(0,0,0,0.18)',
+              padding: 5,
+              zIndex: 9999,
+            }}
+          >
+            <div style={{ padding: '4px 10px 6px', fontSize: 11, fontWeight: 800, color: '#71717a', borderBottom: '1px solid #e4e4e7', marginBottom: 4 }}>
+              {lang === 'en' ? mMeta.labelEn : mMeta.labelId}
+            </div>
+            <button style={{ ...menuBtn, background: mItem.flip_x ? '#f4f4f5' : 'transparent' }} onClick={() => run(() => patchItem(mKey, { flip_x: !mItem.flip_x }))}>
+              <span>↔ {lang === 'en' ? 'Flip Horizontal' : 'Flip Horizontal'}</span>
+              <span>{mItem.flip_x ? '✓' : ''}</span>
+            </button>
+            <button style={{ ...menuBtn, background: mItem.flip_y ? '#f4f4f5' : 'transparent' }} onClick={() => run(() => patchItem(mKey, { flip_y: !mItem.flip_y }))}>
+              <span>↕ {lang === 'en' ? 'Flip Vertical' : 'Flip Vertikal'}</span>
+              <span>{mItem.flip_y ? '✓' : ''}</span>
+            </button>
+            <button style={menuBtn} onClick={() => run(() => patchItem(mKey, { rotation: normRot((mItem.rotation ?? 0) + 90) }))}>
+              <span>↻ {lang === 'en' ? 'Rotate +90°' : 'Putar +90°'}</span>
+              <span style={{ color: '#71717a', fontSize: 11 }}>{normRot(mItem.rotation)}°</span>
+            </button>
+            <button style={menuBtn} onClick={() => run(() => patchItem(mKey, { rotation: normRot((mItem.rotation ?? 0) - 90) }))}>
+              <span>↺ {lang === 'en' ? 'Rotate −90°' : 'Putar −90°'}</span>
+              <span style={{ color: '#71717a', fontSize: 11 }}>−90</span>
+            </button>
+            <button style={menuBtn} onClick={() => run(() => patchItem(mKey, { rotation: normRot((mItem.rotation ?? 0) + 180) }))}>
+              <span>⟲ {lang === 'en' ? 'Rotate 180°' : 'Putar 180°'}</span>
+              <span style={{ color: '#71717a', fontSize: 11 }}>180°</span>
+            </button>
+            <button style={menuBtn} onClick={() => run(() => patchItem(mKey, { flip_x: false, flip_y: false, rotation: 0 }))}>
+              <span>↺ {lang === 'en' ? 'Reset Transform' : 'Reset Transform'}</span>
+            </button>
+            <div style={{ height: 1, background: '#e4e4e7', margin: '4px 6px' }} />
+            <button
+              style={menuBtn}
+              onClick={() =>
+                run(() => {
+                  const rw = Math.round(mItem.w * mItem.scale);
+                  const rh = Math.round(mItem.h * mItem.scale);
+                  patchItem(mKey, { x: Math.round((cw - rw) / 2), y: Math.round((ch - rh) / 2) });
+                })
+              }
+            >
+              <span>⌖ {lang === 'en' ? 'Center in Canvas' : 'Tengah Canvas'}</span>
+            </button>
+            <button style={menuBtn} onClick={() => run(() => fitWidgetInside(mKey))}>
+              <span>⤢ {lang === 'en' ? 'Fit Inside Frame' : 'Muat ke Canvas'}</span>
+            </button>
+            <button style={{ ...menuBtn, color: '#dc2626' }} onClick={() => run(() => patchItem(mKey, { visible: false }))}>
+              <span>✕ {lang === 'en' ? 'Hide Widget' : 'Sembunyikan'}</span>
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }

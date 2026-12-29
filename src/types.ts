@@ -223,6 +223,9 @@ export interface CanvasItem {
   h: number;
   scale: number;
   z: number;
+  flip_x?: boolean;
+  flip_y?: boolean;
+  rotation?: number;
 }
 
 export interface MusicOverlayConfig {
@@ -323,6 +326,12 @@ export interface PipLogConfig {
   font_size: number;
 }
 
+export interface CanvasProfile {
+  id: string;
+  name: string;
+  canvas: CanvasConfig;
+}
+
 export interface AppConfig {
   language: Language;
   server_port: number;
@@ -338,6 +347,7 @@ export interface AppConfig {
   themes: ThemeConfig;
   tts: TtsConfig;
   canvas: CanvasConfig;
+  canvas_profiles?: CanvasProfile[];
   pip_log: PipLogConfig;
   updater: UpdaterConfig;
 }

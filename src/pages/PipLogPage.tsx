@@ -262,7 +262,7 @@ function AvatarCircle({
         fontSize: Math.max(9, Math.round(size * 0.44)),
         fontWeight: 800,
         overflow: 'hidden',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.28)',
+        boxShadow: 'none',
       }}
     >
       {showImg ? (
@@ -616,9 +616,7 @@ export function PipLogPage() {
                   borderRadius: theme.radius,
                   background: bubbleBackground,
                   border: `1.5px solid ${borderColor}`,
-                  boxShadow: isBubbleOnly
-                    ? '0 3px 12px rgba(0,0,0,0.45)'
-                    : '0 2px 6px rgba(0,0,0,0.18)',
+                  boxShadow: 'none',
                   color: theme.bubbleText,
                   fontSize,
                   lineHeight: 1.32,

@@ -84,7 +84,17 @@
           : (item.h ?? 220);
         el.style.height = targetH + 'px';
         el.style.zIndex = String(item.z ?? 1);
-        el.style.transform = `scale(${item.scale ?? 1})`;
+        const s = item.scale ?? 1;
+        const fx = item.flip_x ? -1 : 1;
+        const fy = item.flip_y ? -1 : 1;
+        const rot = Number(item.rotation) || 0;
+        if (fx === 1 && fy === 1 && rot === 0) {
+          el.style.transform = `scale(${s})`;
+        } else {
+          const cx = (item.w ?? 400) / 2;
+          const cy = targetH / 2;
+          el.style.transform = `scale(${s}) translate(${cx}px, ${cy}px) rotate(${rot}deg) scale(${fx}, ${fy}) translate(${-cx}px, ${-cy}px)`;
+        }
       }
       fit();
     }

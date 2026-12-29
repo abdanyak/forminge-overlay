@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.4";
+    in-out property <string> app-version: "1.4.5";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -278,6 +278,25 @@ export global Bridge {
     in-out property <string> cv-sel-w: "460";
     in-out property <string> cv-sel-h: "152";
     in-out property <float> cv-sel-scale: 1.0;
+    in-out property <bool> cv-sel-flip-x: false;
+    in-out property <bool> cv-sel-flip-y: false;
+    in-out property <float> cv-sel-rot: 0.0;
+    in-out property <string> cv-sel-rot-text: "0";
+    in-out property <string> cv-likes-tf: "";
+    in-out property <string> cv-alerts-tf: "";
+    in-out property <string> cv-val-tf: "";
+    in-out property <string> cv-mlbb-tf: "";
+    in-out property <string> cv-avatar-tf: "";
+    in-out property <string> cv-music-tf: "";
+    in-out property <string> cv-gifters-tf: "";
+    in-out property <string> canvas-w-input: "1920";
+    in-out property <string> canvas-h-input: "1080";
+    in-out property <bool> canvas-ctx-open: false;
+    in-out property <length> canvas-ctx-x: 0px;
+    in-out property <length> canvas-ctx-y: 0px;
+    in-out property <[string]> canvas-profile-names: [];
+    in-out property <int> canvas-profile-idx: 0;
+    in-out property <string> canvas-profile-name-input: "";
 
     // Record Gifter state & config
     in-out property <string> gifters-top1-name: "";
@@ -517,12 +536,24 @@ export global Bridge {
     callback save-gifters();
 
     callback canvas-set-res(int);
+    callback canvas-apply-res();
     callback canvas-fit();
     callback canvas-select(string);
     callback canvas-drag-move(string, float, float);
     callback canvas-drag-end();
     callback canvas-resize(string, float, float);
     callback canvas-apply-inspector();
+    callback canvas-toggle-flip-x();
+    callback canvas-toggle-flip-y();
+    callback canvas-rotate-by(float);
+    callback canvas-set-rot(float);
+    callback canvas-reset-transform();
+    callback canvas-center-selected();
+    callback canvas-hide-selected();
+    callback canvas-save-profile();
+    callback canvas-load-profile(int);
+    callback canvas-update-profile();
+    callback canvas-delete-profile();
     callback save-canvas();
 
     callback tts-test-speak();

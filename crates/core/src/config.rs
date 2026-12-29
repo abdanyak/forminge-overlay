@@ -652,6 +652,9 @@ pub struct CanvasItem {
     pub h: f32,
     pub scale: f32,
     pub z: i32,
+    pub flip_x: bool,
+    pub flip_y: bool,
+    pub rotation: f32,
 }
 
 impl Default for CanvasItem {
@@ -664,6 +667,9 @@ impl Default for CanvasItem {
             h: 240.0,
             scale: 1.0,
             z: 1,
+            flip_x: false,
+            flip_y: false,
+            rotation: 0.0,
         }
     }
 }
@@ -697,6 +703,7 @@ impl Default for CanvasConfig {
                 h: 175.0,
                 scale: 1.0,
                 z: 2,
+                ..CanvasItem::default()
             },
             alerts: CanvasItem {
                 visible: true,
@@ -706,6 +713,7 @@ impl Default for CanvasConfig {
                 h: 112.0,
                 scale: 1.0,
                 z: 4,
+                ..CanvasItem::default()
             },
             valorant: CanvasItem {
                 visible: true,
@@ -715,6 +723,7 @@ impl Default for CanvasConfig {
                 h: 132.0,
                 scale: 1.0,
                 z: 2,
+                ..CanvasItem::default()
             },
             mlbb: CanvasItem {
                 visible: false,
@@ -724,6 +733,7 @@ impl Default for CanvasConfig {
                 h: 132.0,
                 scale: 1.0,
                 z: 2,
+                ..CanvasItem::default()
             },
             avatar: CanvasItem {
                 visible: true,
@@ -733,6 +743,7 @@ impl Default for CanvasConfig {
                 h: 280.0,
                 scale: 1.0,
                 z: 3,
+                ..CanvasItem::default()
             },
             music: CanvasItem {
                 visible: false,
@@ -742,6 +753,7 @@ impl Default for CanvasConfig {
                 h: 248.0,
                 scale: 1.0,
                 z: 2,
+                ..CanvasItem::default()
             },
             gifters: CanvasItem {
                 visible: false,
@@ -751,6 +763,7 @@ impl Default for CanvasConfig {
                 h: 260.0,
                 scale: 1.0,
                 z: 2,
+                ..CanvasItem::default()
             },
         }
     }
@@ -806,6 +819,24 @@ impl Default for PipLogConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct CanvasProfile {
+    pub id: String,
+    pub name: String,
+    pub canvas: CanvasConfig,
+}
+
+impl Default for CanvasProfile {
+    fn default() -> Self {
+        Self {
+            id: "default".to_string(),
+            name: "Default".to_string(),
+            canvas: CanvasConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppConfig {
     pub language: Language,
     pub server_port: u16,
@@ -821,6 +852,7 @@ pub struct AppConfig {
     pub themes: ThemeConfig,
     pub tts: TtsConfig,
     pub canvas: CanvasConfig,
+    pub canvas_profiles: Vec<CanvasProfile>,
     pub pip_log: PipLogConfig,
     pub updater: UpdaterConfig,
 }
@@ -842,6 +874,7 @@ impl Default for AppConfig {
             themes: ThemeConfig::default(),
             tts: TtsConfig::default(),
             canvas: CanvasConfig::default(),
+            canvas_profiles: Vec::new(),
             pip_log: PipLogConfig::default(),
             updater: UpdaterConfig::default(),
         }
@@ -863,6 +896,47 @@ fn sanitize_theme_id(id: &str, allow_inherit: bool) -> String {
         "inherit" if allow_inherit => "inherit".to_string(),
         _ if allow_inherit => "inherit".to_string(),
         _ => "flork-mono".to_string(),
+    }
+}
+
+fn sanitize_canvas(canvas: &mut CanvasConfig) {
+    if canvas.orientation != "portrait" {
+        canvas.orientation = "landscape".to_string();
+    }
+    if canvas.width == 0 || canvas.height == 0 {
+        if canvas.orientation == "portrait" {
+            canvas.width = 720;
+            canvas.height = 1280;
+        } else {
+            canvas.width = 1280;
+            canvas.height = 720;
+        }
+    }
+    canvas.width = canvas.width.clamp(320, 3840);
+    canvas.height = canvas.height.clamp(320, 3840);
+    let max_w = canvas.width as f32;
+    let max_h = canvas.height as f32;
+    let max_dim = max_w.max(max_h);
+    for item in [
+        &mut canvas.likes,
+        &mut canvas.alerts,
+        &mut canvas.valorant,
+        &mut canvas.mlbb,
+        &mut canvas.avatar,
+        &mut canvas.music,
+        &mut canvas.gifters,
+    ] {
+        item.w = item.w.clamp(120.0, max_dim);
+        item.h = item.h.clamp(60.0, max_dim);
+        item.x = item.x.clamp(-max_w * 0.5, max_w);
+        item.y = item.y.clamp(-max_h * 0.5, max_h);
+        item.scale = item.scale.clamp(0.3, 2.5);
+        item.z = item.z.clamp(0, 50);
+        item.rotation = if item.rotation.is_finite() {
+            item.rotation.rem_euclid(360.0)
+        } else {
+            0.0
+        };
     }
 }
 
@@ -1037,38 +1111,19 @@ impl AppConfig {
         self.gifters.font_size = self.gifters.font_size.clamp(12, 40);
         self.gifters.border_radius = self.gifters.border_radius.clamp(0, 64);
 
-        if self.canvas.orientation != "portrait" {
-            self.canvas.orientation = "landscape".to_string();
-        }
-        if self.canvas.width == 0 || self.canvas.height == 0 {
-            if self.canvas.orientation == "portrait" {
-                self.canvas.width = 720;
-                self.canvas.height = 1280;
-            } else {
-                self.canvas.width = 1280;
-                self.canvas.height = 720;
+        sanitize_canvas(&mut self.canvas);
+        self.canvas_profiles.truncate(24);
+        for (idx, prof) in self.canvas_profiles.iter_mut().enumerate() {
+            if prof.id.trim().is_empty() {
+                prof.id = format!("profile-{}", idx + 1);
             }
-        }
-        self.canvas.width = self.canvas.width.clamp(320, 3840);
-        self.canvas.height = self.canvas.height.clamp(320, 3840);
-        let max_w = self.canvas.width as f32;
-        let max_h = self.canvas.height as f32;
-        let max_dim = max_w.max(max_h);
-        for item in [
-            &mut self.canvas.likes,
-            &mut self.canvas.alerts,
-            &mut self.canvas.valorant,
-            &mut self.canvas.mlbb,
-            &mut self.canvas.avatar,
-            &mut self.canvas.music,
-            &mut self.canvas.gifters,
-        ] {
-            item.w = item.w.clamp(120.0, max_dim);
-            item.h = item.h.clamp(60.0, max_dim);
-            item.x = item.x.clamp(-max_w * 0.5, max_w);
-            item.y = item.y.clamp(-max_h * 0.5, max_h);
-            item.scale = item.scale.clamp(0.3, 2.5);
-            item.z = item.z.clamp(0, 50);
+            let n = prof.name.trim();
+            prof.name = if n.is_empty() {
+                format!("Profile {}", idx + 1)
+            } else {
+                n.chars().take(48).collect()
+            };
+            sanitize_canvas(&mut prof.canvas);
         }
 
         self.pip_log.width = self.pip_log.width.clamp(220, 1200);
@@ -1157,5 +1212,18 @@ mod tests {
         assert_eq!(cfg.mlbb.target_stars, 1);
         assert_eq!(cfg.mlbb.scale, 0.5);
         assert_eq!(cfg.mlbb.font_family, "default");
+
+        cfg.canvas.avatar.flip_x = true;
+        cfg.canvas.avatar.flip_y = true;
+        cfg.canvas.avatar.rotation = -90.0;
+        cfg.canvas.likes.rotation = 450.0;
+        cfg.canvas.alerts.rotation = f32::NAN;
+        cfg.sanitized();
+
+        assert!(cfg.canvas.avatar.flip_x);
+        assert!(cfg.canvas.avatar.flip_y);
+        assert!((cfg.canvas.avatar.rotation - 270.0).abs() < 0.001);
+        assert!((cfg.canvas.likes.rotation - 90.0).abs() < 0.001);
+        assert_eq!(cfg.canvas.alerts.rotation, 0.0);
     }
 }

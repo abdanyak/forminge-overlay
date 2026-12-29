@@ -19,20 +19,20 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.4 — MLBB OTP Login, Output Musik Privat, Toggle Target Bintang, Gift TikTok & Valorant Boxless
+## v1.4.5 — Canvas Flip/Rotasi, Profil Layout, Resolusi 1 px, Fix yt-dlp 403 & Bubble Chat Tanpa Shadow
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.4_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.4_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.5_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.5_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
 
-**Pembaruan `v1.4.4`:**
-- **MLBB Login OTP Mail In-Game (`arena.rone.dev`)**: Login **tanpa password** lewat kode OTP 4 digit yang dikirim ke Mail dalam game MLBB untuk menyinkronkan **Nickname, Rank saat ini, Divisi/Bintang, dan Peak Rank** secara otomatis (Data from Rone Arena API. Game data © Moonton). *Catatan jujur:* endpoint `battlereport/*` (riwayat match & W/L otomatis) masih ditutup Moonton (`error 10407`) sejak 30 Juni 2026 — gunakan tombol `+1 Win / +1 Lose` untuk W/L sesi.
-- **Output Audio Musik Privat (Headset / Speaker)**: Pilih perangkat output audio khusus untuk *built-in music player* (bisa langsung ganti headset tanpa restart lagu) di kedua edisi, persis seperti fitur *Suara & Chat*.
-- **Toggle Target Bintang MLBB**: Tambah switch **`Tampilkan Target Bintang`** di edisi WebView2 dan sinkronisasi penuh ke `mlbb.html` (termasuk tampilan `(bintang/maks)` di Warrior–Legend).
-- **Katalog Gift TikTok di Form Record Gifter**: Kolom input gift manual kini memakai **dropdown katalog TikTok** (`GiftPicker` di WebView2 & `ComboBox` di Slint) dengan pengisian koin otomatis.
-- **Logo Rank Valorant Tanpa Kotak di Semua 10 Tema**: Seluruh frame/border/background `.icon-bay` dihapus di semua 10 tema sehingga hanya menampilkan **emblem rank murni**.
-- *Termasuk seluruh pembaruan `v1.4.1–v1.4.3`:* PiP `0%` bubble-only + warna status + avatar + zoom, bundled `yt-dlp.exe`, overlay Record Gifter data asli + ikon koin SVG, fix PiP `0x8007139F`, decoder `symphonia` anti-panic, Top Gift custom `1–N`, dan auto-install updater `/S`.
+**Pembaruan `v1.4.5`:**
+- **Canvas Flip Vertical, Flip Horizontal & Rotasi + Menu Klik Kanan Kustom**: Kedua edisi (`WebView2` & `Slint`) kini memiliki kontrol **Flip H**, **Flip V**, **−90° / +90° / 180°**, slider/input **0–359°**, dan **Reset Transform** pada *inspector* serta menu klik kanan kustom di atas setiap widget (menggantikan menu bawaan browser). Transformasi pada `/overlay/all` & preview Canvas berputar tepat di titik tengah widget (`transform-origin: top left` + translasi pusat).
+- **Simpan & Kelola Profil Layout Canvas**: Tambah bilah **Profil Layout** (`+ Simpan Baru`, pilih/muat profil, `Perbarui`/ganti nama, `Hapus`, maks. 24 profil) yang tersimpan persisten di `config.json` pada kedua edisi. Bonus perbaikan di edisi Slint: visibilitas widget **`gifters`** kini ikut tersimpan di `on_save_canvas`.
+- **Resolusi Canvas Kelipatan 1 px**: Input lebar/tinggi di `WebView2` diubah dari `step={10}` ke **`step={1}`** (ketik bebas + commit `Enter`/blur), dan edisi `Slint` mendapat input custom `W × H` + tombol **`Set 1px`**.
+- **Perbaikan `yt-dlp` `HTTP Error 403: Forbidden` Saat Request Lagu**: Menghapus client `android,web` yang rentan PO-Token dan menggantinya dengan rantai fallback 4 tahap (`default` → `android_vr` → `tv_simply,default` → `web_safari` HLS MP4), tetap kompatibel dengan decoder `symphonia` (`m4a`/`mp4`/`mp3`/`ogg`), plus pemilihan `yt-dlp` terbaru berdasar waktu modifikasi file. *Catatan jujur:* sebagian video YouTube yang dibatasi PO-Token/IP tetap bisa menolak unduhan — gunakan **`"Cadangan Web"`** atau sinkron Aeri asli sebagai cadangan.
+- **Shadow Belakang Bubble Chat PiP Dimatikan**: Menghapus `boxShadow` pada bubble chat dan lingkaran avatar di `PipLogPage.tsx` (edisi WebView2) agar bubble chat tampil bersih dan tajam tanpa bayangan gelap.
+- *Termasuk seluruh pembaruan `v1.4.4`:* MLBB login OTP Mail in-game (`arena.rone.dev`, Data from Rone Arena API. Game data © Moonton), output audio musik privat, toggle target bintang MLBB, dropdown katalog gift TikTok, dan logo rank Valorant tanpa kotak di semua 10 tema.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

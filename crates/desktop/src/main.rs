@@ -9,7 +9,7 @@ slint::include_modules!();
 
 use chrono::{DateTime, Utc};
 use forminge_core::assets::{validate_and_save_asset, AssetKind};
-use forminge_core::config::{AppConfig, CanvasItem, CustomGiftRule, Language};
+use forminge_core::config::{AppConfig, CanvasItem, CanvasProfile, CustomGiftRule, Language};
 use forminge_core::gifts::{self, GiftCatalog};
 use forminge_core::logging::{active_logs_dir, open_folder_in_os, read_recent_logs};
 use forminge_core::mlbb::{apply_match_result, display_rank_label, set_manual_rank, set_manual_wl};
@@ -702,20 +702,37 @@ impl AppStore {
             _ => 0,
         };
         b.set_canvas_res_idx(ridx);
-        b.set_cv_likes_vis(c.likes.visible); b.set_cv_likes_x(c.likes.x); b.set_cv_likes_y(c.likes.y); b.set_cv_likes_w(c.likes.w); b.set_cv_likes_h(c.likes.h); b.set_cv_likes_s(c.likes.scale);
-        b.set_cv_alerts_vis(c.alerts.visible); b.set_cv_alerts_x(c.alerts.x); b.set_cv_alerts_y(c.alerts.y); b.set_cv_alerts_w(c.alerts.w); b.set_cv_alerts_h(c.alerts.h); b.set_cv_alerts_s(c.alerts.scale);
-        b.set_cv_val_vis(c.valorant.visible); b.set_cv_val_x(c.valorant.x); b.set_cv_val_y(c.valorant.y); b.set_cv_val_w(c.valorant.w); b.set_cv_val_h(c.valorant.h); b.set_cv_val_s(c.valorant.scale);
-        b.set_cv_mlbb_vis(c.mlbb.visible); b.set_cv_mlbb_x(c.mlbb.x); b.set_cv_mlbb_y(c.mlbb.y); b.set_cv_mlbb_w(c.mlbb.w); b.set_cv_mlbb_h(c.mlbb.h); b.set_cv_mlbb_s(c.mlbb.scale);
-        b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale);
-        b.set_cv_music_vis(c.music.visible); b.set_cv_music_x(c.music.x); b.set_cv_music_y(c.music.y); b.set_cv_music_w(c.music.w); b.set_cv_music_h(c.music.h); b.set_cv_music_s(c.music.scale);
-        b.set_cv_gifters_vis(c.gifters.visible); b.set_cv_gifters_x(c.gifters.x); b.set_cv_gifters_y(c.gifters.y); b.set_cv_gifters_w(c.gifters.w); b.set_cv_gifters_h(c.gifters.h); b.set_cv_gifters_s(c.gifters.scale);
+        b.set_cv_likes_vis(c.likes.visible); b.set_cv_likes_x(c.likes.x); b.set_cv_likes_y(c.likes.y); b.set_cv_likes_w(c.likes.w); b.set_cv_likes_h(c.likes.h); b.set_cv_likes_s(c.likes.scale); b.set_cv_likes_tf(fmt_tf_tag(&c.likes));
+        b.set_cv_alerts_vis(c.alerts.visible); b.set_cv_alerts_x(c.alerts.x); b.set_cv_alerts_y(c.alerts.y); b.set_cv_alerts_w(c.alerts.w); b.set_cv_alerts_h(c.alerts.h); b.set_cv_alerts_s(c.alerts.scale); b.set_cv_alerts_tf(fmt_tf_tag(&c.alerts));
+        b.set_cv_val_vis(c.valorant.visible); b.set_cv_val_x(c.valorant.x); b.set_cv_val_y(c.valorant.y); b.set_cv_val_w(c.valorant.w); b.set_cv_val_h(c.valorant.h); b.set_cv_val_s(c.valorant.scale); b.set_cv_val_tf(fmt_tf_tag(&c.valorant));
+        b.set_cv_mlbb_vis(c.mlbb.visible); b.set_cv_mlbb_x(c.mlbb.x); b.set_cv_mlbb_y(c.mlbb.y); b.set_cv_mlbb_w(c.mlbb.w); b.set_cv_mlbb_h(c.mlbb.h); b.set_cv_mlbb_s(c.mlbb.scale); b.set_cv_mlbb_tf(fmt_tf_tag(&c.mlbb));
+        b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale); b.set_cv_avatar_tf(fmt_tf_tag(&c.avatar));
+        b.set_cv_music_vis(c.music.visible); b.set_cv_music_x(c.music.x); b.set_cv_music_y(c.music.y); b.set_cv_music_w(c.music.w); b.set_cv_music_h(c.music.h); b.set_cv_music_s(c.music.scale); b.set_cv_music_tf(fmt_tf_tag(&c.music));
+        b.set_cv_gifters_vis(c.gifters.visible); b.set_cv_gifters_x(c.gifters.x); b.set_cv_gifters_y(c.gifters.y); b.set_cv_gifters_w(c.gifters.w); b.set_cv_gifters_h(c.gifters.h); b.set_cv_gifters_s(c.gifters.scale); b.set_cv_gifters_tf(fmt_tf_tag(&c.gifters));
+        b.set_canvas_w_input(SharedString::from(format!("{}", c.width)));
+        b.set_canvas_h_input(SharedString::from(format!("{}", c.height)));
         let sel = b.get_canvas_selected().to_string();
         let it = canvas_item_ref(c, &sel);
+        let rot = if it.rotation.is_finite() { it.rotation.rem_euclid(360.0) } else { 0.0 };
         b.set_cv_sel_x(SharedString::from(format!("{}", it.x.round() as i32)));
         b.set_cv_sel_y(SharedString::from(format!("{}", it.y.round() as i32)));
         b.set_cv_sel_w(SharedString::from(format!("{}", it.w.round() as i32)));
         b.set_cv_sel_h(SharedString::from(format!("{}", it.h.round() as i32)));
         b.set_cv_sel_scale(it.scale);
+        b.set_cv_sel_flip_x(it.flip_x);
+        b.set_cv_sel_flip_y(it.flip_y);
+        b.set_cv_sel_rot(rot);
+        b.set_cv_sel_rot_text(SharedString::from(format!("{}", rot.round() as i32 % 360)));
+        let mut pnames = Vec::with_capacity(self.config.canvas_profiles.len() + 1);
+        pnames.push(SharedString::from("— Pilih Profil —"));
+        for p in &self.config.canvas_profiles {
+            pnames.push(SharedString::from(format!("{} ({}×{})", p.name, p.canvas.width, p.canvas.height)));
+        }
+        b.set_canvas_profile_names(ModelRc::new(VecModel::from(pnames)));
+        let max_pidx = self.config.canvas_profiles.len() as i32;
+        if b.get_canvas_profile_idx() > max_pidx || b.get_canvas_profile_idx() < 0 {
+            b.set_canvas_profile_idx(0);
+        }
         b.set_canvas_snap_x_active(self.snap_x.is_some());
         b.set_canvas_snap_y_active(self.snap_y.is_some());
         b.set_canvas_snap_x(self.snap_x.unwrap_or(0.0));
@@ -1079,6 +1096,39 @@ fn canvas_item_mut<'a>(c: &'a mut forminge_core::config::CanvasConfig, key: &str
         "gifters" => &mut c.gifters,
         _ => &mut c.avatar,
     }
+}
+
+fn fmt_tf_tag(it: &CanvasItem) -> SharedString {
+    let mut parts: Vec<String> = Vec::new();
+    if it.flip_x {
+        parts.push("↔".into());
+    }
+    if it.flip_y {
+        parts.push("↕".into());
+    }
+    let rot = if it.rotation.is_finite() {
+        it.rotation.rem_euclid(360.0).round() as i32 % 360
+    } else {
+        0
+    };
+    if rot != 0 {
+        parts.push(format!("{}°", rot));
+    }
+    if parts.is_empty() {
+        SharedString::default()
+    } else {
+        SharedString::from(format!(" [{}]", parts.join(" ")))
+    }
+}
+
+fn sync_canvas_vis_from_bridge(c: &mut forminge_core::config::CanvasConfig, br: &Bridge) {
+    c.likes.visible = br.get_cv_likes_vis();
+    c.alerts.visible = br.get_cv_alerts_vis();
+    c.valorant.visible = br.get_cv_val_vis();
+    c.mlbb.visible = br.get_cv_mlbb_vis();
+    c.avatar.visible = br.get_cv_avatar_vis();
+    c.music.visible = br.get_cv_music_vis();
+    c.gifters.visible = br.get_cv_gifters_vis();
 }
 
 fn main() {
@@ -2590,8 +2640,256 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 m.w = br.get_cv_sel_w().parse().unwrap_or(m.w);
                 m.h = br.get_cv_sel_h().parse().unwrap_or(m.h);
                 m.scale = br.get_cv_sel_scale();
+                if let Ok(deg) = br.get_cv_sel_rot_text().trim().parse::<f32>() {
+                    if deg.is_finite() {
+                        m.rotation = deg.rem_euclid(360.0);
+                    }
+                }
                 br.set_canvas_dirty(true);
                 s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_apply_res(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                let cw = br.get_canvas_w_input().trim().parse::<u32>().unwrap_or(s.config.canvas.width).clamp(320, 3840);
+                let ch = br.get_canvas_h_input().trim().parse::<u32>().unwrap_or(s.config.canvas.height).clamp(320, 3840);
+                s.config.canvas.width = cw;
+                s.config.canvas.height = ch;
+                s.config.canvas.orientation = if cw >= ch { "landscape".into() } else { "portrait".into() };
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_toggle_flip_x(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.flip_x = !m.flip_x;
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_toggle_flip_y(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.flip_y = !m.flip_y;
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_rotate_by(move |delta| {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                let cur = if m.rotation.is_finite() { m.rotation } else { 0.0 };
+                let d = if delta.is_finite() { delta } else { 0.0 };
+                m.rotation = (cur + d).rem_euclid(360.0);
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_set_rot(move |deg| {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.rotation = if deg.is_finite() { deg.rem_euclid(360.0) } else { 0.0 };
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_reset_transform(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.flip_x = false;
+                m.flip_y = false;
+                m.rotation = 0.0;
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_center_selected(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                let cw = s.config.canvas.width as f32;
+                let ch = s.config.canvas.height as f32;
+                let m = canvas_item_mut(&mut s.config.canvas, &key);
+                m.x = ((cw - m.w * m.scale) * 0.5).round();
+                m.y = ((ch - m.h * m.scale) * 0.5).round();
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_hide_selected(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let key = br.get_canvas_selected().to_string();
+                let mut s = st.borrow_mut();
+                canvas_item_mut(&mut s.config.canvas, &key).visible = false;
+                br.set_canvas_dirty(true);
+                s.sync_canvas_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_save_profile(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                sync_canvas_vis_from_bridge(&mut s.config.canvas, &br);
+                if s.config.canvas_profiles.len() >= 24 {
+                    br.set_toast_text(SharedString::from("Maksimal 24 profil layout"));
+                    br.set_toast_is_error(true);
+                    br.set_toast_visible(true);
+                    return;
+                }
+                let raw_name = br.get_canvas_profile_name_input().trim().to_string();
+                let name = if raw_name.is_empty() {
+                    format!("Profil {} ({}×{})", s.config.canvas_profiles.len() + 1, s.config.canvas.width, s.config.canvas.height)
+                } else {
+                    raw_name.chars().take(48).collect()
+                };
+                let prof = CanvasProfile {
+                    id: format!("prof-{}", Utc::now().timestamp_millis()),
+                    name: name.clone(),
+                    canvas: s.config.canvas.clone(),
+                };
+                s.config.canvas_profiles.push(prof);
+                let new_idx = s.config.canvas_profiles.len() as i32;
+                br.set_canvas_profile_idx(new_idx);
+                br.set_canvas_profile_name_input(SharedString::from(name));
+                br.set_canvas_dirty(false);
+                s.sync_canvas_to_ui(&w);
+                s.save_config(&w, true);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_load_profile(move |idx| {
+            if idx <= 0 {
+                return;
+            }
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let mut s = st.borrow_mut();
+                if let Some(prof) = s.config.canvas_profiles.get((idx - 1) as usize).cloned() {
+                    s.config.canvas = prof.canvas;
+                    br.set_canvas_profile_idx(idx);
+                    br.set_canvas_profile_name_input(SharedString::from(prof.name));
+                    br.set_canvas_dirty(false);
+                    s.sync_canvas_to_ui(&w);
+                    s.save_config(&w, true);
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_update_profile(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let idx = br.get_canvas_profile_idx();
+                let mut s = st.borrow_mut();
+                sync_canvas_vis_from_bridge(&mut s.config.canvas, &br);
+                if idx >= 1 && ((idx - 1) as usize) < s.config.canvas_profiles.len() {
+                    let canvas_snapshot = s.config.canvas.clone();
+                    let raw_name = br.get_canvas_profile_name_input().trim().to_string();
+                    let prof = &mut s.config.canvas_profiles[(idx - 1) as usize];
+                    prof.canvas = canvas_snapshot;
+                    if !raw_name.is_empty() {
+                        prof.name = raw_name.chars().take(48).collect();
+                    }
+                    let final_name = prof.name.clone();
+                    br.set_canvas_profile_name_input(SharedString::from(final_name));
+                    br.set_canvas_dirty(false);
+                    s.sync_canvas_to_ui(&w);
+                    s.save_config(&w, true);
+                } else {
+                    if s.config.canvas_profiles.len() >= 24 {
+                        br.set_toast_text(SharedString::from("Maksimal 24 profil layout"));
+                    br.set_toast_is_error(true);
+                        br.set_toast_visible(true);
+                        return;
+                    }
+                    let raw_name = br.get_canvas_profile_name_input().trim().to_string();
+                    let name = if raw_name.is_empty() {
+                        format!("Profil {} ({}×{})", s.config.canvas_profiles.len() + 1, s.config.canvas.width, s.config.canvas.height)
+                    } else {
+                        raw_name.chars().take(48).collect()
+                    };
+                    let prof = CanvasProfile {
+                        id: format!("prof-{}", Utc::now().timestamp_millis()),
+                        name: name.clone(),
+                        canvas: s.config.canvas.clone(),
+                    };
+                    s.config.canvas_profiles.push(prof);
+                    br.set_canvas_profile_idx(s.config.canvas_profiles.len() as i32);
+                    br.set_canvas_profile_name_input(SharedString::from(name));
+                    br.set_canvas_dirty(false);
+                    s.sync_canvas_to_ui(&w);
+                    s.save_config(&w, true);
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_canvas_delete_profile(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let idx = br.get_canvas_profile_idx();
+                if idx <= 0 {
+                    return;
+                }
+                let mut s = st.borrow_mut();
+                if ((idx - 1) as usize) < s.config.canvas_profiles.len() {
+                    s.config.canvas_profiles.remove((idx - 1) as usize);
+                    br.set_canvas_profile_idx(0);
+                    br.set_canvas_profile_name_input(SharedString::default());
+                    s.sync_canvas_to_ui(&w);
+                    s.save_config(&w, true);
+                }
             }
         });
     }
@@ -2601,12 +2899,7 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
             if let Some(w) = ww.upgrade() {
                 let br = w.global::<Bridge>();
                 let mut s = st.borrow_mut();
-                s.config.canvas.likes.visible = br.get_cv_likes_vis();
-                s.config.canvas.alerts.visible = br.get_cv_alerts_vis();
-                s.config.canvas.valorant.visible = br.get_cv_val_vis();
-                s.config.canvas.mlbb.visible = br.get_cv_mlbb_vis();
-                s.config.canvas.avatar.visible = br.get_cv_avatar_vis();
-                s.config.canvas.music.visible = br.get_cv_music_vis();
+                sync_canvas_vis_from_bridge(&mut s.config.canvas, &br);
                 br.set_canvas_dirty(false);
                 s.save_config(&w, true);
             }
