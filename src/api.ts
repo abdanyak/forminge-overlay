@@ -86,6 +86,17 @@ export const api = {
   manualMlbb: (body: { action: string; stars?: number; tier_id?: number; division?: string; peak_tier_name?: string; session_wins?: number; session_losses?: number }) =>
     req<{ mlbb: MlbbState }>('/api/mlbb/manual', { method: 'POST', body: JSON.stringify(body) }),
   syncMlbb: () => req<{ mlbb: MlbbState }>('/api/mlbb/sync', { method: 'POST' }),
+  sendMlbbOtp: (role_id: string, server_id: string) =>
+    req<{ ok: boolean; message: string }>('/api/mlbb/auth/send-vc', {
+      method: 'POST',
+      body: JSON.stringify({ role_id, server_id }),
+    }),
+  loginMlbbOtp: (role_id: string, server_id: string, code: string) =>
+    req<{ ok: boolean; mlbb: MlbbState }>('/api/mlbb/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ role_id, server_id, code }),
+    }),
+  logoutMlbb: () => req<{ ok: boolean; mlbb: MlbbState }>('/api/mlbb/auth/logout', { method: 'POST' }),
   resetMlbbSession: () => req<{ mlbb: MlbbState }>('/api/mlbb/reset-session', { method: 'POST' }),
   musicSearch: (q: string, limit = 8) =>
     req<{ results: import('./types').MusicSearchCandidate[] }>(`/api/music/search?q=${encodeURIComponent(q)}&limit=${limit}`),

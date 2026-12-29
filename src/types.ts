@@ -231,6 +231,7 @@ export interface MusicOverlayConfig {
   aeri_ws_url: string;
   builtin_player_enabled: boolean;
   builtin_volume: number;
+  output_device?: string;
   req_prefix: string;
   skip_prefix: string;
   remove_prefix: string;
@@ -379,6 +380,10 @@ export interface MlbbState {
   session_losses: number;
   session_star_delta: number;
   icon_url: string;
+  sync_status?: string;
+  sync_message?: string | null;
+  last_synced?: string | null;
+  auth_logged_in?: boolean;
 }
 
 export interface AudioState {

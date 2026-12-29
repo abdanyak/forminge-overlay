@@ -406,9 +406,19 @@ pub async fn play_track_builtin(ctx: &AppContext, track: MusicTrack) -> Result<(
     }
     sync_local_queues_to_state(ctx).await;
 
+    let music_out = {
+        let t = cfg.output_device.trim();
+        if t.is_empty() { None } else { Some(t.to_string()) }
+    };
     match ctx
         .music_player
-        .load_and_play_youtube(&ctx.http_client, track.id.clone(), track.duration_secs, cfg.builtin_volume)
+        .load_and_play_youtube(
+            &ctx.http_client,
+            track.id.clone(),
+            track.duration_secs,
+            cfg.builtin_volume,
+            music_out,
+        )
         .await
     {
         Ok(true) => {

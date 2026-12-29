@@ -60,10 +60,29 @@ export component MusicPage inherits VerticalLayout {
                 ModernInput { min-width: 100px; text <=> Bridge.music-aeri-url; placeholder: "ws://127.0.0.1:26540"; }
             }
         }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                spacing: 3px; horizontal-stretch: 1; min-width: 180px;
+                FieldLabel { text: Bridge.is-en ? "Private Audio Output (Headset / Speaker)" : "Output Audio Privat (Headset / Speaker)"; }
+                ComboBox {
+                    model: Bridge.output-devices;
+                    current-index <=> Bridge.music-out-idx;
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                SecondaryBtn {
+                    height: 36px;
+                    text: Bridge.is-en ? "Refresh" : "Muat Ulang";
+                    clicked => { Bridge.refresh-audio-devices(); }
+                }
+            }
+        }
         Text {
             text: Bridge.is-en
-                ? "Audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). External Aeri auto-syncs with priority when open. 'Web Backup' is optional fallback only."
-                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Saat Aeri asli dibuka, otomatis sinkron & prioritas penuh. 'Cadangan Web' hanya opsi cadangan.";
+                ? "Audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). External Aeri auto-syncs with priority when open. Pick a headset above & click Save for private listening (do not capture that device in OBS/TikTok Live Studio)."
+                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Pilih headset di atas lalu klik Simpan untuk dengar privat (jangan tangkap perangkat itu di OBS/TikTok Live Studio).";
             font-size: 10.5px; color: Palette.muted; wrap: word-wrap;
         }
         if Bridge.music-error != "" : Text {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, overlayBaseUrl } from '../api';
 import type { AppConfig, Language, MusicOverlayConfig, MusicSearchCandidate, MusicState } from '../types';
 
@@ -16,6 +16,7 @@ const DEFAULT_MUSIC_CFG: MusicOverlayConfig = {
   aeri_ws_url: 'ws://127.0.0.1:26540',
   builtin_player_enabled: true,
   builtin_volume: 0.8,
+  output_device: '',
   req_prefix: '!req',
   skip_prefix: '!skip',
   remove_prefix: '!remove',
@@ -80,10 +81,45 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
   const [downloadingYtdlp, setDownloadingYtdlp] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [outputs, setOutputs] = useState<string[]>([]);
+  const [defaultOutput, setDefaultOutput] = useState<string | null>(null);
+  const [outputLoading, setOutputLoading] = useState(false);
+
+  const loadOutputs = useCallback(async () => {
+    setOutputLoading(true);
+    try {
+      const res = await api.getAudioOutputs();
+      setOutputs(Array.isArray(res.devices) ? res.devices : []);
+      setDefaultOutput(res.default_device ?? null);
+    } catch {
+      // ignore transient error
+    } finally {
+      setOutputLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOutputs();
+  }, [loadOutputs]);
 
   const patch = <K extends keyof MusicOverlayConfig>(key: K, val: MusicOverlayConfig[K]) => {
     setDraft((prev) => ({ ...prev, [key]: val }));
   };
+
+  async function selectOutputDevice(nextDev: string) {
+    const nextDraft = { ...draft, output_device: nextDev };
+    setDraft(nextDraft);
+    try {
+      await onSaveConfig({ ...config, music: nextDraft });
+      notify(
+        nextDev
+          ? en ? `Private music output: ${nextDev}` : `Output musik privat: ${nextDev}`
+          : en ? 'Music output: System default' : 'Output musik: Default sistem',
+      );
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Save error');
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -258,6 +294,47 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
           <div className="field">
             <label>Aeri WS URL</label>
             <input className="input" value={draft.aeri_ws_url} onChange={(e) => patch('aeri_ws_url', e.target.value)} />
+          </div>
+        </div>
+        <div className="field" style={{ maxWidth: 480 }}>
+          <label style={{ fontSize: 12, fontWeight: 700 }}>
+            {en ? 'Private Audio Output (Headset / Speaker)' : 'Output Audio Privat (Headset / Speaker)'}
+          </label>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <select
+              className="select"
+              style={{ flex: 1 }}
+              value={draft.output_device || ''}
+              onChange={(e) => void selectOutputDevice(e.target.value)}
+            >
+              <option value="">
+                {en
+                  ? `System Default${defaultOutput ? ` (${defaultOutput})` : ''}`
+                  : `Default Sistem${defaultOutput ? ` (${defaultOutput})` : ''}`}
+              </option>
+              {draft.output_device && !outputs.includes(draft.output_device) && (
+                <option value={draft.output_device}>
+                  {draft.output_device} ({en ? 'not detected' : 'tidak terdeteksi'})
+                </option>
+              )}
+              {outputs.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+            <button
+              className="btn btn-sm"
+              type="button"
+              disabled={outputLoading}
+              onClick={() => void loadOutputs()}
+              title={en ? 'Refresh audio devices' : 'Muat ulang perangkat audio'}
+            >
+              {outputLoading ? '...' : '↻'}
+            </button>
+          </div>
+          <div style={{ fontSize: 11, color: '#71717a', lineHeight: 1.35 }}>
+            {en
+              ? 'Route built-in music straight to your headphones (do not capture that device in OBS / TikTok Live Studio if you want private listening).'
+              : 'Arahkan musik built-in khusus ke headset Anda (jangan tangkap perangkat headset itu di OBS / TikTok Live Studio agar hanya Anda yang dengar).'}
           </div>
         </div>
         <div style={{ fontSize: 11.5, color: '#52525b', lineHeight: 1.4 }}>

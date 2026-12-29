@@ -127,33 +127,42 @@ export component GiftersPage inherits VerticalLayout {
             HorizontalLayout {
                 spacing: 6px;
                 VerticalLayout {
-                    spacing: 3px; horizontal-stretch: 2; min-width: 0px;
+                    spacing: 3px; horizontal-stretch: 1.4; min-width: 60px;
                     FieldLabel { text: "Username"; }
                     ModernInput { min-width: 56px; text <=> Bridge.gifters-add-user; placeholder: "SultanValo"; }
                 }
                 VerticalLayout {
-                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
+                    spacing: 3px; horizontal-stretch: 0.7; min-width: 48px;
                     FieldLabel { text: Bridge.is-en ? "Coins" : "Koin"; }
-                    ModernInput { min-width: 48px; text <=> Bridge.gifters-add-coins; placeholder: "100"; }
+                    ModernInput { min-width: 48px; text <=> Bridge.gifters-add-coins; placeholder: "1"; }
                 }
                 VerticalLayout {
-                    spacing: 3px; horizontal-stretch: 1; min-width: 0px;
-                    FieldLabel { text: "Gift"; }
-                    ModernInput { min-width: 48px; text <=> Bridge.gifters-add-gift; placeholder: "Rose"; }
+                    spacing: 3px; horizontal-stretch: 1.7; min-width: 110px;
+                    FieldLabel { text: Bridge.is-en ? "TikTok Gift" : "Gift TikTok"; }
+                    ComboBox {
+                        model: Bridge.gift-dropdown-items;
+                        current-index <=> Bridge.gifters-add-gift-idx;
+                        selected(_) => { Bridge.gifters-select-gift(self.current-index); }
+                    }
                 }
             }
             HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
                 PrimaryBtn { height: 30px; text: Bridge.is-en ? "+ Add Coins" : "+ Tambah"; clicked => { Bridge.gifters-add-manual(); } }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.gift-refreshing ? "..." : (Bridge.is-en ? "Refresh Gifts" : "Update Gift");
+                    clicked => { Bridge.refresh-gifts(); }
+                }
                 SecondaryBtn { height: 30px; text: Bridge.is-en ? "Simulate" : "Simulasi"; clicked => { Bridge.gifters-simulate(); } }
                 SecondaryBtn { height: 30px; text: Bridge.is-en ? "Clear SIM" : "Hapus SIM"; clicked => { Bridge.gifters-clear-sim(); } }
                 SecondaryBtn { height: 30px; text: Bridge.is-en ? "Reset" : "Reset"; clicked => { Bridge.gifters-reset(); } }
             }
             Text {
                 text: Bridge.is-en
-                    ? "Lists username, total gifts, last gift, and accumulated coins. Real TikTok gifts save to gifters.json; SIM rows are temporary preview data."
-                    : "Daftar Akumulasi Gifter berisi: nama penonton, jumlah gift, gift terakhir, dan total koin. Gift asli tersimpan di gifters.json; data SIM hanya sementara.";
+                    ? "Pick any TikTok gift from the catalog to auto-fill its coin value. Real gifts save to gifters.json; SIM rows are temporary preview data."
+                    : "Pilih gift dari katalog TikTok agar koin terisi otomatis. Gift asli tersimpan di gifters.json; data SIM hanya sementara.";
                 font-size: 11px; color: Palette.muted; wrap: word-wrap;
             }
         }

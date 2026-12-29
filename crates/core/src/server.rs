@@ -51,6 +51,10 @@ pub fn init_context(data_dir: PathBuf) -> AppContext {
         aeri_reload_tx,
     );
 
+    if let (Ok(cfg), Ok(mut s)) = (ctx.config.try_read(), ctx.state.try_write()) {
+        s.mlbb.auth_logged_in = !cfg.mlbb.auth_jwt.trim().is_empty();
+    }
+
     ctx.spawn_session_flusher();
     ctx.tts_player.spawn_worker();
     crate::alerts::spawn_alert_worker(ctx.clone(), alert_rx);
@@ -104,6 +108,9 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/valorant/badge/{tier_id}", get(valorant_badge_svg))
         .route("/mlbb/manual", post(mlbb_manual))
         .route("/mlbb/sync", post(mlbb_sync))
+        .route("/mlbb/auth/send-vc", post(mlbb_auth_send_vc))
+        .route("/mlbb/auth/login", post(mlbb_auth_login))
+        .route("/mlbb/auth/logout", post(mlbb_auth_logout))
         .route("/mlbb/reset-session", post(mlbb_reset_session))
         .route("/mlbb/badge/{tier_id}", get(mlbb_badge_svg))
         .route("/music/state", get(music_state))
@@ -197,8 +204,9 @@ async fn get_state(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
 }
 
 async fn get_config(State(ctx): State<AppContext>) -> Json<AppConfig> {
-    let cfg = ctx.config.read().await;
-    Json(cfg.clone())
+    let mut cfg = ctx.config.read().await.clone();
+    cfg.mlbb.auth_jwt.clear();
+    Json(cfg)
 }
 
 async fn update_config(
@@ -206,17 +214,27 @@ async fn update_config(
     Json(mut incoming): Json<AppConfig>,
 ) -> Result<Json<AppConfig>, (StatusCode, String)> {
     incoming.sanitized();
-    let (prev_mic, prev_music_enabled, prev_music_url) = {
+    let (prev_mic, prev_music_enabled, prev_music_url, prev_music_out, prev_mlbb_jwt) = {
         let cfg = ctx.config.read().await;
         (
             cfg.avatar.mic_device.clone(),
             cfg.music.enabled,
             cfg.music.aeri_ws_url.clone(),
+            cfg.music.output_device.clone(),
+            cfg.mlbb.auth_jwt.clone(),
         )
     };
+    if incoming.mlbb.auth_jwt.trim().is_empty() && !prev_mlbb_jwt.is_empty() {
+        incoming.mlbb.auth_jwt = prev_mlbb_jwt;
+    }
     let mic_changed = prev_mic != incoming.avatar.mic_device;
     let music_changed =
         prev_music_enabled != incoming.music.enabled || prev_music_url != incoming.music.aeri_ws_url;
+    let music_out_changed = prev_music_out.trim() != incoming.music.output_device.trim();
+    let new_music_out = {
+        let t = incoming.music.output_device.trim();
+        if t.is_empty() { None } else { Some(t.to_string()) }
+    };
 
     incoming
         .save_to_dir(&ctx.data_dir)
@@ -252,7 +270,11 @@ async fn update_config(
         let v = *ctx.aeri_reload_tx.borrow();
         let _ = ctx.aeri_reload_tx.send(v.wrapping_add(1));
     }
+    if music_out_changed {
+        ctx.music_player.set_output_device(new_music_out);
+    }
 
+    incoming.mlbb.auth_jwt.clear();
     Ok(Json(incoming))
 }
 
@@ -542,6 +564,44 @@ async fn mlbb_manual(
 async fn mlbb_sync(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
     let out = crate::mlbb::sync_mlbb(&ctx).await;
     Json(serde_json::json!({ "mlbb": out }))
+}
+
+#[derive(Deserialize)]
+struct MlbbSendVcBody {
+    role_id: String,
+    server_id: String,
+}
+
+async fn mlbb_auth_send_vc(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MlbbSendVcBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let msg = crate::mlbb::send_otp_code(&ctx, &body.role_id, &body.server_id)
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(serde_json::json!({ "ok": true, "message": msg })))
+}
+
+#[derive(Deserialize)]
+struct MlbbLoginBody {
+    role_id: String,
+    server_id: String,
+    code: String,
+}
+
+async fn mlbb_auth_login(
+    State(ctx): State<AppContext>,
+    Json(body): Json<MlbbLoginBody>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let out = crate::mlbb::login_with_otp(&ctx, &body.role_id, &body.server_id, &body.code)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({ "ok": true, "mlbb": out })))
+}
+
+async fn mlbb_auth_logout(State(ctx): State<AppContext>) -> Json<serde_json::Value> {
+    let out = crate::mlbb::logout_mlbb(&ctx).await;
+    Json(serde_json::json!({ "ok": true, "mlbb": out }))
 }
 
 async fn mlbb_reset_session(State(ctx): State<AppContext>) -> Json<serde_json::Value> {

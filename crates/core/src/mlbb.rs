@@ -16,6 +16,7 @@ pub struct MlbbState {
     pub sync_status: String, // "idle" | "ok" | "unavailable" | "error"
     pub sync_message: Option<String>,
     pub last_synced: Option<DateTime<Utc>>,
+    pub auth_logged_in: bool,
 }
 
 impl Default for MlbbState {
@@ -33,6 +34,7 @@ impl Default for MlbbState {
             sync_status: "idle".to_string(),
             sync_message: None,
             last_synced: None,
+            auth_logged_in: false,
         }
     }
 }
@@ -303,20 +305,386 @@ pub fn apply_sync_json(state: &mut MlbbState, raw_json: &str) -> Result<Option<S
         .filter(|s| !s.is_empty()))
 }
 
+const RONE_API_BASES: [&str; 2] = [
+    "https://arena.rone.dev/api",
+    "https://arena.fastapicloud.dev/api",
+];
+
+fn rone_user_agent() -> String {
+    format!(
+        "FormingeOverlay/{} (+https://github.com/abdanyak/forminge-overlay)",
+        crate::state::APP_VERSION
+    )
+}
+
+/// Decodes Moonton's numeric `rank_level` from `/api/user/info` into `(tier_id, division, stars)`.
+/// Official table (`rankid` 1..=135 for Warrior–Legend; Mythic starts at 136 = 0 stars).
+pub fn decode_rank_level(rank_level: i64) -> (u32, String, i32) {
+    if rank_level >= 136 {
+        let stars = (rank_level - 136).clamp(0, 9999) as i32;
+        let tier = auto_mythic_tier_for_stars(stars);
+        return (tier, String::new(), stars);
+    }
+    const TABLE: &[(i64, u32, &str)] = &[
+        (1, 0, "III"),
+        (5, 0, "II"),
+        (8, 0, "I"),
+        (11, 1, "III"),
+        (16, 1, "II"),
+        (21, 1, "I"),
+        (26, 2, "IV"),
+        (31, 2, "III"),
+        (36, 2, "II"),
+        (41, 2, "I"),
+        (46, 3, "V"),
+        (52, 3, "IV"),
+        (58, 3, "III"),
+        (64, 3, "II"),
+        (70, 3, "I"),
+        (76, 4, "V"),
+        (82, 4, "IV"),
+        (88, 4, "III"),
+        (94, 4, "II"),
+        (100, 4, "I"),
+        (106, 5, "V"),
+        (112, 5, "IV"),
+        (118, 5, "III"),
+        (124, 5, "II"),
+        (130, 5, "I"),
+    ];
+    let safe = rank_level.max(1);
+    let mut chosen = TABLE[0];
+    for entry in TABLE {
+        if safe >= entry.0 {
+            chosen = *entry;
+        }
+    }
+    let max_s = max_stars_for_tier(chosen.1).unwrap_or(5);
+    let stars = ((safe - chosen.0 + 1) as i32).clamp(1, max_s);
+    (chosen.1, chosen.2.to_string(), stars)
+}
+
+fn format_peak_from_rank_level(rank_level: i64) -> String {
+    let (tier_id, div, stars) = decode_rank_level(rank_level);
+    let name = tier_name_for_id(tier_id);
+    if is_mythic_plus(tier_id) {
+        format!("{name} ({stars}★)")
+    } else {
+        format!("{name} {div}")
+    }
+}
+
+fn parse_numeric_id(raw: &str, label: &str) -> Result<u64, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || !trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return Err(format!("{label} harus berupa angka."));
+    }
+    trimmed
+        .parse::<u64>()
+        .map_err(|_| format!("{label} tidak valid."))
+}
+
+async fn post_rone_json(
+    client: &reqwest::Client,
+    path: &str,
+    body: &serde_json::Value,
+    bearer: Option<&str>,
+) -> Result<(reqwest::StatusCode, serde_json::Value), String> {
+    let ua = rone_user_agent();
+    let mut last_err = String::from("Gagal menghubungi server login MLBB.");
+    for base in RONE_API_BASES {
+        let url = format!("{base}{path}");
+        let mut req = client
+            .post(&url)
+            .header(reqwest::header::USER_AGENT, &ua)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .json(body);
+        if let Some(tok) = bearer {
+            req = req.bearer_auth(tok);
+        }
+        match req.send().await {
+            Ok(resp) => {
+                let status = resp.status();
+                if status.is_server_error() || status.as_u16() == 429 {
+                    last_err = format!("Server MLBB sedang sibuk/gangguan (HTTP {status}).");
+                    continue;
+                }
+                let text = resp.text().await.unwrap_or_default();
+                let json = serde_json::from_str::<serde_json::Value>(&text)
+                    .unwrap_or_else(|_| serde_json::json!({ "msg": text }));
+                return Ok((status, json));
+            }
+            Err(e) => {
+                last_err = format!("Gagal terhubung ke server login MLBB: {e}");
+            }
+        }
+    }
+    Err(last_err)
+}
+
+async fn get_rone_json(
+    client: &reqwest::Client,
+    path: &str,
+    bearer: &str,
+) -> Result<(reqwest::StatusCode, serde_json::Value), String> {
+    let ua = rone_user_agent();
+    let mut last_err = String::from("Gagal menghubungi server profil MLBB.");
+    for base in RONE_API_BASES {
+        let url = format!("{base}{path}");
+        match client
+            .get(&url)
+            .header(reqwest::header::USER_AGENT, &ua)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .bearer_auth(bearer)
+            .send()
+            .await
+        {
+            Ok(resp) => {
+                let status = resp.status();
+                if status.is_server_error() || status.as_u16() == 429 {
+                    last_err = format!("Server MLBB sedang sibuk/gangguan (HTTP {status}).");
+                    continue;
+                }
+                let text = resp.text().await.unwrap_or_default();
+                let json = serde_json::from_str::<serde_json::Value>(&text)
+                    .unwrap_or_else(|_| serde_json::json!({ "msg": text }));
+                return Ok((status, json));
+            }
+            Err(e) => {
+                last_err = format!("Gagal terhubung ke server profil MLBB: {e}");
+            }
+        }
+    }
+    Err(last_err)
+}
+
+pub async fn send_otp_code(
+    ctx: &crate::state::AppContext,
+    role_id: &str,
+    zone_id: &str,
+) -> Result<String, String> {
+    let rid = parse_numeric_id(role_id, "Game ID / Role ID")?;
+    let zid = parse_numeric_id(zone_id, "Server ID / Zone ID")?;
+    {
+        let mut cfg = ctx.config.write().await;
+        cfg.mlbb.role_id = rid.to_string();
+        cfg.mlbb.server_id = zid.to_string();
+        let _ = cfg.save_to_dir(&ctx.data_dir);
+    }
+    let payload = serde_json::json!({ "role_id": rid, "zone_id": zid });
+    let (status, json) = post_rone_json(&ctx.http_client, "/user/auth/send-vc", &payload, None).await?;
+    let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
+    if status.is_success() && code == 0 {
+        Ok("Kode verifikasi 4 digit terkirim ke Mail in-game MLBB (berlaku 5 menit).".to_string())
+    } else {
+        let msg = json
+            .get("msg")
+            .or_else(|| json.get("message"))
+            .or_else(|| json.get("details"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("Gagal mengirim kode verifikasi.");
+        Err(format!("Gagal kirim OTP ({status}, code {code}): {msg}"))
+    }
+}
+
+pub async fn login_with_otp(
+    ctx: &crate::state::AppContext,
+    role_id: &str,
+    zone_id: &str,
+    vc_raw: &str,
+) -> Result<MlbbState, String> {
+    let rid = parse_numeric_id(role_id, "Game ID / Role ID")?;
+    let zid = parse_numeric_id(zone_id, "Server ID / Zone ID")?;
+    let vc_clean = vc_raw.trim();
+    if vc_clean.len() != 4 || !vc_clean.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Kode verifikasi harus tepat 4 digit angka dari Mail in-game MLBB.".to_string());
+    }
+    let vc_num: u64 = vc_clean
+        .parse()
+        .map_err(|_| "Kode verifikasi tidak valid.".to_string())?;
+
+    // Never log or persist the 4-digit OTP code.
+    let payload = serde_json::json!({
+        "role_id": rid,
+        "zone_id": zid,
+        "vc": vc_num,
+    });
+    let (status, json) = post_rone_json(&ctx.http_client, "/user/auth/login", &payload, None).await?;
+    let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let jwt = json
+        .get("data")
+        .and_then(|d| d.get("jwt"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if !status.is_success() || code != 0 {
+        let msg = json
+            .get("msg")
+            .or_else(|| json.get("message"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("Kode OTP salah atau sudah kedaluwarsa.");
+        return Err(format!("Login MLBB gagal (code {code}): {msg}"));
+    }
+    let Some(jwt) = jwt else {
+        return Err("Respons login MLBB tidak mengembalikan token JWT.".to_string());
+    };
+
+    {
+        let mut cfg = ctx.config.write().await;
+        cfg.mlbb.role_id = rid.to_string();
+        cfg.mlbb.server_id = zid.to_string();
+        cfg.mlbb.auth_jwt = jwt.clone();
+        let _ = cfg.save_to_dir(&ctx.data_dir);
+    }
+    {
+        let mut s = ctx.state.write().await;
+        s.mlbb.auth_logged_in = true;
+    }
+
+    sync_mlbb_via_jwt(ctx, &jwt).await
+}
+
+pub async fn logout_mlbb(ctx: &crate::state::AppContext) -> MlbbState {
+    let jwt = {
+        let mut cfg = ctx.config.write().await;
+        let prev = cfg.mlbb.auth_jwt.clone();
+        cfg.mlbb.auth_jwt.clear();
+        let _ = cfg.save_to_dir(&ctx.data_dir);
+        prev
+    };
+    if !jwt.is_empty() {
+        let _ = post_rone_json(&ctx.http_client, "/user/auth/logout", &serde_json::json!({}), Some(&jwt)).await;
+    }
+    let pub_cfg = ctx.config.read().await.to_public_overlay_json();
+    let out = {
+        let mut s = ctx.state.write().await;
+        s.mlbb.auth_logged_in = false;
+        s.mlbb.sync_status = "idle".to_string();
+        s.mlbb.sync_message = Some("Sesi login MLBB dihapus.".to_string());
+        s.mlbb.clone()
+    };
+    ctx.broadcast(crate::state::WsMessage::ConfigUpdated(pub_cfg));
+    ctx.broadcast(crate::state::WsMessage::Mlbb(out.clone()));
+    ctx.persist_session().await;
+    out
+}
+
+pub async fn sync_mlbb_via_jwt(
+    ctx: &crate::state::AppContext,
+    jwt: &str,
+) -> Result<MlbbState, String> {
+    let (status, json) = get_rone_json(&ctx.http_client, "/user/info?lang=en", jwt).await?;
+    if status.as_u16() == 401 {
+        {
+            let mut cfg = ctx.config.write().await;
+            cfg.mlbb.auth_jwt.clear();
+            let _ = cfg.save_to_dir(&ctx.data_dir);
+        }
+        let pub_cfg = ctx.config.read().await.to_public_overlay_json();
+        let msg = "Sesi login MLBB kedaluwarsa. Silakan kirim OTP baru untuk login ulang.".to_string();
+        let out = {
+            let mut s = ctx.state.write().await;
+            s.mlbb.auth_logged_in = false;
+            s.mlbb.sync_status = "error".to_string();
+            s.mlbb.sync_message = Some(msg.clone());
+            s.mlbb.clone()
+        };
+        ctx.broadcast(crate::state::WsMessage::ConfigUpdated(pub_cfg));
+        ctx.broadcast(crate::state::WsMessage::Mlbb(out));
+        ctx.persist_session().await;
+        return Err(msg);
+    }
+
+    let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
+    if !status.is_success() || code != 0 {
+        let msg = if code == 10407 {
+            "Endpoint profil MLBB sementara ditutup Moonton (10407). Gunakan edit manual.".to_string()
+        } else {
+            let detail = json
+                .get("msg")
+                .or_else(|| json.get("message"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("tidak diketahui");
+            format!("Gagal sinkron profil MLBB (HTTP {status}, code {code}): {detail}")
+        };
+        let out = {
+            let mut s = ctx.state.write().await;
+            s.mlbb.sync_status = "error".to_string();
+            s.mlbb.sync_message = Some(msg.clone());
+            s.mlbb.clone()
+        };
+        ctx.broadcast(crate::state::WsMessage::Mlbb(out));
+        return Err(msg);
+    }
+
+    let data = json.get("data").ok_or_else(|| "Data profil MLBB kosong.".to_string())?;
+    let name = data
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let rank_level = data.get("rank_level").and_then(|v| v.as_i64());
+    let peak_level = data.get("history_rank_level").and_then(|v| v.as_i64());
+
+    let out = {
+        let mut s = ctx.state.write().await;
+        if let Some(rl) = rank_level {
+            let (tier_id, div, stars) = decode_rank_level(rl);
+            let peak = peak_level.map(format_peak_from_rank_level);
+            set_manual_rank(&mut s.mlbb, tier_id, Some(div), stars, peak);
+        } else if let Some(pl) = peak_level {
+            s.mlbb.peak_tier_name = format_peak_from_rank_level(pl);
+        }
+        s.mlbb.auth_logged_in = true;
+        s.mlbb.sync_status = "ok".to_string();
+        s.mlbb.sync_message = Some(
+            "Nickname, rank & bintang tersinkron via login OTP MLBB (Data from Rone Arena API. Game data © Moonton). Catatan: W/L & riwayat match otomatis masih ditutup Moonton (10407) — gunakan tombol +1 Win/+1 Lose.".to_string(),
+        );
+        s.mlbb.last_synced = Some(Utc::now());
+        s.mlbb.clone()
+    };
+
+    if let Some(nick) = name {
+        let pub_cfg = {
+            let mut cfg = ctx.config.write().await;
+            if cfg.mlbb.nickname != nick {
+                cfg.mlbb.nickname = nick;
+                let _ = cfg.save_to_dir(&ctx.data_dir);
+            }
+            cfg.to_public_overlay_json()
+        };
+        ctx.broadcast(crate::state::WsMessage::ConfigUpdated(pub_cfg));
+    }
+
+    ctx.broadcast(crate::state::WsMessage::Mlbb(out.clone()));
+    ctx.persist_session().await;
+    Ok(out)
+}
+
 pub async fn sync_mlbb(ctx: &crate::state::AppContext) -> MlbbState {
-    let (role_id, server_id, sync_url) = {
+    let (role_id, server_id, sync_url, auth_jwt) = {
         let cfg = ctx.config.read().await;
         (
             cfg.mlbb.role_id.trim().to_string(),
             cfg.mlbb.server_id.trim().to_string(),
             cfg.mlbb.sync_url.trim().to_string(),
+            cfg.mlbb.auth_jwt.trim().to_string(),
         )
     };
 
+    if sync_url.is_empty() && !auth_jwt.is_empty() {
+        return match sync_mlbb_via_jwt(ctx, &auth_jwt).await {
+            Ok(st) => st,
+            Err(_) => ctx.state.read().await.mlbb.clone(),
+        };
+    }
+
     if sync_url.is_empty() {
-        let msg = "API resmi MLBB Academy (battlereport/*) ditutup Moonton pada 30 Juni 2026 (error 10407) dan belum ada REST API publik resmi untuk rank & bintang. Gunakan Edit Manual / +1 Win / +1 Lose, atau isi URL Sync JSON kustom jika Anda menjalankan bridge sendiri.".to_string();
+        let msg = "Login OTP MLBB (Game ID + Server ID → kode 4 digit di Mail in-game) untuk sinkron Nickname, Rank, Bintang & Peak otomatis. Catatan jujur: riwayat match & Win/Lose otomatis (battlereport/*) masih ditutup Moonton (error 10407) sejak 30 Juni 2026.".to_string();
         let out = {
             let mut s = ctx.state.write().await;
+            s.mlbb.auth_logged_in = false;
             s.mlbb.sync_status = "unavailable".to_string();
             s.mlbb.sync_message = Some(msg);
             s.mlbb.clone()
@@ -541,5 +909,19 @@ mod tests {
         assert_eq!(s.session_wins, 140);
         assert_eq!(s.session_losses, 75);
         assert_eq!(s.sync_status, "ok");
+    }
+
+    #[test]
+    fn decode_rank_level_matches_official_scale() {
+        assert_eq!(decode_rank_level(1), (0, "III".to_string(), 1));
+        assert_eq!(decode_rank_level(10), (0, "I".to_string(), 3));
+        assert_eq!(decode_rank_level(76), (4, "V".to_string(), 1));
+        assert_eq!(decode_rank_level(106), (5, "V".to_string(), 1));
+        assert_eq!(decode_rank_level(135), (5, "I".to_string(), 5));
+        assert_eq!(decode_rank_level(136), (6, String::new(), 0));
+        assert_eq!(decode_rank_level(166), (7, String::new(), 30));
+        assert_eq!(decode_rank_level(186), (8, String::new(), 50));
+        assert_eq!(decode_rank_level(236), (9, String::new(), 100));
+        assert_eq!(format_peak_from_rank_level(186), "Mythical Glory (50★)");
     }
 }

@@ -498,7 +498,7 @@
         starGlyph.style.letterSpacing = '3px';
         starCurrent.textContent = '';
         starTarget.textContent = `(${clamped}/${maxS})`;
-        starTarget.style.display = cfg.show_stars !== false ? 'inline' : 'none';
+        starTarget.style.display = (cfg.show_stars !== false && cfg.show_star_target !== false) ? 'inline' : 'none';
         barTrack.style.display = 'none';
       } else {
         starGlyph.textContent = '★';

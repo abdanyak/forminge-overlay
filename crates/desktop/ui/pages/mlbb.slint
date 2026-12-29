@@ -369,14 +369,48 @@ export component MlbbPage inherits VerticalLayout {
         }
     }
 
-    // 5. Auto-Sync (Honest note + optional custom JSON bridge)
+    // 5. MLBB In-Game OTP Login & Optional Custom JSON Bridge
     Card {
-        SectionTitle { text: Bridge.is-en ? "Account Auto-Sync (Optional JSON Bridge)" : "Sinkron Otomatis Akun MLBB"; }
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: Bridge.is-en ? "MLBB Account Login (In-Game Mail OTP)" : "Login Akun MLBB (OTP Mail In-Game)"; vertical-alignment: center; }
+            Text {
+                text: Bridge.mlbb-auth-logged-in
+                    ? (Bridge.is-en ? "● LOGGED IN" : "● TERHUBUNG")
+                    : (Bridge.is-en ? "○ LOGGED OUT" : "○ BELUM LOGIN");
+                font-size: 11.5px;
+                font-weight: 800;
+                color: Bridge.mlbb-auth-logged-in ? #16A34A : Palette.muted;
+                vertical-alignment: center;
+            }
+        }
         HorizontalLayout {
             spacing: 10px;
-            VerticalLayout { spacing: 4px; width: 160px; FieldLabel { text: "Nickname"; } ModernInput { text <=> Bridge.mlbb-nickname; } }
-            VerticalLayout { spacing: 4px; width: 120px; FieldLabel { text: "Role ID"; } ModernInput { text <=> Bridge.mlbb-role-id; } }
-            VerticalLayout { spacing: 4px; width: 96px; FieldLabel { text: "Server ID"; } ModernInput { text <=> Bridge.mlbb-server-id; } }
+            VerticalLayout { spacing: 4px; width: 150px; FieldLabel { text: "Nickname"; } ModernInput { text <=> Bridge.mlbb-nickname; } }
+            VerticalLayout { spacing: 4px; width: 120px; FieldLabel { text: "Game / Role ID"; } ModernInput { text <=> Bridge.mlbb-role-id; placeholder: "123456789"; } }
+            VerticalLayout { spacing: 4px; width: 96px; FieldLabel { text: "Server ID"; } ModernInput { text <=> Bridge.mlbb-server-id; placeholder: "2048"; } }
+            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: Bridge.is-en ? "OTP (4 digits)" : "OTP (4 digit)"; } ModernInput { text <=> Bridge.mlbb-otp-code; placeholder: "1234"; } }
+            VerticalLayout {
+                alignment: end;
+                HorizontalLayout {
+                    spacing: 6px;
+                    SecondaryBtn {
+                        height: 36px;
+                        text: Bridge.is-en ? "1. Send OTP" : "1. Kirim OTP";
+                        clicked => { if !Bridge.mlbb-syncing { Bridge.mlbb-send-otp(); } }
+                    }
+                    PrimaryBtn {
+                        height: 36px;
+                        enabled: !Bridge.mlbb-syncing;
+                        text: Bridge.is-en ? "2. Login" : "2. Login";
+                        clicked => { Bridge.mlbb-login-otp(); }
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
             VerticalLayout {
                 spacing: 4px; horizontal-stretch: 1;
                 FieldLabel { text: Bridge.is-en ? "Custom JSON Endpoint (optional)" : "URL Sync JSON Kustom (opsional)"; }
@@ -384,10 +418,18 @@ export component MlbbPage inherits VerticalLayout {
             }
             VerticalLayout {
                 alignment: end;
-                PrimaryBtn {
-                    enabled: !Bridge.mlbb-syncing;
-                    text: Bridge.mlbb-syncing ? "Syncing..." : (Bridge.is-en ? "Sync Now" : "Cek / Sinkron");
-                    clicked => { Bridge.mlbb-sync-now(); }
+                HorizontalLayout {
+                    spacing: 6px;
+                    SecondaryBtn {
+                        height: 36px;
+                        text: Bridge.mlbb-syncing ? "Syncing..." : (Bridge.is-en ? "Sync Now" : "Sinkron");
+                        clicked => { if !Bridge.mlbb-syncing { Bridge.mlbb-sync-now(); } }
+                    }
+                    if Bridge.mlbb-auth-logged-in : DangerBtn {
+                        height: 36px;
+                        text: "Logout";
+                        clicked => { Bridge.mlbb-logout-otp(); }
+                    }
                 }
             }
         }

@@ -175,12 +175,12 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **PiP Log Transparan 0% (Bubble Only)**: Slider opasitas sekarang turun sampai **`0%`** sehingga hanya bubble chat yang melayang (WebView2 alpha per-piksel, Slint `LWA_COLORKEY` `#010203`).
-            - **PiP Bubble Tema, Status Penonton, Foto Profil & Zoom**: Bubble mengikuti **10 tema**, membedakan warna/badge status (**`👑 TOP #1`**, **`HOST`**, **`MOD`**, **`SUB/SF`**, **`TEMAN`**, **`FOLLOWER`**, **`VIEWER`**), menampilkan **foto profil** (WebView2) / **monogram warna** (Slint), memisahkan **nama profil** di baris atas dan **isi komentar** di bawah, serta kontrol **Zoom (`−`/`%`/`+`, 83%–200%)**.
-            - **`yt-dlp.exe` Langsung Dibundel**: Kedua installer kini menyertakan `yt-dlp.exe` resmi (terverifikasi **`SHA2-256SUMS`** saat build) sehingga musik bisa langsung diputar tanpa download manual dan tanpa membuka Aeri.
-            - **Pembersihan UI Musik**: Menghapus tombol `"Samakan dgn !req"` dan menyatukan istilah Indonesia menjadi **`Pemilik Request`** (English: `Requester`).
-            - **Optimasi RAM & Antivirus**: Buffer log dirampingkan (`100 → 60`), WebView2 diberi flag cache/RAM rendah (`--max-old-space-size=48`, disk/media cache `1 MB`), dan NSIS beralih dari `/SOLID lzma` ke **`zlib`** untuk menekan false positive heuristic.
-            - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan kini membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
+            - **MLBB Login OTP Mail In-Game (Tanpa Password)**: Login via Game ID + Server ID → kode OTP 4 digit di Mail in-game MLBB untuk sinkron otomatis **Nickname, Rank, Divisi/Bintang & Peak Rank** (*Data from Rone Arena API. Game data © Moonton*). *Info jujur:* riwayat match & W/L otomatis (`battlereport/*`) masih ditutup Moonton (`error 10407`) sejak 30 Juni 2026 — gunakan tombol `+1 Win / +1 Lose` untuk W/L sesi. Token sesi JWT tidak pernah diekspos ke overlay publik.
+            - **Output Audio Musik Privat (Headset / Speaker)**: Pilih perangkat output khusus untuk *built-in music player* (bisa ganti headset langsung saat lagu berjalan) di kedua edisi, seperti *Suara & Chat*.
+            - **Toggle Target Bintang MLBB**: Tambah switch **`Tampilkan Target Bintang`** di edisi WebView2 dan sinkron ke `mlbb.html`.
+            - **Katalog Gift TikTok di Record Gifter**: Form manual gift kini memakai **dropdown katalog TikTok** (WebView2 `GiftPicker` & Slint `ComboBox`) dengan koin otomatis terisi.
+            - **Valorant Rank Tanpa Kotak di Semua 10 Tema**: Menghapus seluruh frame/border/background `.icon-bay` sehingga hanya menampilkan emblem rank murni di semua tema.
+            - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
           prerelease: false

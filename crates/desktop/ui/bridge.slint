@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.3";
+    in-out property <string> app-version: "1.4.4";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -177,7 +177,9 @@ export global Bridge {
     in-out property <string> mlbb-server-id: "";
     in-out property <string> mlbb-sync-url: "";
     in-out property <bool> mlbb-syncing: false;
-    in-out property <string> mlbb-sync-note: "Info jujur: API resmi MLBB Academy (battlereport/*) ditutup Moonton pada 30 Juni 2026 (error 10407) dan belum ada REST API publik resmi untuk rank & bintang. Gunakan Edit Manual / +1 Win / +1 Lose, atau isi URL Sync JSON kustom jika Anda menjalankan bridge sendiri.";
+    in-out property <bool> mlbb-auth-logged-in: false;
+    in-out property <string> mlbb-otp-code: "";
+    in-out property <string> mlbb-sync-note: "Login OTP MLBB (Game ID + Server ID → kode 4 digit di Mail in-game, tanpa password) untuk sinkron Nickname, Rank, Bintang & Peak otomatis. Info jujur: riwayat match & W/L otomatis (battlereport/*) masih ditutup Moonton (10407) sejak 30 Juni 2026. Data from Rone Arena API. Game data © Moonton.";
 
     in-out property <int> mlbb-edit-tier-idx: 9;
     in-out property <int> mlbb-edit-div-idx: 2;
@@ -290,13 +292,15 @@ export global Bridge {
     in-out property <bool> gifters-show-count: true;
     in-out property <bool> gifters-show-last: true;
     in-out property <string> gifters-add-user: "";
-    in-out property <string> gifters-add-coins: "100";
+    in-out property <string> gifters-add-coins: "1";
     in-out property <string> gifters-add-gift: "Rose";
+    in-out property <int> gifters-add-gift-idx: 0;
 
     // Music, Built-in Player & Aeri state & config
     in-out property <bool> music-enabled: false;
     in-out property <bool> music-builtin-enabled: true;
     in-out property <bool> music-requests-enabled: true;
+    in-out property <int> music-out-idx: 0;
     in-out property <string> music-aeri-url: "ws://127.0.0.1:26540";
     in-out property <string> music-status-key: "disabled"; // disabled|connecting|connected|error
     in-out property <string> music-status-label: "NONAKTIF";
@@ -481,6 +485,9 @@ export global Bridge {
     callback mlbb-apply-manual();
     callback mlbb-load-sample();
     callback mlbb-sync-now();
+    callback mlbb-send-otp();
+    callback mlbb-login-otp();
+    callback mlbb-logout-otp();
     callback mlbb-preset-gold();
     callback mlbb-preset-transparent();
     callback mlbb-move-to-canvas();
@@ -501,6 +508,7 @@ export global Bridge {
     callback music-submit-request(bool); // bool = bypass_permissions (host add vs sim viewer)
     callback save-music();
 
+    callback gifters-select-gift(int);
     callback gifters-add-manual();
     callback gifters-simulate();
     callback gifters-clear-sim();

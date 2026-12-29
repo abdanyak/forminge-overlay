@@ -23,12 +23,14 @@ enum PlayerCmd {
         path: PathBuf,
         volume: f32,
         known_duration: u64,
+        output_device: Option<String>,
     },
     Pause,
     Resume,
     Stop,
     SetVolume(f32),
     Seek(u64),
+    SetOutputDevice(Option<String>),
 }
 
 /// Clean-room lightweight built-in audio player handle.
@@ -171,6 +173,13 @@ impl MusicPlayerHandle {
         let _ = v;
     }
 
+    pub fn set_output_device(&self, device: Option<String>) {
+        let clean = device.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        #[cfg(feature = "audio-capture")]
+        let _ = self.cmd_tx.send(PlayerCmd::SetOutputDevice(clean));
+        let _ = clean;
+    }
+
     pub fn seek(&self, secs: u64) {
         #[cfg(feature = "audio-capture")]
         let _ = self.cmd_tx.send(PlayerCmd::Seek(secs));
@@ -188,6 +197,7 @@ impl MusicPlayerHandle {
         track_id: String,
         known_duration: u64,
         volume: f32,
+        output_device: Option<String>,
     ) -> Result<bool, String> {
         if !crate::music_resolver::is_valid_video_id(&track_id) {
             return Err("ID video YouTube tidak valid.".to_string());
@@ -251,17 +261,21 @@ impl MusicPlayerHandle {
 
         #[cfg(feature = "audio-capture")]
         {
+            let clean_out = output_device
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
             let _ = self.cmd_tx.send(PlayerCmd::LoadAndPlay {
                 track_id,
                 path: audio_path,
                 volume: volume.clamp(0.0, 1.0),
                 known_duration,
+                output_device: clean_out,
             });
             Ok(true)
         }
         #[cfg(not(feature = "audio-capture"))]
         {
-            let _ = (audio_path, volume);
+            let _ = (audio_path, volume, output_device);
             if let Ok(mut g) = self.status.lock() {
                 g.loading = false;
             }
@@ -632,6 +646,52 @@ impl rodio::Source for SymphoniaAudioSource {
 }
 
 #[cfg(feature = "audio-capture")]
+fn open_output_stream(
+    wanted_device: Option<&str>,
+) -> Result<(rodio::OutputStream, rodio::OutputStreamHandle, Option<String>), String> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+
+    let host = cpal::default_host();
+    let chosen = if let Some(target) = wanted_device.map(str::trim).filter(|s| !s.is_empty()) {
+        let t_low = target.to_ascii_lowercase();
+        let exact = host
+            .output_devices()
+            .ok()
+            .and_then(|mut ds| ds.find(|d| d.name().ok().as_deref() == Some(target)));
+        exact
+            .or_else(|| {
+                host.output_devices().ok().and_then(|mut ds| {
+                    ds.find(|d| {
+                        d.name()
+                            .ok()
+                            .is_some_and(|n| n.to_ascii_lowercase().contains(&t_low))
+                    })
+                })
+            })
+            .or_else(|| {
+                tracing::warn!(
+                    "Requested music output device '{target}' not found; falling back to default output"
+                );
+                host.default_output_device()
+            })
+    } else {
+        host.default_output_device()
+    };
+
+    let Some(device) = chosen else {
+        return Err("Tidak ada driver output audio (speaker/headphone) yang terdeteksi.".to_string());
+    };
+    let used_name = device.name().ok();
+    let (stream, handle) = rodio::OutputStream::try_from_device(&device).map_err(|e| {
+        format!(
+            "Gagal membuka output musik '{}': {e}",
+            used_name.as_deref().unwrap_or("default")
+        )
+    })?;
+    Ok((stream, handle, used_name))
+}
+
+#[cfg(feature = "audio-capture")]
 fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::mpsc::Sender<PlayerCmd> {
     let (tx, rx) = std::sync::mpsc::channel::<PlayerCmd>();
 
@@ -644,6 +704,9 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
             let mut stream_handle: Option<rodio::OutputStreamHandle> = None;
             let mut sink: Option<Sink> = None;
             let mut current_id: Option<String> = None;
+            let mut current_path: Option<PathBuf> = None;
+            let mut current_dur: u64 = 0;
+            let mut active_device_key: Option<String> = None;
             let mut is_paused = false;
             #[allow(unused_assignments)]
             let mut volume: f32 = 0.8;
@@ -670,19 +733,27 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                             path,
                             volume: vol,
                             known_duration,
+                            output_device,
                         } => {
                             volume = vol.clamp(0.0, 1.0);
-                            if stream_handle.is_none() {
-                                match OutputStream::try_default() {
-                                    Ok((st, h)) => {
+                            if stream_handle.is_none() || active_device_key != output_device {
+                                if let Some(old) = sink.take() {
+                                    old.stop();
+                                }
+                                stream_handle = None;
+                                _stream = None;
+                                match open_output_stream(output_device.as_deref()) {
+                                    Ok((st, h, used)) => {
+                                        tracing::info!("Music player output opened: {:?}", used);
                                         _stream = Some(st);
                                         stream_handle = Some(h);
+                                        active_device_key = output_device;
                                     }
                                     Err(e) => {
                                         if let Ok(mut g) = status.lock() {
                                             g.loading = false;
                                             g.playing = false;
-                                            g.error = Some(format!("Audio output error: {e}"));
+                                            g.error = Some(e);
                                         }
                                         continue;
                                     }
@@ -725,6 +796,8 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                                         new_sink.play();
                                         is_paused = false;
                                         current_id = Some(track_id.clone());
+                                        current_path = Some(path);
+                                        current_dur = dur;
                                         sink = Some(new_sink);
                                         if let Ok(mut g) = status.lock() {
                                             g.track_id = Some(track_id);
@@ -742,6 +815,66 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                                             g.playing = false;
                                             g.error = Some(format!("Sink audio error: {e}"));
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        PlayerCmd::SetOutputDevice(next_dev) => {
+                            if active_device_key == next_dev {
+                                continue;
+                            }
+                            let resume_pos = sink.as_ref().map(|s| s.get_pos().as_secs()).unwrap_or(0);
+                            let was_active = current_id.is_some()
+                                && current_path.as_ref().is_some_and(|p| p.is_file());
+                            let was_paused = is_paused;
+
+                            if let Some(old) = sink.take() {
+                                old.stop();
+                            }
+                            stream_handle = None;
+                            _stream = None;
+
+                            match open_output_stream(next_dev.as_deref()) {
+                                Ok((st, h, used)) => {
+                                    tracing::info!("Music player output switched to: {:?}", used);
+                                    _stream = Some(st);
+                                    active_device_key = next_dev;
+                                    if was_active {
+                                        if let Some(ref path) = current_path {
+                                            let open_res = std::panic::catch_unwind(
+                                                std::panic::AssertUnwindSafe(|| {
+                                                    SymphoniaAudioSource::open(path)
+                                                }),
+                                            );
+                                            if let Ok(Ok(source)) = open_res {
+                                                if let Ok(new_sink) = Sink::try_new(&h) {
+                                                    new_sink.set_volume(volume);
+                                                    new_sink.append(source);
+                                                    if resume_pos > 0 {
+                                                        let _ = new_sink.try_seek(Duration::from_secs(resume_pos));
+                                                    }
+                                                    if was_paused {
+                                                        new_sink.pause();
+                                                    } else {
+                                                        new_sink.play();
+                                                    }
+                                                    sink = Some(new_sink);
+                                                    if let Ok(mut g) = status.lock() {
+                                                        g.playing = !was_paused;
+                                                        g.position_secs = resume_pos;
+                                                        g.duration_secs = current_dur;
+                                                        g.error = None;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    stream_handle = Some(h);
+                                }
+                                Err(e) => {
+                                    if let Ok(mut g) = status.lock() {
+                                        g.playing = false;
+                                        g.error = Some(e);
                                     }
                                 }
                             }
@@ -767,6 +900,7 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                         PlayerCmd::Stop => {
                             is_paused = false;
                             current_id = None;
+                            current_path = None;
                             if let Some(old) = sink.take() {
                                 old.stop();
                             }
@@ -797,6 +931,7 @@ fn spawn_audio_thread(status: Arc<Mutex<BuiltinPlayerSnapshot>>) -> std::sync::m
                 if let Some(ref s) = sink {
                     if s.empty() {
                         let finished_id = current_id.take();
+                        current_path = None;
                         sink = None;
                         is_paused = false;
                         if let Ok(mut g) = status.lock() {

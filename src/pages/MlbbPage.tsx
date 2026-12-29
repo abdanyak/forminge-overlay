@@ -33,9 +33,79 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
   const [manualStars, setManualStars] = useState(mlbb.stars ?? 0);
   const [manualPeak, setManualPeak] = useState(mlbb.peak_tier_name || 'Mythical Immortal');
   const [starStep, setStarStep] = useState(1);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState<'send' | 'login' | 'sync' | 'logout' | null>(null);
+  const [otpFeedback, setOtpFeedback] = useState<{ text: string; err: boolean } | null>(null);
 
   const patch = (p: Partial<MlbbOverlayConfig>) => setDraft((prev) => ({ ...prev, ...p }));
   const tierObj = MLBB_TIERS.find((x) => x.id === manualTier) || MLBB_TIERS[9];
+
+  async function handleSendOtp() {
+    setOtpBusy('send');
+    setOtpFeedback(null);
+    try {
+      const res = await api.sendMlbbOtp(draft.role_id || '', draft.server_id || '');
+      setOtpFeedback({ text: res.message, err: false });
+      notify(res.message);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setOtpFeedback({ text: msg, err: true });
+      notify(msg);
+    } finally {
+      setOtpBusy(null);
+    }
+  }
+
+  async function handleLoginOtp() {
+    setOtpBusy('login');
+    setOtpFeedback(null);
+    try {
+      const res = await api.loginMlbbOtp(draft.role_id || '', draft.server_id || '', otpCode.trim());
+      setOtpCode('');
+      setOtpFeedback({
+        text: res.mlbb.sync_message || (lang === 'en' ? 'Signed in & synced!' : 'Login & sinkron berhasil!'),
+        err: false,
+      });
+      notify(lang === 'en' ? 'MLBB account synced!' : 'Akun MLBB tersinkron!');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setOtpFeedback({ text: msg, err: true });
+      notify(msg);
+    } finally {
+      setOtpBusy(null);
+    }
+  }
+
+  async function handleSyncNow() {
+    setOtpBusy('sync');
+    setOtpFeedback(null);
+    try {
+      const res = await api.syncMlbb();
+      setOtpFeedback({
+        text: res.mlbb.sync_message || 'Sinkron selesai.',
+        err: res.mlbb.sync_status === 'error',
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setOtpFeedback({ text: msg, err: true });
+    } finally {
+      setOtpBusy(null);
+    }
+  }
+
+  async function handleLogoutOtp() {
+    setOtpBusy('logout');
+    setOtpFeedback(null);
+    try {
+      await api.logoutMlbb();
+      setOtpFeedback({
+        text: lang === 'en' ? 'Logged out from MLBB.' : 'Berhasil logout dari sesi MLBB.',
+        err: false,
+      });
+    } finally {
+      setOtpBusy(null);
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -102,8 +172,8 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
 
             <div className="notice">
               {lang === 'en'
-                ? 'Honest note: Moonton shut down MLBB Academy battlereport/* API on June 30, 2026 (error 10407). Use manual controls or enter a custom JSON sync URL if you run your own bridge.'
-                : 'Info jujur: API resmi MLBB Academy (battlereport/*) ditutup Moonton 30 Juni 2026 (error 10407). Gunakan tombol cepat/edit manual atau isi URL Sync JSON kustom.'}
+                ? 'Sign in with a 4-digit in-game MLBB Mail OTP (no password!) to auto-sync nickname, rank, stars & peak. Honest note: Moonton still closed battlereport/* (match history & auto W/L, error 10407) on June 30, 2026 — use +1 Win/+1 Lose for session W/L. Data from Rone Arena API. Game data © Moonton.'
+                : 'Login pakai kode OTP 4 digit dari Mail in-game MLBB (tanpa password!) untuk sinkron otomatis Nickname, Rank, Bintang & Peak. Info jujur: riwayat match & W/L otomatis (battlereport/*) masih ditutup Moonton (error 10407) sejak 30 Juni 2026 — pakai tombol +1 Win/+1 Lose untuk W/L sesi. Data from Rone Arena API. Game data © Moonton.'}
             </div>
 
             <div className="field-row-3">
@@ -160,6 +230,7 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                   ['show_rank_icon', lang === 'en' ? 'Show Rank Crest' : 'Tampilkan Logo Rank'],
                   ['show_nickname', lang === 'en' ? 'Show Nickname / ID' : 'Tampilkan Nickname / ID'],
                   ['show_stars', lang === 'en' ? 'Show Stars (★)' : 'Tampilkan Bintang (★)'],
+                  ['show_star_target', lang === 'en' ? 'Show Star Target' : 'Tampilkan Target Bintang'],
                   ['show_star_bar', lang === 'en' ? 'Show Star Progress Bar' : 'Tampilkan Bar Bintang'],
                   ['show_wl', lang === 'en' ? 'Show Win / Lose' : 'Tampilkan Win / Lose'],
                   ['show_net_stars', lang === 'en' ? 'Show Net Stars (±★)' : 'Tampilkan Net Bintang (±★)'],
@@ -174,6 +245,77 @@ export function MlbbPage({ lang, config, mlbb, onSaveConfig, notify }: Props) {
                   </label>
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="card stack">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <div className="card-title">{lang === 'en' ? 'MLBB Account Login (In-Game Mail OTP)' : 'Login Akun MLBB (Kode OTP Mail In-Game)'}</div>
+                <div className="card-desc">
+                  {lang === 'en'
+                    ? 'No password requested or stored. 4-digit code is sent straight to your MLBB in-game mail (valid 5 mins).'
+                    : 'Tanpa password. Kode 4 digit dikirim langsung ke Mail dalam game MLBB (berlaku 5 menit).'}
+                </div>
+              </div>
+              <span className="status-badge">
+                <span className="dot" style={{ background: mlbb.auth_logged_in ? '#16a34a' : '#71717a' }} />
+                <span>{mlbb.auth_logged_in ? (lang === 'en' ? 'LOGGED IN' : 'TERHUBUNG') : (lang === 'en' ? 'LOGGED OUT' : 'BELUM LOGIN')}</span>
+              </span>
+            </div>
+
+            <div className="field-row-3">
+              <div className="field">
+                <label className="label">Game ID (Role ID)</label>
+                <input className="input input-mono" value={draft.role_id || ''} placeholder="123456789" onChange={(e) => patch({ role_id: e.target.value })} />
+              </div>
+              <div className="field">
+                <label className="label">Server ID (Zone ID)</label>
+                <input className="input input-mono" value={draft.server_id || ''} placeholder="2048" onChange={(e) => patch({ server_id: e.target.value })} />
+              </div>
+              <div className="field">
+                <label className="label">{lang === 'en' ? '4-Digit OTP Code' : 'Kode OTP 4 Digit'}</label>
+                <input
+                  className="input input-mono"
+                  maxLength={4}
+                  value={otpCode}
+                  placeholder="1234"
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                />
+              </div>
+            </div>
+
+            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" disabled={otpBusy !== null} onClick={() => void handleSendOtp()}>
+                {otpBusy === 'send' ? '...' : lang === 'en' ? '1. Send OTP to Mail' : '1. Kirim Kode OTP'}
+              </button>
+              <button className="btn btn-sm btn-primary" disabled={otpBusy !== null || otpCode.length !== 4} onClick={() => void handleLoginOtp()}>
+                {otpBusy === 'login' ? '...' : lang === 'en' ? '2. Login & Sync' : '2. Login & Sinkron'}
+              </button>
+              <button className="btn btn-sm" disabled={otpBusy !== null} onClick={() => void handleSyncNow()}>
+                {otpBusy === 'sync' ? '...' : lang === 'en' ? 'Sync Profile Now' : 'Sinkron Sekarang'}
+              </button>
+              {mlbb.auth_logged_in && (
+                <button className="btn btn-sm btn-danger" disabled={otpBusy !== null} onClick={() => void handleLogoutOtp()}>
+                  {otpBusy === 'logout' ? '...' : 'Logout'}
+                </button>
+              )}
+            </div>
+
+            {(otpFeedback?.text || mlbb.sync_message) && (
+              <div style={{ fontSize: 11.5, lineHeight: 1.4, color: otpFeedback?.err || mlbb.sync_status === 'error' ? '#dc2626' : '#3f3f46' }}>
+                {otpFeedback?.text || mlbb.sync_message}
+              </div>
+            )}
+
+            <div className="field" style={{ paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
+              <label className="label">{lang === 'en' ? 'Optional Custom JSON Bridge URL' : 'URL Sync JSON Kustom (opsional)'}</label>
+              <input
+                className="input input-mono"
+                value={draft.sync_url || ''}
+                placeholder="https://.../mlbb?id={role_id}&server={server_id}"
+                onChange={(e) => patch({ sync_url: e.target.value })}
+              />
             </div>
           </div>
         </div>

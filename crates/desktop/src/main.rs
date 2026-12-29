@@ -47,6 +47,8 @@ struct ChatEntry {
 enum UiEvent {
     GiftsRefreshed(Result<GiftCatalog, String>),
     MlbbSynced(forminge_core::mlbb::MlbbState),
+    MlbbOtpSent(Result<String, String>),
+    MlbbAuthDone(Result<forminge_core::mlbb::MlbbState, String>),
     MusicCoverLoaded { url: String, bytes: Vec<u8> },
     MusicSearchLoaded(Result<Vec<forminge_core::music_resolver::ResolvedTrack>, String>),
     MusicActionResult(Result<String, String>),
@@ -439,6 +441,7 @@ impl AppStore {
         b.set_mlbb_losses(m.session_losses as i32);
         b.set_mlbb_net_stars(SharedString::from(format!("{:+}", m.session_star_delta)));
         b.set_mlbb_peak(SharedString::from(m.peak_tier_name.clone()));
+        b.set_mlbb_auth_logged_in(m.auth_logged_in || !mc.auth_jwt.trim().is_empty());
         if let Some(ref msg) = m.sync_message {
             b.set_mlbb_sync_note(SharedString::from(msg.clone()));
         }
@@ -997,6 +1000,17 @@ impl AppStore {
         self.filtered_gift_names = names;
         b.set_gift_dropdown_items(ModelRc::new(VecModel::from(labels)));
         b.set_new_cg_gift_idx(0);
+        let cur_g = b.get_gifters_add_gift().to_string();
+        let gi = self.filtered_gift_names.iter().position(|n| n.eq_ignore_ascii_case(&cur_g)).unwrap_or(0) as i32;
+        b.set_gifters_add_gift_idx(gi);
+        if let Some(name) = self.filtered_gift_names.get(gi as usize) {
+            if let Some(g) = self.gift_catalog.gifts.iter().find(|x| x.name.eq_ignore_ascii_case(name)) {
+                b.set_gifters_add_gift(SharedString::from(g.name.clone()));
+                if b.get_gifters_add_coins().trim().is_empty() {
+                    b.set_gifters_add_coins(SharedString::from(g.diamond_count.max(1).to_string()));
+                }
+            }
+        }
     }
 
     fn sync_chat_feed(&self, win: &AppWindow) {
@@ -1028,6 +1042,12 @@ impl AppStore {
             self.output_devices.iter().position(|d| d == &self.config.tts.comment_tts_output_device).map(|i| i as i32 + 1).unwrap_or(0)
         };
         b.set_tts_out_idx(oi);
+        let moi = if self.config.music.output_device.is_empty() {
+            0
+        } else {
+            self.output_devices.iter().position(|d| d == &self.config.music.output_device).map(|i| i as i32 + 1).unwrap_or(0)
+        };
+        b.set_music_out_idx(moi);
     }
 
     fn refresh_logs_tail(&self, win: &AppWindow) {
@@ -1351,6 +1371,44 @@ fn main() {
                     s.sync_mlbb_to_ui(&win, true);
                     if let Some(msg) = out.sync_message {
                         s.notify(&win, msg, out.sync_status == "error");
+                    }
+                }
+                Ok(UiEvent::MlbbOtpSent(res)) => {
+                    let br = win.global::<Bridge>();
+                    br.set_mlbb_syncing(false);
+                    match res {
+                        Ok(msg) => {
+                            br.set_mlbb_sync_note(SharedString::from(msg.clone()));
+                            s.notify(&win, msg, false);
+                        }
+                        Err(e) => {
+                            br.set_mlbb_sync_note(SharedString::from(e.clone()));
+                            s.notify(&win, e, true);
+                        }
+                    }
+                }
+                Ok(UiEvent::MlbbAuthDone(res)) => {
+                    let br = win.global::<Bridge>();
+                    br.set_mlbb_syncing(false);
+                    match res {
+                        Ok(out) => {
+                            br.set_mlbb_otp_code(SharedString::from(""));
+                            s.config = s.ctx_core.config.try_read().map(|c| c.clone()).unwrap_or_else(|_| s.config.clone());
+                            s.state.mlbb = out.clone();
+                            s.sync_mlbb_to_ui(&win, true);
+                            let msg = out.sync_message.unwrap_or_else(|| "Login MLBB & sinkron berhasil!".to_string());
+                            s.notify(&win, msg, false);
+                        }
+                        Err(e) => {
+                            br.set_mlbb_sync_note(SharedString::from(e.clone()));
+                            let latest_jwt = s.ctx_core.config.try_read().ok().map(|c| c.mlbb.auth_jwt.clone());
+                            if let Some(j) = latest_jwt {
+                                s.config.mlbb.auth_jwt = j;
+                            }
+                            s.state.mlbb.auth_logged_in = !s.config.mlbb.auth_jwt.trim().is_empty();
+                            br.set_mlbb_auth_logged_in(s.state.mlbb.auth_logged_in);
+                            s.notify(&win, e, true);
+                        }
                     }
                 }
                 Ok(UiEvent::MusicCoverLoaded { url, bytes }) => {
@@ -2351,6 +2409,63 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
     }
     {
         let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_send_otp(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let rid = br.get_mlbb_role_id().to_string();
+                let zid = br.get_mlbb_server_id().to_string();
+                br.set_mlbb_syncing(true);
+                let mut s = st.borrow_mut();
+                s.config.mlbb.role_id = rid.clone();
+                s.config.mlbb.server_id = zid.clone();
+                s.save_config(&w, false);
+                let c = s.ctx_core.clone();
+                let tx = s.ui_tx.clone();
+                s.rt.spawn(async move {
+                    let res = forminge_core::mlbb::send_otp_code(&c, &rid, &zid).await;
+                    let _ = tx.send(UiEvent::MlbbOtpSent(res));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_login_otp(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let rid = br.get_mlbb_role_id().to_string();
+                let zid = br.get_mlbb_server_id().to_string();
+                let code = br.get_mlbb_otp_code().to_string();
+                br.set_mlbb_syncing(true);
+                let s = st.borrow();
+                let c = s.ctx_core.clone();
+                let tx = s.ui_tx.clone();
+                s.rt.spawn(async move {
+                    let res = forminge_core::mlbb::login_with_otp(&c, &rid, &zid, &code).await;
+                    let _ = tx.send(UiEvent::MlbbAuthDone(res));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_mlbb_logout_otp(move || {
+            if let Some(w) = ww.upgrade() {
+                w.global::<Bridge>().set_mlbb_syncing(true);
+                let mut s = st.borrow_mut();
+                s.config.mlbb.auth_jwt.clear();
+                s.state.mlbb.auth_logged_in = false;
+                let c = s.ctx_core.clone();
+                let tx = s.ui_tx.clone();
+                s.rt.spawn(async move {
+                    let out = forminge_core::mlbb::logout_mlbb(&c).await;
+                    let _ = tx.send(UiEvent::MlbbSynced(out));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
         b.on_save_mlbb(move || {
             if let Some(w) = ww.upgrade() {
                 let br = w.global::<Bridge>();
@@ -2734,10 +2849,18 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
             if let Some(w) = ww.upgrade() {
                 let br = w.global::<Bridge>();
                 let mut s = st.borrow_mut();
+                let mout_idx = br.get_music_out_idx();
+                let next_out_dev = if mout_idx <= 0 {
+                    String::new()
+                } else {
+                    s.output_devices.get((mout_idx - 1) as usize).cloned().unwrap_or_default()
+                };
                 let mc = &mut s.config.music;
                 mc.enabled = br.get_music_enabled();
                 mc.builtin_player_enabled = br.get_music_builtin_enabled();
                 mc.requests_enabled = br.get_music_requests_enabled();
+                let out_dev_changed = mc.output_device.trim() != next_out_dev.trim();
+                mc.output_device = next_out_dev.clone();
                 mc.aeri_ws_url = br.get_music_aeri_url().to_string();
                 mc.builtin_volume = br.get_music_volume().clamp(0.0, 1.0);
                 mc.req_prefix = br.get_music_req_prefix().to_string();
@@ -2805,11 +2928,33 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                     br.set_cv_music_w(s.config.canvas.music.w);
                     br.set_cv_music_h(s.config.canvas.music.h);
                 }
+                if out_dev_changed {
+                    let dev = {
+                        let t = next_out_dev.trim();
+                        if t.is_empty() { None } else { Some(t.to_string()) }
+                    };
+                    s.ctx_core.music_player.set_output_device(dev);
+                }
                 s.save_config(&w, true);
             }
         });
     }
     // Record Gifter callbacks
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_gifters_select_gift(move |idx| {
+            if let Some(w) = ww.upgrade() {
+                let s = st.borrow();
+                if let Some(name) = s.filtered_gift_names.get(idx.max(0) as usize) {
+                    if let Some(g) = s.gift_catalog.gifts.iter().find(|x| x.name.eq_ignore_ascii_case(name)) {
+                        let br = w.global::<Bridge>();
+                        br.set_gifters_add_gift(SharedString::from(g.name.clone()));
+                        br.set_gifters_add_coins(SharedString::from(g.diamond_count.max(1).to_string()));
+                    }
+                }
+            }
+        });
+    }
     {
         let st = store.clone(); let ww = win.as_weak();
         b.on_gifters_add_manual(move || {

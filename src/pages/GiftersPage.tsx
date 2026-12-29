@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, overlayBaseUrl } from '../api';
-import type { AppConfig, GiftersOverlayConfig, GiftersSnapshot, Language } from '../types';
+import { GiftPicker } from '../components/GiftPicker';
+import type { AppConfig, GiftersOverlayConfig, GiftersSnapshot, Language, TikTokGiftItem } from '../types';
 
 interface Props {
   lang: Language;
@@ -34,9 +35,38 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
   }));
   const [saving, setSaving] = useState(false);
   const [addUser, setAddUser] = useState('');
-  const [addCoins, setAddCoins] = useState(100);
+  const [addCoins, setAddCoins] = useState(1);
   const [addGift, setAddGift] = useState('Rose');
+  const [gifts, setGifts] = useState<TikTokGiftItem[]>([]);
+  const [giftSource, setGiftSource] = useState('builtin');
+  const [refreshingGifts, setRefreshingGifts] = useState(false);
   const previewRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void api.getTikTokGifts()
+      .then((cat) => {
+        if (!mounted) return;
+        if (Array.isArray(cat.gifts)) setGifts(cat.gifts);
+        setGiftSource(cat.source || 'builtin');
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  async function handleRefreshGifts() {
+    setRefreshingGifts(true);
+    try {
+      const cat = await api.refreshTikTokGifts();
+      if (Array.isArray(cat.gifts)) setGifts(cat.gifts);
+      setGiftSource(cat.source || 'live');
+      notify(en ? `Updated ${cat.gifts.length} TikTok gifts!` : `Berhasil update ${cat.gifts.length} gift TikTok!`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRefreshingGifts(false);
+    }
+  }
 
   useEffect(() => {
     setDraft({
@@ -219,8 +249,18 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
         </div>
 
         <div className="card stack">
-          <div className="card-title">{en ? 'Manual Add, Simulate & Reset' : 'Simulasi, Tambah Koin & Reset'}</div>
-          <div className="field-row-3">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="card-title">{en ? 'Manual Add, Simulate & Reset' : 'Simulasi, Tambah Koin & Reset'}</div>
+            <button
+              className="btn btn-sm"
+              disabled={refreshingGifts}
+              onClick={() => void handleRefreshGifts()}
+              title={en ? 'Refresh live TikTok gift catalog' : 'Update daftar gift TikTok'}
+            >
+              {refreshingGifts ? '...' : `↻ ${gifts.length} gift (${giftSource === 'live' ? 'Live' : giftSource === 'cache' ? 'Cache' : 'Built-in'})`}
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.7fr 1.6fr', gap: 8, alignItems: 'end' }}>
             <div className="field">
               <label>Username</label>
               <input className="input" placeholder="SultanValo" value={addUser} onChange={(e) => setAddUser(e.target.value)} />
@@ -230,8 +270,19 @@ export function GiftersPage({ lang, config, gifters, onGiftersChange, onSaveConf
               <input className="input" type="number" min={1} value={addCoins} onChange={(e) => setAddCoins(Number(e.target.value) || 1)} />
             </div>
             <div className="field">
-              <label>Gift</label>
-              <input className="input" placeholder="Rose" value={addGift} onChange={(e) => setAddGift(e.target.value)} />
+              <label>{en ? 'TikTok Gift' : 'Gift TikTok'}</label>
+              <GiftPicker
+                lang={lang}
+                value={addGift}
+                gifts={gifts}
+                onChange={(name) => {
+                  setAddGift(name);
+                  const matched = gifts.find((g) => g.name.toLowerCase() === name.trim().toLowerCase());
+                  if (matched && matched.diamond_count > 0) {
+                    setAddCoins(matched.diamond_count);
+                  }
+                }}
+              />
             </div>
           </div>
           <div className="btn-row" style={{ flexWrap: 'wrap' }}>

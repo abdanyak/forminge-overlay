@@ -19,19 +19,20 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.3 — PiP 0% Bubble-Only, Role Colors, Avatar, Zoom, Bundled `yt-dlp` & RAM/AV Tuning
+## v1.4.4 — MLBB OTP Login, Output Musik Privat, Toggle Target Bintang, Gift TikTok & Valorant Boxless
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.3_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.3_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.4_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.4_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
 
-**Pembaruan `v1.4.3`:**
-- **PiP Log 0% Transparan (Hanya Bubble), Tema, Status Penonton, Foto Profil & Zoom**: Opasitas panel kini bisa disetel sampai **`0%`** (bubble saja), warna/border bubble mengikuti **10 tema**, dibedakan status (**`👑 TOP #1`**, **`HOST`**, **`MOD`**, **`SUB/SF`**, **`TEMAN`**, **`FOLLOWER`**, **`VIEWER`**), dilengkapi **foto profil / monogram**, baris **nama & komentar terpisah**, dan tombol **Zoom (`−`/`%`/`+`)**.
-- **`yt-dlp.exe` Dibundel di Installer**: Kedua installer Windows kini menyertakan `yt-dlp.exe` resmi (terverifikasi **`SHA2-256SUMS`** saat build) sehingga musik bawaan langsung siap tanpa download manual.
-- **Pembersihan Musik UI**: Menghapus tombol `"Samakan dgn !req"` dan menyatukan istilah ke **`Pemilik Request`** (English: `Requester`).
-- **Optimasi RAM & Antivirus**: Buffer log diperkecil (`100 → 60`), WebView2 `--max-old-space-size=48` + cache `1 MB`, dan NSIS beralih ke **`zlib`** (mengurangi false positive `/SOLID lzma`).
-- *Termasuk seluruh perbaikan `v1.4.1–v1.4.2`:* overlay Record Gifter data asli + judul real-time + ikon koin SVG, fix PiP `0x8007139F`, decoder `symphonia` anti-panic, Top Gift custom `1–N`, dan auto-install updater `/S`.
+**Pembaruan `v1.4.4`:**
+- **MLBB Login OTP Mail In-Game (`arena.rone.dev`)**: Login **tanpa password** lewat kode OTP 4 digit yang dikirim ke Mail dalam game MLBB untuk menyinkronkan **Nickname, Rank saat ini, Divisi/Bintang, dan Peak Rank** secara otomatis (Data from Rone Arena API. Game data © Moonton). *Catatan jujur:* endpoint `battlereport/*` (riwayat match & W/L otomatis) masih ditutup Moonton (`error 10407`) sejak 30 Juni 2026 — gunakan tombol `+1 Win / +1 Lose` untuk W/L sesi.
+- **Output Audio Musik Privat (Headset / Speaker)**: Pilih perangkat output audio khusus untuk *built-in music player* (bisa langsung ganti headset tanpa restart lagu) di kedua edisi, persis seperti fitur *Suara & Chat*.
+- **Toggle Target Bintang MLBB**: Tambah switch **`Tampilkan Target Bintang`** di edisi WebView2 dan sinkronisasi penuh ke `mlbb.html` (termasuk tampilan `(bintang/maks)` di Warrior–Legend).
+- **Katalog Gift TikTok di Form Record Gifter**: Kolom input gift manual kini memakai **dropdown katalog TikTok** (`GiftPicker` di WebView2 & `ComboBox` di Slint) dengan pengisian koin otomatis.
+- **Logo Rank Valorant Tanpa Kotak di Semua 10 Tema**: Seluruh frame/border/background `.icon-bay` dihapus di semua 10 tema sehingga hanya menampilkan **emblem rank murni**.
+- *Termasuk seluruh pembaruan `v1.4.1–v1.4.3`:* PiP `0%` bubble-only + warna status + avatar + zoom, bundled `yt-dlp.exe`, overlay Record Gifter data asli + ikon koin SVG, fix PiP `0x8007139F`, decoder `symphonia` anti-panic, Top Gift custom `1–N`, dan auto-install updater `/S`.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.
