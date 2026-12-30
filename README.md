@@ -19,19 +19,18 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.10 — Goals di Canvas Overlay, Like Counter Utama & Fix Layout Ringkasan
+## v1.4.11 — Overlay Goals Gabungan (5-in-1), Tight-Fit & Kunci Frame Canvas Anti-Crop
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.10_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.8 MB installer** (`v1.4.9`: `12.41 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.10_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.9`: `7.45 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.11_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.9 MB installer** (`v1.4.10`: `12.46 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.11_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.10`: `7.45 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.10`:**
-- **5 Widget `Goals` di Canvas Overlay Studio & `/overlay/all`**: Kini **`goal_followers`**, **`goal_shares`**, **`goal_subscribers`**, **`goal_coins`**, dan **`goal_viewers`** dapat diaktifkan, digeser, di-flip/rotasi, dan disimpan ke profil di **Canvas Overlay Studio** (`WebView2` & `Slint`) serta otomatis tampil di **`/overlay/all`**.
-- **Hapus Kartu `TARGET LIKES` → `Like Counter` Kembali di Slot #1**: Pada halaman **`Goals`**, kartu `TARGET LIKES` dihapus dan diganti **`Like Counter` (`/overlay/likes`)** langsung di posisi pertama dengan tombol **`Salin`**, **`Buka`**, dan **`Atur`** (membuka editor klasik & Top N di bawahnya). URL `/overlay/likes` tetap aktif dan kompatibel.
-- **Fix Koneksi WebSocket `goals.html`**: Memperbaiki bug `FM.connectWs` → `FM.connectWS({ onMessage })` agar seluruh overlay `/overlay/goals/{kind}` langsung menerima update realtime di OBS.
-- **Fix Layout Halaman `Ringkasan` (Anti-Stretch & Anti-Overflow)**: Ukuran jendela default dinaikkan ke **`1360×840`** di kedua edisi, memperbaiki `.app-shell` & `.url-row` (`min-width: 0`) agar tombol **`Salin`/`Buka`** tidak keluar kartu, merapikan baris kontrol PiP kanan (`Opasitas`, `Zoom`, `Transparan`), grid stat adaptif (`auto-fit` di WebView2, **2×3** di Slint), serta kolom **`Log Event Terbaru`** sejajar penuh di sisi kanan.
-- *Termasuk seluruh fitur `v1.4.8–v1.4.9`:* Installer ringan (`yt-dlp.exe` auto-download + cek `SHA2-256SUMS` + refresh mingguan, `SetCompressor /SOLID lzma`, `opt-level = 3`, `lto = "fat"`, `strip = true`), bubble chat solid opaque, Canvas Flip/Rotasi/Profil/1 px, fallback 4 tahap `yt-dlp` anti-403.
+**Pembaruan `v1.4.11`:**
+- **Overlay `Goals` Dijadikan 1 (`5-in-1`, `/overlay/goals`) + Toggle ON/OFF**: Di **Canvas Overlay Studio** (`WebView2` & `Slint`) dan **`/overlay/all`**, 5 tab goal terpisah digabung menjadi **1 widget `Goals`** dengan daftar toggle **ON/OFF** (`Followers`, `Shares`, `Subscribers`, `Coins`, `Viewers`) tepat di bawahnya (dan tombol ON/OFF langsung pada tiap kartu di halaman `Goals`). URL individual `/overlay/goals/{kind}` tetap aktif untuk kompatibilitas.
+- **Fix Ukuran `Goals` Tight-Fit (Tanpa Area Bolong)**: [`goals.html`](crates/core/overlays/goals.html) sekarang menghilangkan padding bayangan kosong pada mode `tight` dan mengirim tinggi akurat ke Canvas Studio & `/overlay/all` via `postMessage` (`ResizeObserver` + `document.fonts.ready`). Batas minimum tinggi `CanvasItem` juga diturunkan ke `40px`.
+- **Kunci Frame Penuh `/overlay/all` (Anti-Crop OBS / TikTok Live Studio)**: [`all.html`](crates/core/overlays/all.html) menyertakan lapisan kunci penuh tak kasat mata (`1px` `rgba(255,255,255,0.004)`) dan [`server.rs`](crates/core/src/server.rs) langsung menyuntikkan resolusi aktif `canvas.width × canvas.height` saat halaman dibuka, sehingga resolusi tetap tepat **`1920×1080`** (atau ukuran yang dipilih) walau widget tidak ditempel ke tepi canvas.
+- *Termasuk seluruh perbaikan `v1.4.8–v1.4.10`:* Layout **`Ringkasan`** responsif (`1360×840`, anti-overflow URL, grid stat adaptif / 2×3 Slint), `Like Counter` slot #1 di halaman `Goals`, installer ringan (`yt-dlp.exe` auto-download + cek `SHA2-256SUMS`, `SetCompressor /SOLID lzma`, `lto = "fat"`, `strip = true`).
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

@@ -77,9 +77,15 @@ impl Default for LikesOverlayConfig {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GoalItemConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     pub title: String,
     pub target: u64,
     pub unit: String,
@@ -92,6 +98,7 @@ pub struct GoalItemConfig {
 impl Default for GoalItemConfig {
     fn default() -> Self {
         Self {
+            enabled: true,
             title: "TARGET LIKES".to_string(),
             target: 10_000,
             unit: "Likes".to_string(),
@@ -118,6 +125,7 @@ impl Default for GoalsConfig {
     fn default() -> Self {
         Self {
             likes: GoalItemConfig {
+                enabled: true,
                 title: "TARGET LIKES".to_string(),
                 target: 10_000,
                 unit: "Likes".to_string(),
@@ -127,6 +135,7 @@ impl Default for GoalsConfig {
                 bar_height: 26,
             },
             followers: GoalItemConfig {
+                enabled: true,
                 title: "NEW FOLLOWERS".to_string(),
                 target: 200,
                 unit: "Followers".to_string(),
@@ -136,6 +145,7 @@ impl Default for GoalsConfig {
                 bar_height: 26,
             },
             shares: GoalItemConfig {
+                enabled: true,
                 title: "TARGET SHARED".to_string(),
                 target: 10,
                 unit: "Shares".to_string(),
@@ -145,6 +155,7 @@ impl Default for GoalsConfig {
                 bar_height: 26,
             },
             subscribers: GoalItemConfig {
+                enabled: true,
                 title: "NEW SUBSCRIBERS".to_string(),
                 target: 100,
                 unit: "Subscribers".to_string(),
@@ -154,6 +165,7 @@ impl Default for GoalsConfig {
                 bar_height: 26,
             },
             coins: GoalItemConfig {
+                enabled: true,
                 title: "TARGET COINS".to_string(),
                 target: 100,
                 unit: "Coins".to_string(),
@@ -163,6 +175,7 @@ impl Default for GoalsConfig {
                 bar_height: 26,
             },
             viewers: GoalItemConfig {
+                enabled: true,
                 title: "VIEWER COUNTS".to_string(),
                 target: 10,
                 unit: "Viewers".to_string(),
@@ -811,6 +824,7 @@ pub struct CanvasConfig {
     pub avatar: CanvasItem,
     pub music: CanvasItem,
     pub gifters: CanvasItem,
+    pub goals: CanvasItem,
     pub goal_followers: CanvasItem,
     pub goal_shares: CanvasItem,
     pub goal_subscribers: CanvasItem,
@@ -890,6 +904,16 @@ impl Default for CanvasConfig {
                 y: 220.0,
                 w: 440.0,
                 h: 260.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goals: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 32.0,
+                w: 440.0,
+                h: 86.0,
                 scale: 1.0,
                 z: 2,
                 ..CanvasItem::default()
@@ -1106,6 +1130,7 @@ fn sanitize_canvas(canvas: &mut CanvasConfig) {
         &mut canvas.avatar,
         &mut canvas.music,
         &mut canvas.gifters,
+        &mut canvas.goals,
         &mut canvas.goal_followers,
         &mut canvas.goal_shares,
         &mut canvas.goal_subscribers,
@@ -1113,7 +1138,7 @@ fn sanitize_canvas(canvas: &mut CanvasConfig) {
         &mut canvas.goal_viewers,
     ] {
         item.w = item.w.clamp(120.0, max_dim);
-        item.h = item.h.clamp(60.0, max_dim);
+        item.h = item.h.clamp(40.0, max_dim);
         item.x = item.x.clamp(-max_w * 0.5, max_w);
         item.y = item.y.clamp(-max_h * 0.5, max_h);
         item.scale = item.scale.clamp(0.3, 2.5);
@@ -1451,5 +1476,9 @@ mod tests {
         assert_eq!(cfg.goals.shares.title, "TARGET SHARED");
         assert_eq!(cfg.goals.coins.unit, "Coins");
         assert_eq!(cfg.goals.viewers.accent_color, "#1d4ed8");
+        assert!(cfg.goals.followers.enabled);
+        cfg.canvas.goals.h = 10.0;
+        cfg.sanitized();
+        assert_eq!(cfg.canvas.goals.h, 40.0);
     }
 }

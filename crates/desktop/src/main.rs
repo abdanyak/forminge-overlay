@@ -300,9 +300,15 @@ impl AppStore {
                 bar_h: item.bar_height as i32,
                 url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/goals/{key}")),
                 use_theme: item.use_theme_color,
+                enabled: item.enabled,
             });
         }
         b.set_goal_cards(ModelRc::new(VecModel::from(cards)));
+        b.set_goal_en_followers(g.followers.enabled);
+        b.set_goal_en_shares(g.shares.enabled);
+        b.set_goal_en_subscribers(g.subscribers.enabled);
+        b.set_goal_en_coins(g.coins.enabled);
+        b.set_goal_en_viewers(g.viewers.enabled);
     }
 
     fn sync_all_to_ui(&mut self, win: &AppWindow) {
@@ -324,6 +330,7 @@ impl AppStore {
         let urls = vec![
             ObsUrlData { label: SharedString::from(if en { "All Overlays (Canvas)" } else { "Semua Overlay (Canvas)" }), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/all")) },
             ObsUrlData { label: SharedString::from("Like Counter"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/likes")) },
+            ObsUrlData { label: SharedString::from("Goals (5-in-1)"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/goals")) },
             ObsUrlData { label: SharedString::from("Live Alerts"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/alerts")) },
             ObsUrlData { label: SharedString::from("Reactive Avatar"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/avatar")) },
             ObsUrlData { label: SharedString::from("Valorant Rank"), url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/valorant")) },
@@ -772,11 +779,7 @@ impl AppStore {
         b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale); b.set_cv_avatar_tf(fmt_tf_tag(&c.avatar));
         b.set_cv_music_vis(c.music.visible); b.set_cv_music_x(c.music.x); b.set_cv_music_y(c.music.y); b.set_cv_music_w(c.music.w); b.set_cv_music_h(c.music.h); b.set_cv_music_s(c.music.scale); b.set_cv_music_tf(fmt_tf_tag(&c.music));
         b.set_cv_gifters_vis(c.gifters.visible); b.set_cv_gifters_x(c.gifters.x); b.set_cv_gifters_y(c.gifters.y); b.set_cv_gifters_w(c.gifters.w); b.set_cv_gifters_h(c.gifters.h); b.set_cv_gifters_s(c.gifters.scale); b.set_cv_gifters_tf(fmt_tf_tag(&c.gifters));
-        b.set_cv_gf_vis(c.goal_followers.visible); b.set_cv_gf_x(c.goal_followers.x); b.set_cv_gf_y(c.goal_followers.y); b.set_cv_gf_w(c.goal_followers.w); b.set_cv_gf_h(c.goal_followers.h); b.set_cv_gf_s(c.goal_followers.scale); b.set_cv_gf_tf(fmt_tf_tag(&c.goal_followers));
-        b.set_cv_gs_vis(c.goal_shares.visible); b.set_cv_gs_x(c.goal_shares.x); b.set_cv_gs_y(c.goal_shares.y); b.set_cv_gs_w(c.goal_shares.w); b.set_cv_gs_h(c.goal_shares.h); b.set_cv_gs_s(c.goal_shares.scale); b.set_cv_gs_tf(fmt_tf_tag(&c.goal_shares));
-        b.set_cv_gsub_vis(c.goal_subscribers.visible); b.set_cv_gsub_x(c.goal_subscribers.x); b.set_cv_gsub_y(c.goal_subscribers.y); b.set_cv_gsub_w(c.goal_subscribers.w); b.set_cv_gsub_h(c.goal_subscribers.h); b.set_cv_gsub_s(c.goal_subscribers.scale); b.set_cv_gsub_tf(fmt_tf_tag(&c.goal_subscribers));
-        b.set_cv_gc_vis(c.goal_coins.visible); b.set_cv_gc_x(c.goal_coins.x); b.set_cv_gc_y(c.goal_coins.y); b.set_cv_gc_w(c.goal_coins.w); b.set_cv_gc_h(c.goal_coins.h); b.set_cv_gc_s(c.goal_coins.scale); b.set_cv_gc_tf(fmt_tf_tag(&c.goal_coins));
-        b.set_cv_gv_vis(c.goal_viewers.visible); b.set_cv_gv_x(c.goal_viewers.x); b.set_cv_gv_y(c.goal_viewers.y); b.set_cv_gv_w(c.goal_viewers.w); b.set_cv_gv_h(c.goal_viewers.h); b.set_cv_gv_s(c.goal_viewers.scale); b.set_cv_gv_tf(fmt_tf_tag(&c.goal_viewers));
+        b.set_cv_goals_vis(c.goals.visible); b.set_cv_goals_x(c.goals.x); b.set_cv_goals_y(c.goals.y); b.set_cv_goals_w(c.goals.w); b.set_cv_goals_h(c.goals.h); b.set_cv_goals_s(c.goals.scale); b.set_cv_goals_tf(fmt_tf_tag(&c.goals));
         b.set_canvas_w_input(SharedString::from(format!("{}", c.width)));
         b.set_canvas_h_input(SharedString::from(format!("{}", c.height)));
         let sel = b.get_canvas_selected().to_string();
@@ -1150,11 +1153,7 @@ fn canvas_item_ref<'a>(c: &'a forminge_core::config::CanvasConfig, key: &str) ->
         "mlbb" => &c.mlbb,
         "music" => &c.music,
         "gifters" => &c.gifters,
-        "goal_followers" => &c.goal_followers,
-        "goal_shares" => &c.goal_shares,
-        "goal_subscribers" => &c.goal_subscribers,
-        "goal_coins" => &c.goal_coins,
-        "goal_viewers" => &c.goal_viewers,
+        "goals" => &c.goals,
         _ => &c.avatar,
     }
 }
@@ -1167,11 +1166,7 @@ fn canvas_item_mut<'a>(c: &'a mut forminge_core::config::CanvasConfig, key: &str
         "mlbb" => &mut c.mlbb,
         "music" => &mut c.music,
         "gifters" => &mut c.gifters,
-        "goal_followers" => &mut c.goal_followers,
-        "goal_shares" => &mut c.goal_shares,
-        "goal_subscribers" => &mut c.goal_subscribers,
-        "goal_coins" => &mut c.goal_coins,
-        "goal_viewers" => &mut c.goal_viewers,
+        "goals" => &mut c.goals,
         _ => &mut c.avatar,
     }
 }
@@ -1207,11 +1202,7 @@ fn sync_canvas_vis_from_bridge(c: &mut forminge_core::config::CanvasConfig, br: 
     c.avatar.visible = br.get_cv_avatar_vis();
     c.music.visible = br.get_cv_music_vis();
     c.gifters.visible = br.get_cv_gifters_vis();
-    c.goal_followers.visible = br.get_cv_gf_vis();
-    c.goal_shares.visible = br.get_cv_gs_vis();
-    c.goal_subscribers.visible = br.get_cv_gsub_vis();
-    c.goal_coins.visible = br.get_cv_gc_vis();
-    c.goal_viewers.visible = br.get_cv_gv_vis();
+    c.goals.visible = br.get_cv_goals_vis();
 }
 
 fn main() {
@@ -2127,6 +2118,37 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 }
                 s.save_config(&w, true);
                 s.sync_goals_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_goal_toggle_enabled(move |key, enabled| {
+            if let Some(w) = ww.upgrade() {
+                let k = key.to_string();
+                let mut s = st.borrow_mut();
+                if let Some(it) = s.config.goals.item_mut(&k) {
+                    it.enabled = enabled;
+                }
+                let g = &s.config.goals;
+                let active_n = [
+                    g.followers.enabled,
+                    g.shares.enabled,
+                    g.subscribers.enabled,
+                    g.coins.enabled,
+                    g.viewers.enabled,
+                ]
+                .into_iter()
+                .filter(|v| *v)
+                .count();
+                s.config.canvas.goals.h = if active_n == 0 {
+                    44.0
+                } else {
+                    (active_n as f32) * 82.0 + ((active_n - 1) as f32) * 10.0
+                };
+                s.save_config(&w, false);
+                s.sync_goals_to_ui(&w);
+                s.sync_canvas_to_ui(&w);
             }
         });
     }

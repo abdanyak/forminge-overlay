@@ -18,23 +18,27 @@ type WidgetKey =
   | 'avatar'
   | 'music'
   | 'gifters'
-  | 'goal_followers'
-  | 'goal_shares'
-  | 'goal_subscribers'
-  | 'goal_coins'
-  | 'goal_viewers';
+  | 'goals';
 type NormalizedCanvas = Omit<
   CanvasConfig,
-  'gifters' | 'goal_followers' | 'goal_shares' | 'goal_subscribers' | 'goal_coins' | 'goal_viewers'
+  'gifters' | 'goals' | 'goal_followers' | 'goal_shares' | 'goal_subscribers' | 'goal_coins' | 'goal_viewers'
 > & {
   gifters: CanvasItem;
-  goal_followers: CanvasItem;
-  goal_shares: CanvasItem;
-  goal_subscribers: CanvasItem;
-  goal_coins: CanvasItem;
-  goal_viewers: CanvasItem;
+  goals: CanvasItem;
 };
 type HandleMode = 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'resize-e' | 'resize-s';
+
+const GOAL_ITEMS_META: Array<{
+  key: 'followers' | 'shares' | 'subscribers' | 'coins' | 'viewers';
+  labelId: string;
+  labelEn: string;
+}> = [
+  { key: 'followers', labelId: 'New Followers', labelEn: 'New Followers' },
+  { key: 'shares', labelId: 'Shares', labelEn: 'Shares' },
+  { key: 'subscribers', labelId: 'New Subscribers', labelEn: 'New Subscribers' },
+  { key: 'coins', labelId: 'Coins', labelEn: 'Coins' },
+  { key: 'viewers', labelId: 'Viewer Count', labelEn: 'Viewer Count' },
+];
 
 const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; path: string }> = [
   { key: 'likes', labelId: 'Like Counter', labelEn: 'Like Counter', path: '/overlay/likes?anchor=top&tight=1' },
@@ -44,11 +48,7 @@ const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; pat
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar?tight=1' },
   { key: 'music', labelId: 'Musik & Request', labelEn: 'Music & Request', path: '/overlay/music?tight=1' },
   { key: 'gifters', labelId: 'Record Gifter', labelEn: 'Gifter Records', path: '/overlay/gifters?tight=1' },
-  { key: 'goal_followers', labelId: 'Goal: Followers', labelEn: 'Goal: Followers', path: '/overlay/goals/followers?tight=1' },
-  { key: 'goal_shares', labelId: 'Goal: Shares', labelEn: 'Goal: Shares', path: '/overlay/goals/shares?tight=1' },
-  { key: 'goal_subscribers', labelId: 'Goal: Subscribers', labelEn: 'Goal: Subscribers', path: '/overlay/goals/subscribers?tight=1' },
-  { key: 'goal_coins', labelId: 'Goal: Coins', labelEn: 'Goal: Coins', path: '/overlay/goals/coins?tight=1' },
-  { key: 'goal_viewers', labelId: 'Goal: Viewers', labelEn: 'Goal: Viewers', path: '/overlay/goals/viewers?tight=1' },
+  { key: 'goals', labelId: 'Goals', labelEn: 'Goals', path: '/overlay/goals?tight=1' },
 ];
 
 interface ResPreset {
@@ -82,11 +82,7 @@ function defaultLandscape(width = 1920, height = 1080): NormalizedCanvas {
     avatar: { visible: true, x: Math.round(width - 280 * sc - 32 * sx), y: Math.round(height - 280 * sc - 32 * sy), w: 280, h: 280, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round(496 * sx), y: Math.round(height - 248 * sc - 32 * sy), w: 440, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
     gifters: { visible: false, x: Math.round(width - 420 * sc - 32 * sx), y: Math.round(180 * sy), w: 420, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_followers: { visible: false, x: Math.round(500 * sx), y: Math.round(32 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_shares: { visible: false, x: Math.round(500 * sx), y: Math.round(152 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_subscribers: { visible: false, x: Math.round(500 * sx), y: Math.round(272 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_coins: { visible: false, x: Math.round(500 * sx), y: Math.round(392 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_viewers: { visible: false, x: Math.round(500 * sx), y: Math.round(512 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goals: { visible: false, x: Math.round(500 * sx), y: Math.round(32 * sy), w: 440, h: 86, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
@@ -105,11 +101,7 @@ function defaultPortrait(width = 1080, height = 1920): NormalizedCanvas {
     avatar: { visible: true, x: Math.round((width - 360 * sc) / 2), y: Math.round(1500 * sy), w: 360, h: 360, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(880 * sy), w: 560, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
     gifters: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(520 * sy), w: 560, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_followers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(440 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_shares: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(560 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_subscribers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(680 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_coins: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(800 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
-    goal_viewers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(920 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goals: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(440 * sy), w: 560, h: 86, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
@@ -140,12 +132,8 @@ function normalizeCanvas(c: CanvasConfig, musicLayout?: string): NormalizedCanva
       ? { ...rawMusic, w: Math.min(rawMusic.w, 300), h: Math.min(rawMusic.h, 52) }
       : rawMusic;
   const gifters = c.gifters || { visible: false, x: Math.max(32, width - 452), y: 180, w: 420, h: 260, scale: 1, z: 2 };
-  const goal_followers = c.goal_followers || { visible: false, x: 500, y: 32, w: 440, h: 108, scale: 1, z: 2 };
-  const goal_shares = c.goal_shares || { visible: false, x: 500, y: 152, w: 440, h: 108, scale: 1, z: 2 };
-  const goal_subscribers = c.goal_subscribers || { visible: false, x: 500, y: 272, w: 440, h: 108, scale: 1, z: 2 };
-  const goal_coins = c.goal_coins || { visible: false, x: 500, y: 392, w: 440, h: 108, scale: 1, z: 2 };
-  const goal_viewers = c.goal_viewers || { visible: false, x: 500, y: 512, w: 440, h: 108, scale: 1, z: 2 };
-  return { ...c, width, height, mlbb, music, gifters, goal_followers, goal_shares, goal_subscribers, goal_coins, goal_viewers };
+  const goals = c.goals || { visible: false, x: 500, y: 32, w: 440, h: 86, scale: 1, z: 2 };
+  return { ...c, width, height, mlbb, music, gifters, goals };
 }
 
 function normRot(val?: number): number {
@@ -261,7 +249,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as { source?: string; widget?: string; w?: number; h?: number; layout?: string } | null;
       if (!d || d.source !== 'forminge-overlay') return;
-      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music' || d.widget === 'gifters') && typeof d.h === 'number' && d.h > 0) {
+      if ((d.widget === 'likes' || d.widget === 'valorant' || d.widget === 'mlbb' || d.widget === 'music' || d.widget === 'gifters' || d.widget === 'goals') && typeof d.h === 'number' && d.h > 0) {
         const nextH = Math.max(40, Math.min(2000, Math.ceil(d.h)));
         const wKey = d.widget;
         setDraft((prev) => {
@@ -473,7 +461,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
             }
           }
         }
-        const nh = Math.max(80, Math.min(Math.max(cw, ch), rawH));
+        const nh = Math.max(40, Math.min(Math.max(cw, ch), rawH));
         setActiveGuides(guides);
         patchItem(key, { h: nh });
       } else {
@@ -545,11 +533,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
       music: scaleItem(draft.music),
       gifters: scaleItem(draft.gifters),
       avatar: scaleItem(draft.avatar),
-      goal_followers: scaleItem(draft.goal_followers),
-      goal_shares: scaleItem(draft.goal_shares),
-      goal_subscribers: scaleItem(draft.goal_subscribers),
-      goal_coins: scaleItem(draft.goal_coins),
-      goal_viewers: scaleItem(draft.goal_viewers),
+      goals: scaleItem(draft.goals),
     });
   }
 
@@ -667,11 +651,14 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
 
   async function copyAllUrl() {
     const url = `${overlayBaseUrl(config.server_port)}/overlay/all`;
+    const msg = lang === 'en'
+      ? `Copied! Set OBS / TikTok Studio size to ${cw}×${ch} px (full frame locked anti-crop)`
+      : `Disalin! Set ukuran di OBS / TikTok Studio: ${cw}×${ch} px (frame dikunci anti-crop)`;
     try {
       await navigator.clipboard.writeText(url);
-      notify(t(lang, 'copied'));
+      notify(msg);
     } catch {
-      notify(url);
+      notify(`${url} — ${cw}×${ch} px`);
     }
   }
 
@@ -1330,6 +1317,82 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
               <span className="switch-track" />
             </label>
           </div>
+          {selected === 'goals' && (
+            <div
+              className="stack"
+              style={{
+                gap: 6,
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <div className="label" style={{ fontSize: 11.5, color: 'var(--ink)' }}>
+                {lang === 'en' ? 'Goals Included in Overlay (ON/OFF)' : 'Pilih Goal yang Ditampilkan (ON/OFF)'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px' }}>
+                {GOAL_ITEMS_META.map((gm) => {
+                  const cur = config.goals?.[gm.key];
+                  const isOn = cur ? cur.enabled !== false : true;
+                  return (
+                    <label
+                      key={gm.key}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: isOn ? 'var(--ink)' : 'var(--text-muted)',
+                      }}
+                    >
+                      <span className="switch">
+                        <input
+                          type="checkbox"
+                          checked={isOn}
+                          onChange={async (e) => {
+                            const checked = e.target.checked;
+                            const fallback = {
+                              enabled: true,
+                              title: gm.labelEn.toUpperCase(),
+                              target: 100,
+                              unit: gm.labelEn,
+                              accent_color: '#0ea5e9',
+                              use_theme_color: false,
+                              show_percent: true,
+                              bar_height: 26,
+                            };
+                            const nextGoals = {
+                              ...(config.goals || {
+                                likes: fallback,
+                                followers: fallback,
+                                shares: fallback,
+                                subscribers: fallback,
+                                coins: fallback,
+                                viewers: fallback,
+                              }),
+                              [gm.key]: { ...(cur || fallback), enabled: checked },
+                            };
+                            await onSaveConfig({ ...config, goals: nextGoals });
+                            notify(`${lang === 'en' ? gm.labelEn : gm.labelId}: ${checked ? 'ON' : 'OFF'}`);
+                          }}
+                        />
+                        <span className="switch-track" />
+                      </span>
+                      <span>{lang === 'en' ? gm.labelEn : gm.labelId}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="hint" style={{ fontSize: 11 }}>
+                {lang === 'en'
+                  ? 'Overlay height hugs the active goals automatically (zero empty area).'
+                  : 'Tinggi kotak otomatis menyesuaikan goal yang aktif (tanpa area bolong).'}
+              </div>
+            </div>
+          )}
           <div className="switch-row">
             <span className="label">{lang === 'en' ? 'Lock dragging inside canvas frame' : 'Kunci posisi agar tidak keluar frame OBS'}</span>
             <label className="switch">
@@ -1360,7 +1423,7 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
             </div>
             <div className="field">
               <label className="label">{lang === 'en' ? 'Box H (px)' : 'Tinggi Kotak H (px)'}</label>
-              <input className="input input-mono" type="number" min={60} max={Math.max(cw, ch)} value={Math.round(item.h)} onChange={(e) => patchItem(selected, { h: Math.max(60, Number(e.target.value) || 120) })} />
+              <input className="input input-mono" type="number" min={40} max={Math.max(cw, ch)} value={Math.round(item.h)} onChange={(e) => patchItem(selected, { h: Math.max(40, Number(e.target.value) || 86) })} />
             </div>
           </div>
 
@@ -1485,8 +1548,8 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
           </div>
           <div className="hint">
             {lang === 'en'
-              ? `Output resolution: ${cw} × ${ch} px (${activeRatio}). Set OBS / TikTok Live Studio Browser Source to Width: ${cw}, Height: ${ch}. Use Arrow keys to nudge 1px (Shift+Arrow for 10px).`
-              : `Resolusi output: ${cw} × ${ch} px (${activeRatio}). Di OBS / TikTok Live Studio, atur ukuran Browser Source menjadi Lebar: ${cw}, Tinggi: ${ch}. Gunakan tombol panah keyboard untuk geser presisi 1px (Shift+Panah = 10px).`}
+              ? `Output resolution: ${cw} × ${ch} px (${activeRatio}). Full frame is locked anti-crop even when widgets sit away from edges. Set OBS / TikTok Live Studio Browser Source to Width: ${cw}, Height: ${ch}. Arrow keys nudge 1px (Shift = 10px).`
+              : `Resolusi output: ${cw} × ${ch} px (${activeRatio}). Frame dikunci penuh anti-crop walau widget tidak mepet tepi. Di OBS / TikTok Live Studio, atur ukuran Browser Source Lebar: ${cw}, Tinggi: ${ch}. Panah keyboard geser 1px (Shift = 10px).`}
           </div>
         </div>
       </div>

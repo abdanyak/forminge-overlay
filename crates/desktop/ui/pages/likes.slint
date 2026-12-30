@@ -20,19 +20,25 @@ component GoalTile inherits Card {
             vertical-alignment: center;
         }
         Rectangle {
-            height: 20px;
+            height: 22px;
             border-radius: 999px;
-            background: Palette.surface-hover;
+            background: root.item.enabled ? Palette.ink : Palette.surface-hover;
+            border-width: 1px;
+            border-color: root.item.enabled ? Palette.ink : Palette.border;
             HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
+                padding-left: 10px;
+                padding-right: 10px;
                 Text {
-                    text: Bridge.goal-theme-id;
+                    text: root.item.enabled ? "ON" : "OFF";
                     font-size: 10px;
-                    font-weight: 700;
-                    color: Palette.muted;
+                    font-weight: 800;
+                    color: root.item.enabled ? #FFFFFF : Palette.muted;
                     vertical-alignment: center;
                 }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Bridge.goal-toggle-enabled(root.item.key, !root.item.enabled); }
             }
         }
     }
@@ -154,8 +160,44 @@ export component LikesPage inherits VerticalLayout {
     PageHeader {
         title: "Goals & Like Counter";
         subtitle: Bridge.is-en
-            ? "Classic Like Counter (/overlay/likes) + 5 live Goal cards styled with your active theme. Toggle them inside Canvas Overlay Studio."
-            : "Like Counter klasik (/overlay/likes) + 5 kartu Goal live sesuai tema aktif. Aktifkan di halaman Canvas Overlay Studio.";
+            ? "Classic Like Counter (/overlay/likes) + unified 5-in-1 Goals overlay (/overlay/goals). Toggle active goals below or in Canvas Studio."
+            : "Like Counter klasik (/overlay/likes) + overlay Goals gabungan 5-in-1 (/overlay/goals). Atur ON/OFF tiap goal di bawah atau di Canvas Studio.";
+    }
+
+    Card {
+        pad: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                SectionTitle { text: Bridge.is-en ? "Unified Goals Overlay (5-in-1)" : "Overlay Goals Gabungan (5-in-1)"; }
+                Text {
+                    text: Bridge.is-en
+                        ? "1 URL stacks all ON goals below with automatic tight-fit height."
+                        : "1 URL menampilkan semua goal yang ON dengan tinggi otomatis pas tanpa area bolong.";
+                    font-size: 11px; color: Palette.muted;
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                ModernInput {
+                    width: 260px;
+                    text: "http://127.0.0.1:" + Bridge.server-port + "/overlay/goals";
+                    read-only: true;
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Copy" : "Salin";
+                    clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/goals", "Goals (5-in-1)"); }
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Open" : "Buka";
+                    clicked => { Bridge.open-url("http://127.0.0.1:" + Bridge.server-port + "/overlay/goals"); }
+                }
+            }
+        }
     }
 
     // 2x3 Grid: Slot #1 = Classic Like Counter (/overlay/likes), Slots #2..#6 = 5 Goal cards

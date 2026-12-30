@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.10";
+    in-out property <string> app-version: "1.4.11";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -115,6 +115,12 @@ export global Bridge {
     in-out property <int> goal-sel-bar-h: 26;
     in-out property <bool> goal-sel-use-theme: false;
     in-out property <bool> goal-sel-show-pct: true;
+    in-out property <bool> goal-sel-enabled: true;
+    in-out property <bool> goal-en-followers: true;
+    in-out property <bool> goal-en-shares: true;
+    in-out property <bool> goal-en-subscribers: true;
+    in-out property <bool> goal-en-coins: true;
+    in-out property <bool> goal-en-viewers: true;
     in-out property <bool> goal-show-classic: false;
     in-out property <color> goal-theme-card-bg: #FFFFFF;
     in-out property <color> goal-theme-border: #111111;
@@ -293,40 +299,12 @@ export global Bridge {
     in-out property <float> cv-gifters-h: 260;
     in-out property <float> cv-gifters-s: 1.0;
 
-    in-out property <bool> cv-gf-vis: false;
-    in-out property <float> cv-gf-x: 500;
-    in-out property <float> cv-gf-y: 32;
-    in-out property <float> cv-gf-w: 440;
-    in-out property <float> cv-gf-h: 108;
-    in-out property <float> cv-gf-s: 1.0;
-
-    in-out property <bool> cv-gs-vis: false;
-    in-out property <float> cv-gs-x: 500;
-    in-out property <float> cv-gs-y: 152;
-    in-out property <float> cv-gs-w: 440;
-    in-out property <float> cv-gs-h: 108;
-    in-out property <float> cv-gs-s: 1.0;
-
-    in-out property <bool> cv-gsub-vis: false;
-    in-out property <float> cv-gsub-x: 500;
-    in-out property <float> cv-gsub-y: 272;
-    in-out property <float> cv-gsub-w: 440;
-    in-out property <float> cv-gsub-h: 108;
-    in-out property <float> cv-gsub-s: 1.0;
-
-    in-out property <bool> cv-gc-vis: false;
-    in-out property <float> cv-gc-x: 500;
-    in-out property <float> cv-gc-y: 392;
-    in-out property <float> cv-gc-w: 440;
-    in-out property <float> cv-gc-h: 108;
-    in-out property <float> cv-gc-s: 1.0;
-
-    in-out property <bool> cv-gv-vis: false;
-    in-out property <float> cv-gv-x: 500;
-    in-out property <float> cv-gv-y: 512;
-    in-out property <float> cv-gv-w: 440;
-    in-out property <float> cv-gv-h: 108;
-    in-out property <float> cv-gv-s: 1.0;
+    in-out property <bool> cv-goals-vis: false;
+    in-out property <float> cv-goals-x: 500;
+    in-out property <float> cv-goals-y: 32;
+    in-out property <float> cv-goals-w: 440;
+    in-out property <float> cv-goals-h: 86;
+    in-out property <float> cv-goals-s: 1.0;
 
     in-out property <string> cv-sel-x: "32";
     in-out property <string> cv-sel-y: "744";
@@ -344,11 +322,7 @@ export global Bridge {
     in-out property <string> cv-avatar-tf: "";
     in-out property <string> cv-music-tf: "";
     in-out property <string> cv-gifters-tf: "";
-    in-out property <string> cv-gf-tf: "";
-    in-out property <string> cv-gs-tf: "";
-    in-out property <string> cv-gsub-tf: "";
-    in-out property <string> cv-gc-tf: "";
-    in-out property <string> cv-gv-tf: "";
+    in-out property <string> cv-goals-tf: "";
     in-out property <string> canvas-w-input: "1920";
     in-out property <string> canvas-h-input: "1080";
     in-out property <bool> canvas-ctx-open: false;
@@ -538,6 +512,7 @@ export global Bridge {
     callback goal-save();
     callback goal-adjust(string, int);
     callback goal-reset(string);
+    callback goal-toggle-enabled(string, bool);
 
     callback alerts-skip();
     callback alerts-clear();

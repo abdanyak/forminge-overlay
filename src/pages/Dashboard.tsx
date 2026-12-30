@@ -97,6 +97,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
     { key: 'url_valorant' as const, path: '/overlay/valorant' },
     { key: 'url_mlbb' as const, path: '/overlay/mlbb' },
     { key: 'url_music' as const, path: '/overlay/music' },
+    { key: 'url_goals' as const, path: '/overlay/goals' },
     { key: 'url_all' as const, path: '/overlay/all' },
   ];
 

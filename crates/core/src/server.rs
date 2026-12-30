@@ -157,6 +157,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/ws", get(ws_handler))
         .route("/overlay/shared.js", get(|| async { ([(header::CONTENT_TYPE, "application/javascript; charset=utf-8")], OVERLAY_SHARED_JS) }))
         .route("/overlay/likes", get(|| async { Html(OVERLAY_LIKES_HTML) }))
+        .route("/overlay/goals", get(|| async { Html(OVERLAY_GOALS_HTML) }))
         .route("/overlay/goals/{kind}", get(|| async { Html(OVERLAY_GOALS_HTML) }))
         .route("/overlay/alerts", get(|| async { Html(OVERLAY_ALERTS_HTML) }))
         .route("/overlay/avatar", get(|| async { Html(OVERLAY_AVATAR_HTML) }))
@@ -164,7 +165,16 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/overlay/mlbb", get(|| async { Html(OVERLAY_MLBB_HTML) }))
         .route("/overlay/music", get(|| async { Html(OVERLAY_MUSIC_HTML) }))
         .route("/overlay/gifters", get(|| async { Html(OVERLAY_GIFTERS_HTML) }))
-        .route("/overlay/all", get(|| async { Html(OVERLAY_ALL_HTML) }))
+        .route("/overlay/all", get(|State(ctx): State<AppContext>| async move {
+            let (w, h) = {
+                let cfg = ctx.config.read().await;
+                (cfg.canvas.width.clamp(320, 3840), cfg.canvas.height.clamp(320, 3840))
+            };
+            let html = OVERLAY_ALL_HTML
+                .replace("__FM_CANVAS_W__", &w.to_string())
+                .replace("__FM_CANVAS_H__", &h.to_string());
+            Html(html)
+        }))
         .route("/player", get(|| async { Html(OVERLAY_PLAYER_HTML) }))
         .route("/overlay/defaults/avatar-idle.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_IDLE) }))
         .route("/overlay/defaults/avatar-talking.png", get(|| async { ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], DEFAULT_AVATAR_TALKING) }))

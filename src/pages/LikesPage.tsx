@@ -353,11 +353,35 @@ export function LikesPage({ lang, config, likeCount, state, onSaveConfig, notify
   const editingMeta = selectedGoal ? GOAL_META.find((m) => m.key === selectedGoal) : null;
 
   const likesUrl = `${baseUrl}/overlay/likes`;
+  const goalsAllUrl = `${baseUrl}/overlay/goals`;
   const likesRatio = Math.min(1, Math.max(0, likeCount) / Math.max(1, draft.goal || 10000));
   const likesPct = Math.min(100, Math.floor((Math.max(0, likeCount) / Math.max(1, draft.goal || 10000)) * 100));
 
   return (
     <div className="page-inner" style={{ maxWidth: 1520 }}>
+      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px' }}>
+        <div>
+          <div className="card-title" style={{ fontSize: 14 }}>
+            {en ? 'Unified Goals Overlay (5-in-1)' : 'Overlay Goals Gabungan (5-in-1)'}
+          </div>
+          <div className="card-desc">
+            {en
+              ? 'Use 1 URL for all enabled Goals below (auto-fit height). Toggle each Goal ON/OFF here or in Canvas Overlay.'
+              : 'Cukup 1 URL untuk semua Goal aktif di bawah (tinggi otomatis pas tanpa area bolong). Atur ON/OFF tiap Goal di sini atau di Canvas Overlay.'}
+          </div>
+        </div>
+        <div className="url-row" style={{ gap: 8, maxWidth: 520, flex: '1 1 320px' }}>
+          <span className="url-label" style={{ minWidth: 58 }}>Goals</span>
+          <span className="url-code" title={goalsAllUrl}>{goalsAllUrl}</span>
+          <button className="btn btn-sm" onClick={() => void copyUrl(goalsAllUrl)}>
+            {en ? 'Copy' : 'Salin'}
+          </button>
+          <a className="btn btn-sm" href={goalsAllUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+            {en ? 'Open' : 'Buka'}
+          </a>
+        </div>
+      </div>
+
       <div className="goals-grid">
         {/* Slot #1: Classic Like Counter (always keeps /overlay/likes link & Copy button visible) */}
         <div
@@ -511,9 +535,29 @@ export function LikesPage({ lang, config, likeCount, state, onSaveConfig, notify
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div className="card-title">{en ? meta.labelEn : meta.labelId}</div>
-                <span className="pill" style={{ fontSize: 10.5, fontWeight: 700 }}>
-                  {config.themes?.global || 'flork-mono'}
-                </span>
+                <label
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer', fontSize: 11, fontWeight: 700, color: item.enabled !== false ? '#09090b' : '#71717a' }}
+                  title={en ? 'Include in unified /overlay/goals' : 'Tampilkan di overlay /overlay/goals'}
+                >
+                  <span>{item.enabled !== false ? 'ON' : 'OFF'}</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={item.enabled !== false}
+                      onChange={async (e) => {
+                        const checked = e.target.checked;
+                        const nextGoals: GoalsConfig = {
+                          ...goalsDraft,
+                          [meta.key]: { ...item, enabled: checked },
+                        };
+                        setGoalsDraft(nextGoals);
+                        await onSaveConfig({ ...config, goals: nextGoals });
+                        notify(`${en ? meta.labelEn : meta.labelId}: ${checked ? 'ON' : 'OFF'}`);
+                      }}
+                    />
+                    <span className="switch-track" />
+                  </span>
+                </label>
               </div>
 
               <div className="goal-checker">

@@ -306,6 +306,7 @@ export interface CanvasConfig {
   avatar: CanvasItem;
   music: CanvasItem;
   gifters?: CanvasItem;
+  goals?: CanvasItem;
   goal_followers?: CanvasItem;
   goal_shares?: CanvasItem;
   goal_subscribers?: CanvasItem;
@@ -334,6 +335,7 @@ export interface PipLogConfig {
 export type GoalKey = 'likes' | 'followers' | 'shares' | 'subscribers' | 'coins' | 'viewers';
 
 export interface GoalItemConfig {
+  enabled?: boolean;
   title: string;
   target: number;
   unit: string;

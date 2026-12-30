@@ -63,6 +63,7 @@ const dict = {
     url_valorant: 'Valorant Rank',
     url_mlbb: 'MLBB Rank',
     url_music: 'Musik & Request',
+    url_goals: 'Goals (5-in-1)',
     url_all: 'Semua Overlay',
 
     quick_test_title: 'Tes Cepat',
@@ -347,6 +348,7 @@ const dict = {
     url_valorant: 'Valorant Rank',
     url_mlbb: 'MLBB Rank',
     url_music: 'Music & Request',
+    url_goals: 'Goals (5-in-1)',
     url_all: 'All Overlays',
 
     quick_test_title: 'Quick Test',

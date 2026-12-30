@@ -12,6 +12,7 @@
       overflow: hidden;
       font-family: var(--fm-font, 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif);
     }
+    body.tight, body.tight html { height: auto; }
     .stage {
       width: 100%; height: 100%;
       display: flex;
@@ -19,7 +20,19 @@
       justify-content: center;
       padding: 10px 14px;
     }
-    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+    body.tight .stage {
+      height: auto;
+      padding: 0;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    .goal-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
     .goal-shell {
       position: relative;
@@ -29,12 +42,13 @@
       transition: transform 180ms cubic-bezier(.22,1,.36,1);
     }
     .goal-shell.bump { transform: scale(1.02); }
+    body.tight .goal-shell { padding: 0 !important; }
     body.tight .goal-shell.bump { transform: none; }
 
     .goal-card {
       position: relative;
       width: 100%;
-      padding: 14px 18px 16px;
+      padding: 12px 16px 13px;
       background: var(--fm-bg, #ffffff);
       color: var(--fm-text, #111111);
       border: var(--fm-border-w, 2.5px) solid var(--fm-border, #111111);
@@ -42,18 +56,30 @@
       box-shadow: var(--fm-shadow, 5px 5px 0 #111111);
       overflow: hidden;
     }
-    body.tight .goal-card { box-shadow: none; }
+    body.tight .goal-card { box-shadow: none !important; }
+
+    .goal-empty {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1.5px dashed rgba(113,113,122,0.55);
+      background: rgba(255,255,255,0.88);
+      color: #52525b;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+    }
 
     .goal-head {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .goal-title {
       font-weight: 900;
-      font-size: 1.08rem;
+      font-size: 1.02rem;
       letter-spacing: 0.03em;
       text-transform: uppercase;
       color: var(--goal-accent, var(--fm-accent, #0ea5e9));
@@ -64,7 +90,7 @@
     }
     .goal-count {
       font-weight: 800;
-      font-size: 1.02rem;
+      font-size: 0.96rem;
       color: var(--fm-muted, #52525b);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -74,7 +100,7 @@
     .bar-track {
       position: relative;
       width: 100%;
-      height: var(--goal-bar-h, 26px);
+      height: var(--goal-bar-h, 24px);
       border-radius: 999px;
       background: var(--fm-track-bg, #e4e4e7);
       overflow: hidden;
@@ -94,7 +120,7 @@
     }
     .bar-pct {
       font-weight: 900;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       line-height: 1;
       color: #ffffff;
       padding: 0 10px;
@@ -165,8 +191,16 @@
       box-shadow: 6px 6px 0 var(--goal-accent, #dc2626);
       transform: skewX(-4deg);
     }
+    [data-theme="manga-shonen"] body.tight .goal-card,
+    body.tight[data-theme="manga-shonen"] .goal-card {
+      transform: none;
+    }
     [data-theme="manga-shonen"] .goal-head,
     [data-theme="manga-shonen"] .bar-track { transform: skewX(4deg); }
+    [data-theme="manga-shonen"] body.tight .goal-head,
+    [data-theme="manga-shonen"] body.tight .bar-track,
+    body.tight[data-theme="manga-shonen"] .goal-head,
+    body.tight[data-theme="manga-shonen"] .bar-track { transform: none; }
     [data-theme="manga-shonen"] .goal-count { color: #27272a; }
     [data-theme="manga-shonen"] .bar-track {
       background: #18181b;
@@ -261,19 +295,7 @@
 </head>
 <body>
   <div class="stage">
-    <div id="shell" class="goal-shell">
-      <div class="goal-card">
-        <div class="goal-head">
-          <div id="title" class="goal-title">TARGET LIKES</div>
-          <div id="count" class="goal-count">0 / 10,000 Likes</div>
-        </div>
-        <div id="track" class="bar-track">
-          <div id="fill" class="bar-fill">
-            <span id="pct" class="bar-pct">0%</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <div id="stack" class="goal-stack"></div>
   </div>
 
   <script src="/overlay/shared.js"></script>
@@ -281,13 +303,19 @@
     (function () {
       const FM = window.Forminge;
       const params = new URLSearchParams(window.location.search);
-      if (params.get('tight') === '1' || params.get('embed') === '1') {
+      const tight = params.get('tight') === '1' || params.get('embed') === '1';
+      if (tight) {
         document.body.classList.add('tight');
       }
 
       const pathParts = window.location.pathname.split('/').filter(Boolean);
-      const rawKind = (params.get('kind') || pathParts[pathParts.length - 1] || 'likes').toLowerCase();
+      const lastSeg = (pathParts[pathParts.length - 1] || '').toLowerCase();
+      const rawKind = (params.get('kind') || (lastSeg === 'goals' ? 'all' : lastSeg) || 'all').toLowerCase();
+
       const KIND_MAP = {
+        all: 'all',
+        stack: 'all',
+        combined: 'all',
         likes: 'likes',
         like: 'likes',
         followers: 'followers',
@@ -303,27 +331,26 @@
         viewers: 'viewers',
         viewer: 'viewers',
       };
-      const kind = KIND_MAP[rawKind] || 'likes';
+      const modeKind = KIND_MAP[rawKind] || 'all';
+      const isAll = modeKind === 'all';
+      const STACK_ORDER = ['followers', 'shares', 'subscribers', 'coins', 'viewers'];
 
       const DEFAULTS = {
-        likes: { title: 'TARGET LIKES', target: 10000, unit: 'Likes', accent_color: '#0ea5e9', use_theme_color: false, show_percent: true, bar_height: 26 },
-        followers: { title: 'NEW FOLLOWERS', target: 200, unit: 'Followers', accent_color: '#0d9488', use_theme_color: false, show_percent: true, bar_height: 26 },
-        shares: { title: 'TARGET SHARED', target: 10, unit: 'Shares', accent_color: '#f97316', use_theme_color: false, show_percent: true, bar_height: 26 },
-        subscribers: { title: 'NEW SUBSCRIBERS', target: 100, unit: 'Subscribers', accent_color: '#9333ea', use_theme_color: false, show_percent: true, bar_height: 26 },
-        coins: { title: 'TARGET COINS', target: 100, unit: 'Coins', accent_color: '#eab308', use_theme_color: false, show_percent: true, bar_height: 26 },
-        viewers: { title: 'VIEWER COUNTS', target: 10, unit: 'Viewers', accent_color: '#1d4ed8', use_theme_color: false, show_percent: true, bar_height: 26 },
+        likes: { enabled: true, title: 'TARGET LIKES', target: 10000, unit: 'Likes', accent_color: '#0ea5e9', use_theme_color: false, show_percent: true, bar_height: 26 },
+        followers: { enabled: true, title: 'NEW FOLLOWERS', target: 200, unit: 'Followers', accent_color: '#0d9488', use_theme_color: false, show_percent: true, bar_height: 26 },
+        shares: { enabled: true, title: 'TARGET SHARED', target: 10, unit: 'Shares', accent_color: '#f97316', use_theme_color: false, show_percent: true, bar_height: 26 },
+        subscribers: { enabled: true, title: 'NEW SUBSCRIBERS', target: 100, unit: 'Subscribers', accent_color: '#9333ea', use_theme_color: false, show_percent: true, bar_height: 26 },
+        coins: { enabled: true, title: 'TARGET COINS', target: 100, unit: 'Coins', accent_color: '#eab308', use_theme_color: false, show_percent: true, bar_height: 26 },
+        viewers: { enabled: true, title: 'VIEWER COUNTS', target: 10, unit: 'Viewers', accent_color: '#1d4ed8', use_theme_color: false, show_percent: true, bar_height: 26 },
       };
 
       let lastConfig = null;
       let lastState = null;
-      let lastCurrent = -1;
-      let bumpTimer = null;
-
-      const shellEl = document.getElementById('shell');
-      const titleEl = document.getElementById('title');
-      const countEl = document.getElementById('count');
-      const fillEl = document.getElementById('fill');
-      const pctEl = document.getElementById('pct');
+      const lastCurrents = {};
+      const bumpTimers = {};
+      const nodeMap = {};
+      const stackEl = document.getElementById('stack');
+      let lastReportedH = -1;
 
       function hexIsBright(hex) {
         const clean = String(hex || '').replace('#', '').trim();
@@ -334,7 +361,7 @@
         return (r * 299 + g * 587 + b * 114) / 1000 > 180;
       }
 
-      function readCurrent(st) {
+      function readCurrent(kind, st) {
         if (!st) return 0;
         const c = st.counters || {};
         switch (kind) {
@@ -348,50 +375,152 @@
         }
       }
 
+      function reportHeight(force) {
+        if (!tight) return;
+        const rect = stackEl.getBoundingClientRect();
+        const h = Math.ceil(rect.height);
+        if (h > 0 && (force || Math.abs(h - lastReportedH) >= 1)) {
+          lastReportedH = h;
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              source: 'forminge-overlay',
+              widget: isAll ? 'goals' : ('goal_' + modeKind),
+              h,
+            }, '*');
+          }
+        }
+      }
+
+      function ensureCard(kind) {
+        if (nodeMap[kind]) return nodeMap[kind];
+        const shell = document.createElement('div');
+        shell.className = 'goal-shell';
+        shell.dataset.kind = kind;
+
+        const card = document.createElement('div');
+        card.className = 'goal-card';
+
+        const head = document.createElement('div');
+        head.className = 'goal-head';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'goal-title';
+
+        const countEl = document.createElement('div');
+        countEl.className = 'goal-count';
+
+        head.appendChild(titleEl);
+        head.appendChild(countEl);
+
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+
+        const fillEl = document.createElement('div');
+        fillEl.className = 'bar-fill';
+
+        const pctEl = document.createElement('span');
+        pctEl.className = 'bar-pct';
+
+        fillEl.appendChild(pctEl);
+        track.appendChild(fillEl);
+        card.appendChild(head);
+        card.appendChild(track);
+        shell.appendChild(card);
+
+        nodeMap[kind] = { shell, card, titleEl, countEl, fillEl, pctEl };
+        return nodeMap[kind];
+      }
+
+      function getEmptyEl() {
+        let el = document.getElementById('goals-empty');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'goals-empty';
+          el.className = 'goal-empty';
+          el.textContent = 'Goals nonaktif — aktifkan minimal 1 goal di Canvas Overlay.';
+        }
+        return el;
+      }
+
+      function activeKinds() {
+        if (!isAll) return [modeKind];
+        const g = (lastConfig && lastConfig.goals) || {};
+        return STACK_ORDER.filter((k) => {
+          const item = g[k];
+          return !item || item.enabled !== false;
+        });
+      }
+
       function render() {
         const theme = FM.resolveTheme(lastConfig, 'goals');
         FM.applyThemeVars(theme);
 
-        const cfg = (lastConfig && lastConfig.goals && lastConfig.goals[kind]) || DEFAULTS[kind];
-        const target = Math.max(1, Number(cfg.target || DEFAULTS[kind].target));
-        const current = Math.max(0, readCurrent(lastState));
-        const ratio = Math.min(1, current / target);
-        const pct = Math.min(100, Math.floor((current / target) * 100));
+        const kinds = activeKinds();
+        stackEl.innerHTML = '';
 
-        const useTheme = Boolean(cfg.use_theme_color);
-        const accent = useTheme ? theme.accent : (cfg.accent_color || DEFAULTS[kind].accent_color);
-        const barBg = useTheme ? theme.barGradient : accent;
-        const barH = Math.max(14, Math.min(48, Number(cfg.bar_height || 26)));
-
-        document.documentElement.style.setProperty('--goal-accent', accent);
-        document.documentElement.style.setProperty('--goal-bar-bg', barBg);
-        document.documentElement.style.setProperty('--goal-bar-h', barH + 'px');
-
-        titleEl.textContent = String(cfg.title || DEFAULTS[kind].title);
-        countEl.textContent = `${FM.formatNumber(current)} / ${FM.formatNumber(target)} ${cfg.unit || DEFAULTS[kind].unit}`;
-        fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
-
-        const showPct = cfg.show_percent !== false && current > 0;
-        if (showPct) {
-          pctEl.style.display = 'inline-block';
-          pctEl.textContent = `${pct}%`;
-          pctEl.className = 'bar-pct';
-          if (ratio < 0.14) {
-            pctEl.classList.add('outside');
-          } else if (!useTheme && hexIsBright(accent)) {
-            pctEl.classList.add('dark-text');
+        if (kinds.length === 0) {
+          if (tight) {
+            stackEl.appendChild(getEmptyEl());
           }
-        } else {
-          pctEl.style.display = 'none';
+          requestAnimationFrame(() => reportHeight(true));
+          return;
         }
 
-        if (lastCurrent >= 0 && current > lastCurrent) {
-          shellEl.classList.add('bump');
-          clearTimeout(bumpTimer);
-          bumpTimer = setTimeout(() => shellEl.classList.remove('bump'), 200);
+        for (const kind of kinds) {
+          const cfg = (lastConfig && lastConfig.goals && lastConfig.goals[kind]) || DEFAULTS[kind];
+          const target = Math.max(1, Number(cfg.target || DEFAULTS[kind].target));
+          const current = Math.max(0, readCurrent(kind, lastState));
+          const ratio = Math.min(1, current / target);
+          const pct = Math.min(100, Math.floor((current / target) * 100));
+
+          const useTheme = Boolean(cfg.use_theme_color);
+          const accent = useTheme ? theme.accent : (cfg.accent_color || DEFAULTS[kind].accent_color);
+          const barBg = useTheme ? theme.barGradient : accent;
+          const barH = Math.max(14, Math.min(48, Number(cfg.bar_height || 26)));
+
+          const n = ensureCard(kind);
+          n.shell.style.setProperty('--goal-accent', accent);
+          n.shell.style.setProperty('--goal-bar-bg', barBg);
+          n.shell.style.setProperty('--goal-bar-h', barH + 'px');
+          n.titleEl.textContent = String(cfg.title || DEFAULTS[kind].title);
+          n.countEl.textContent = `${FM.formatNumber(current)} / ${FM.formatNumber(target)} ${cfg.unit || DEFAULTS[kind].unit}`;
+          n.fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
+
+          const showPct = cfg.show_percent !== false && current > 0;
+          if (showPct) {
+            n.pctEl.style.display = 'inline-block';
+            n.pctEl.textContent = `${pct}%`;
+            n.pctEl.className = 'bar-pct';
+            if (ratio < 0.14) {
+              n.pctEl.classList.add('outside');
+            } else if (!useTheme && hexIsBright(accent)) {
+              n.pctEl.classList.add('dark-text');
+            }
+          } else {
+            n.pctEl.style.display = 'none';
+          }
+
+          if (typeof lastCurrents[kind] === 'number' && current > lastCurrents[kind]) {
+            n.shell.classList.add('bump');
+            clearTimeout(bumpTimers[kind]);
+            bumpTimers[kind] = setTimeout(() => n.shell.classList.remove('bump'), 200);
+          }
+          lastCurrents[kind] = current;
+
+          stackEl.appendChild(n.shell);
         }
-        lastCurrent = current;
+
+        requestAnimationFrame(() => reportHeight(false));
       }
+
+      if (tight && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => reportHeight(false)).observe(stackEl);
+      }
+      if (tight && document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => reportHeight(true)).catch(() => {});
+      }
+
+      render();
 
       FM.connectWS({
         onMessage(type, data) {
