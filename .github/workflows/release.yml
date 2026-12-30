@@ -38,22 +38,6 @@ jobs:
       - name: Build Slint pure Rust desktop app (zero WebView2)
         run: cargo build --release -p forminge-desktop
 
-      - name: Download & verify official yt-dlp.exe for offline music
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path "target\release" | Out-Null
-          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
-          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile "target\release\yt-dlp.exe"
-          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile "$env:TEMP\ytdlp-sums.txt"
-          $line = Get-Content "$env:TEMP\ytdlp-sums.txt" | Where-Object { $_ -match '[\s\*]yt-dlp\.exe$' } | Select-Object -First 1
-          if (-not $line) { throw "yt-dlp.exe entry not found in SHA2-256SUMS" }
-          $expected = ($line -split '\s+')[0].Trim().ToLower()
-          $actual = (Get-FileHash -Path "target\release\yt-dlp.exe" -Algorithm SHA256).Hash.ToLower()
-          if ($expected.Length -ne 64 -or $actual -ne $expected) {
-            throw "yt-dlp.exe SHA-256 mismatch! expected=$expected actual=$actual"
-          }
-          Write-Host "Verified official yt-dlp.exe (sha256=$actual)"
-
       - name: Ensure NSIS is installed
         shell: pwsh
         run: |
@@ -106,28 +90,11 @@ jobs:
           npm install --no-audit --no-fund
           npm install --no-save @tauri-apps/cli@^2
 
-      - name: Download & verify official yt-dlp.exe for offline music
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path "src-tauri\resources" | Out-Null
-          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
-          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile "src-tauri\resources\yt-dlp.exe"
-          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile "$env:TEMP\ytdlp-sums.txt"
-          $line = Get-Content "$env:TEMP\ytdlp-sums.txt" | Where-Object { $_ -match '[\s\*]yt-dlp\.exe$' } | Select-Object -First 1
-          if (-not $line) { throw "yt-dlp.exe entry not found in SHA2-256SUMS" }
-          $expected = ($line -split '\s+')[0].Trim().ToLower()
-          $actual = (Get-FileHash -Path "src-tauri\resources\yt-dlp.exe" -Algorithm SHA256).Hash.ToLower()
-          if ($expected.Length -ne 64 -or $actual -ne $expected) {
-            throw "yt-dlp.exe SHA-256 mismatch! expected=$expected actual=$actual"
-          }
-          Set-Content -Path "src-tauri\tauri.bundle-ytdlp.json" -Value '{"bundle":{"resources":["resources/yt-dlp.exe"]}}' -Encoding utf8
-          Write-Host "Verified official yt-dlp.exe (sha256=$actual)"
-
       - name: Build Tauri v2 WebView2 Windows NSIS installer
         shell: pwsh
         run: |
           $ver = "${{ needs.meta.outputs.version }}"
-          npx tauri build --bundles nsis --config src-tauri\tauri.bundle-ytdlp.json
+          npx tauri build --bundles nsis
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $found = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $found) { throw "No NSIS setup exe produced by Tauri" }
@@ -175,9 +142,10 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **Kartu Bubble Chat PiP 100% Solid (Tidak Transparan) & Kontras Nama Role**: Seluruh 10 tema di WebView2 (`PipLogPage.tsx`) dan Slint memakai warna kartu bubble solid opaque; gradien tint role ditumpuk di atas dasar solid sehingga wallpaper/game tidak menembus kartu, dan warna teks nama role di tema terang dipertegas (mis. `TEMAN` → `#0e7490`) agar selalu terbaca jelas. Area di luar/sela bubble tetap transparan penuh.
-            - *Termasuk seluruh pembaruan `v1.4.5–v1.4.6`:* Fix transparansi `#root` (`html.pip-log-view`), shadow bubble chat PiP dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi Canvas kelipatan `1 px`, fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
-            - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode** dan membundel `yt-dlp.exe` (PyInstaller), sehingga Windows Defender/SmartScreen tetap mungkin memberi peringatan — cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**; edisi WebView2 tetap dibatasi overhead Chromium (`msedgewebview2.exe`).
+            - **Installer Jauh Lebih Ringan (Ala Aeri)**: `yt-dlp.exe` (`~22.6 MB`) tidak lagi dibundel di dalam installer; kini otomatis diunduh saat fitur musik pertama kali dipakai (verifikasi resmi **`SHA2-256SUMS`** GitHub) ke `%APPDATA%\FormingeOverlay\bin\` dan **auto-refresh mingguan di latar belakang**.
+            - **Kompresi & Optimasi Binary**: NSIS Slint beralih ke `SetCompressor /SOLID lzma` (serta otomatis membersihkan sisa `yt-dlp.exe` lama di folder instalasi saat upgrade), dan kedua profil release Cargo memakai `opt-level = 3`, `lto = "fat"`, `strip = true`.
+            - *Termasuk seluruh pembaruan `v1.4.5–v1.4.7`:* Kartu bubble chat PiP solid opaque & kontras nama role, fix transparansi `#root`, shadow bubble dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas, Resolusi 1 px, dan rantai fallback 4 tahap `yt-dlp` anti-403.
+            - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode**, namun tidak lagi membundel binary PyInstaller `yt-dlp.exe` sehingga lebih bersih dari false-positive. Cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**.
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
           prerelease: false

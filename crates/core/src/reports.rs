@@ -347,15 +347,16 @@ mod tests {
     #[test]
     fn accrues_live_duration_preserving_subsecond_remainder() {
         let mut store = ReportsStore::default();
+        let today = today_key();
         let t0 = Instant::now();
         store.set_live_tracking(true, t0);
         let t1 = t0 + std::time::Duration::from_millis(2600);
-        assert_eq!(store.accrue_live_duration_at(t1, "2026-12-29"), 2);
+        assert_eq!(store.accrue_live_duration_at(t1, &today), 2);
         let t2 = t0 + std::time::Duration::from_millis(3200);
-        assert_eq!(store.accrue_live_duration_at(t2, "2026-12-29"), 1);
-        assert_eq!(store.days.get("2026-12-29").unwrap().live_duration_secs, 3);
+        assert_eq!(store.accrue_live_duration_at(t2, &today), 1);
+        assert_eq!(store.days.get(&today).unwrap().live_duration_secs, 3);
         store.set_live_tracking(false, t0 + std::time::Duration::from_millis(5200));
-        assert_eq!(store.days.get("2026-12-29").unwrap().live_duration_secs, 5);
+        assert_eq!(store.days.get(&today).unwrap().live_duration_secs, 5);
         assert!(!store.is_live_tracking());
     }
 }

@@ -81,8 +81,8 @@ export component MusicPage inherits VerticalLayout {
         }
         Text {
             text: Bridge.is-en
-                ? "Audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). External Aeri auto-syncs with priority when open. Pick a headset above & click Save for private listening (do not capture that device in OBS/TikTok Live Studio)."
-                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Pilih headset di atas lalu klik Simpan untuk dengar privat (jangan tangkap perangkat itu di OBS/TikTok Live Studio).";
+                ? "Audio plays directly inside Forminge (official yt-dlp is auto-downloaded & SHA-256 verified on first play, then refreshed weekly). External Aeri auto-syncs with priority when open. Pick a headset above & click Save for private listening."
+                : "Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp resmi otomatis diunduh & cek SHA-256 saat pertama dipakai, lalu auto-refresh mingguan). Pilih headset di atas lalu klik Simpan untuk dengar privat.";
             font-size: 10.5px; color: Palette.muted; wrap: word-wrap;
         }
         if Bridge.music-error != "" : Text {

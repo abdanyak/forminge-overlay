@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.4.7"
+  !define VERSION "1.4.8"
 !endif
 
 Name "Forminge Overlay v${VERSION}"
@@ -9,7 +9,7 @@ OutFile "Forminge.Overlay_${VERSION}_x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Forminge Overlay"
 InstallDirRegKey HKCU "Software\FormingeOverlay" "InstallDir"
 RequestExecutionLevel user
-SetCompressor zlib
+SetCompressor /SOLID lzma
 
 VIProductVersion "${VERSION}.0"
 VIFileVersion "${VERSION}.0"
@@ -42,8 +42,9 @@ Section "Install"
   Sleep 400
 
   SetOutPath "$INSTDIR"
+  ; Clean up stale bundled yt-dlp.exe from pre-v1.4.8 installs (now fetched on demand into %APPDATA%\FormingeOverlay\bin\)
+  Delete "$INSTDIR\yt-dlp.exe"
   File "..\target\release\FormingeOverlay.exe"
-  File "..\target\release\yt-dlp.exe"
   File "..\src-tauri\icons\icon.ico"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"

@@ -19,16 +19,18 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.7 — Kartu Bubble Chat PiP Solid (Tidak Transparan) & Kontras Nama Role
+## v1.4.8 — Installer Ringan Ala Aeri (`yt-dlp` Auto-Download + SHA-256 & LZMA/Strip)
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.7_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), colorkey PiP `0%` & bundled `yt-dlp.exe` |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.7_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, zoom, flags RAM rendah & bundled `yt-dlp.exe` |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.8_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.8_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, solid card, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.7`:**
-- **Kartu Bubble Chat PiP 100% Solid (Tidak Tembus Pandang)**: Sebelumnya pada edisi WebView2 ([`PipLogPage.tsx`](src/pages/PipLogPage.tsx)), gradien role memakai `tint` ber-alpha `0.12–0.22` langsung di sisi kiri (`linear-gradient(135deg, ${tint}, ${theme.bubbleBg})`) dan warna dasar `bubbleBg` masih semi-transparan (`0.58–0.94`), sehingga warna layar/wallpaper biru ikut menembus kartu dan membuat nama penonton (seperti **`AFIX`**) sulit dibaca. Kini seluruh 10 tema memakai warna hex **solid 100% opaque**, gradien tint ditumpuk **di atas** warna dasar solid (`linear-gradient(135deg, ${tint}, transparent), ${theme.bubbleBg}`), dan warna nama role di tema terang dipertegas kontrasnya (mis. `TEMAN` → `#0e7490`). Edisi Slint ([`crates/desktop/src/main.rs`](crates/desktop/src/main.rs)) juga disetel solid opaque untuk semua kartu bubble, sementara area di luar/sela bubble tetap transparan penuh.
-- *Termasuk seluruh pembaruan `v1.4.5–v1.4.6`:* Fix transparansi `#root` (`html.pip-log-view`), shadow bubble chat PiP dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi Canvas kelipatan `1 px`, fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
+**Pembaruan `v1.4.8`:**
+- **Installer Jauh Lebih Kecil (Ala Aeri)**: `yt-dlp.exe` (`~22.6 MB`) tidak lagi dibundel di dalam installer Windows. Kini otomatis diunduh dari rilis resmi GitHub saat fitur musik pertama kali dipakai (dengan verifikasi ketat **`SHA2-256SUMS`**) ke `%APPDATA%\FormingeOverlay\bin\`, dan **auto-refresh mingguan di latar belakang** ([`music_player.rs`](crates/core/src/music_player.rs)).
+- **Optimasi Kompresi & Binary**: Installer NSIS Slint beralih dari `zlib` ke **`SetCompressor /SOLID lzma`** (dan otomatis membersihkan sisa `yt-dlp.exe` lama di folder instalasi saat upgrade), sementara kedua profil release Cargo memakai `opt-level = 3`, `lto = "fat"`, dan **`strip = true`**.
+- **Bonus Keamanan & Freshness**: Mengurangi false-positive Windows Defender karena installer tidak lagi memuat binary PyInstaller `yt-dlp.exe`, serta selalu memakai rilis `yt-dlp` terbaru untuk menekan error 403 YouTube.
+- *Termasuk seluruh pembaruan `v1.4.5–v1.4.7`:* Kartu bubble chat PiP 100% solid & kontras nama role, fix transparansi `#root`, shadow bubble dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi `1 px`, fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

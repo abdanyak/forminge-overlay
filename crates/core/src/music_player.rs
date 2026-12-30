@@ -1,6 +1,8 @@
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, SystemTime};
 
 #[derive(Debug, Clone, Default)]
 pub struct BuiltinPlayerSnapshot {
@@ -217,6 +219,7 @@ impl MusicPlayerHandle {
         let ytdlp_bin = match detect_ytdlp(&self.data_dir) {
             Some(p) => {
                 self.set_ytdlp_status(true, "ready", None);
+                maybe_spawn_ytdlp_refresh(http_client.clone(), self.data_dir.clone(), &p);
                 p
             }
             None => {
@@ -340,18 +343,111 @@ pub fn detect_ytdlp(data_dir: &Path) -> Option<PathBuf> {
     None
 }
 
-pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result<PathBuf, String> {
-    let url = if cfg!(windows) {
-        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+const YTDLP_RELEASE_BASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
+const YTDLP_REFRESH_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
+static YTDLP_REFRESHING: AtomicBool = AtomicBool::new(false);
+static YTDLP_DOWNLOAD_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+pub fn ytdlp_asset_name() -> &'static str {
+    if cfg!(windows) {
+        "yt-dlp.exe"
     } else if cfg!(target_os = "macos") {
-        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
+        "yt-dlp_macos"
     } else {
-        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+        "yt-dlp_linux"
+    }
+}
+
+pub fn parse_sha256_sum_for_asset(sums_text: &str, asset_name: &str) -> Option<String> {
+    for raw in sums_text.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let digest = parts.next()?;
+        let file = parts.next()?.trim_start_matches('*');
+        if file == asset_name
+            && digest.len() == 64
+            && digest.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Some(digest.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+pub fn verify_sha256_digest(bytes: &[u8], expected_hex: &str) -> bool {
+    let expected = expected_hex.trim().to_ascii_lowercase();
+    if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let actual = format!("{:x}", hasher.finalize());
+    actual == expected
+}
+
+pub fn ytdlp_is_stale(path: &Path, max_age: Duration) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
     };
+    let Ok(modified) = meta.modified() else {
+        return false;
+    };
+    SystemTime::now()
+        .duration_since(modified)
+        .map(|age| age >= max_age)
+        .unwrap_or(false)
+}
+
+fn maybe_spawn_ytdlp_refresh(client: reqwest::Client, data_dir: PathBuf, active_bin: &Path) {
+    if !ytdlp_is_stale(active_bin, YTDLP_REFRESH_MAX_AGE) {
+        return;
+    }
+    if YTDLP_REFRESHING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    tracing::info!("yt-dlp at {} is >= 7 days old; refreshing in background...", active_bin.display());
+    tokio::spawn(async move {
+        match download_ytdlp(&client, &data_dir).await {
+            Ok(p) => tracing::info!("Background yt-dlp refresh succeeded: {}", p.display()),
+            Err(e) => tracing::warn!("Background yt-dlp refresh skipped: {e}"),
+        }
+        YTDLP_REFRESHING.store(false, Ordering::Release);
+    });
+}
+
+pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result<PathBuf, String> {
+    let _guard = YTDLP_DOWNLOAD_LOCK
+        .get_or_init(|| tokio::sync::Mutex::new(()))
+        .lock()
+        .await;
+
+    let asset = ytdlp_asset_name();
+    let sums_url = format!("{YTDLP_RELEASE_BASE}/SHA2-256SUMS");
+    let url = format!("{YTDLP_RELEASE_BASE}/{asset}");
+
+    tracing::info!("Fetching official yt-dlp SHA2-256SUMS from {sums_url}");
+    let sums_resp = client
+        .get(&sums_url)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| format!("Gagal mengunduh checksum yt-dlp: {e}"))?;
+    if !sums_resp.status().is_success() {
+        return Err(format!("Unduhan SHA2-256SUMS gagal (HTTP {})", sums_resp.status()));
+    }
+    let sums_text = sums_resp
+        .text()
+        .await
+        .map_err(|e| format!("Gagal membaca SHA2-256SUMS: {e}"))?;
+    let expected_sha = parse_sha256_sum_for_asset(&sums_text, asset)
+        .ok_or_else(|| format!("Checksum resmi untuk {asset} tidak ditemukan di SHA2-256SUMS."))?;
 
     tracing::info!("Downloading yt-dlp binary from {url}");
     let resp = client
-        .get(url)
+        .get(&url)
         .timeout(Duration::from_secs(120))
         .send()
         .await
@@ -365,6 +461,9 @@ pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result
         .map_err(|e| format!("Gagal membaca binary yt-dlp: {e}"))?;
     if bytes.len() < 1_000_000 {
         return Err("File yt-dlp tidak lengkap / terlalu kecil.".to_string());
+    }
+    if !verify_sha256_digest(&bytes, &expected_sha) {
+        return Err("Verifikasi SHA-256 yt-dlp gagal (file tidak cocok dengan rilis resmi).".to_string());
     }
 
     let dir = ytdlp_bin_dir(data_dir);
@@ -381,8 +480,11 @@ pub async fn download_ytdlp(client: &reqwest::Client, data_dir: &Path) -> Result
             let _ = std::fs::set_permissions(&tmp, perms);
         }
     }
-    std::fs::rename(&tmp, &target).map_err(|e| format!("Gagal memindahkan yt-dlp: {e}"))?;
-    tracing::info!("yt-dlp ready at {}", target.display());
+    if let Err(e) = std::fs::rename(&tmp, &target) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("Gagal memindahkan yt-dlp: {e}"));
+    }
+    tracing::info!("Verified yt-dlp ready at {} (sha256={expected_sha})", target.display());
     Ok(target)
 }
 
@@ -1058,5 +1160,45 @@ mod tests {
         std::fs::write(&empty, b"").unwrap();
         let res2 = SymphoniaAudioSource::open(&empty);
         assert!(res2.is_err());
+    }
+
+    #[test]
+    fn parses_ytdlp_sha256_sums_strictly() {
+        let sample = "\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp.exe.zip
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *yt-dlp.exe
+CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC  yt-dlp_linux
+short  yt-dlp_macos
+";
+        assert_eq!(
+            parse_sha256_sum_for_asset(sample, "yt-dlp.exe").as_deref(),
+            Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+        );
+        assert_eq!(
+            parse_sha256_sum_for_asset(sample, "yt-dlp_linux").as_deref(),
+            Some("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")
+        );
+        assert_eq!(parse_sha256_sum_for_asset(sample, "yt-dlp_macos"), None);
+        assert_eq!(parse_sha256_sum_for_asset(sample, "yt-dlp"), None);
+    }
+
+    #[test]
+    fn verifies_ytdlp_sha256_digest() {
+        // SHA-256("abc")
+        let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(verify_sha256_digest(b"abc", expected));
+        assert!(verify_sha256_digest(b"abc", &expected.to_uppercase()));
+        assert!(!verify_sha256_digest(b"abd", expected));
+        assert!(!verify_sha256_digest(b"abc", "not-a-hash"));
+    }
+
+    #[test]
+    fn ytdlp_staleness_check_works_for_fresh_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("yt-dlp");
+        std::fs::write(&file, b"binary").unwrap();
+        assert!(!ytdlp_is_stale(&file, YTDLP_REFRESH_MAX_AGE));
+        assert!(ytdlp_is_stale(&file, Duration::ZERO));
+        assert!(!ytdlp_is_stale(&dir.path().join("missing"), Duration::ZERO));
     }
 }

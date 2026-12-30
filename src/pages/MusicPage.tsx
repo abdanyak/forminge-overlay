@@ -339,8 +339,8 @@ export function MusicPage({ lang, config, music, onSaveConfig, notify }: Props) 
         </div>
         <div style={{ fontSize: 11.5, color: '#52525b', lineHeight: 1.4 }}>
           {en
-            ? 'Built-in audio plays directly inside Forminge (yt-dlp is bundled in the Windows installer). When external Aeri is open, it auto-syncs and gets priority. "Web Backup" is only an optional fallback if yt-dlp is blocked.'
-            : 'Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp sudah termasuk di installer Windows). Jika Aeri asli terbuka, otomatis sinkron & diberi prioritas penuh. "Cadangan Web" hanya opsi cadangan jika yt-dlp diblokir.'}
+            ? 'Built-in audio plays directly inside Forminge (official yt-dlp is auto-downloaded & SHA-256 verified on first play, then refreshed weekly). When external Aeri is open, it auto-syncs and gets priority. "Web Backup" is only an optional fallback if yt-dlp is blocked.'
+            : 'Musik langsung diputar di Forminge tanpa perlu buka Aeri (yt-dlp resmi otomatis diunduh & cek SHA-256 saat pertama dipakai, lalu auto-refresh mingguan). Jika Aeri asli terbuka, otomatis sinkron & diberi prioritas penuh. "Cadangan Web" hanya opsi cadangan jika yt-dlp diblokir.'}
         </div>
 
         {showWebPlayer && (
