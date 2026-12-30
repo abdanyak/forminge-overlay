@@ -113,6 +113,20 @@ export struct ReportDayBarData {
     has-activity: bool,
 }
 
+export struct GoalCardData {
+    key: string,
+    label: string,
+    title: string,
+    count-text: string,
+    pct-text: string,
+    ratio: float,
+    accent: color,
+    show-pct: bool,
+    bar-h: int,
+    url: string,
+    use-theme: bool,
+}
+
 export global Palette {
     out property <color> bg: #F5F5F7;
     out property <color> surface: #FFFFFF;

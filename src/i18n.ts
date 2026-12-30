@@ -4,7 +4,7 @@ const dict = {
   id: {
     nav_dashboard: 'Ringkasan',
     nav_themes: 'Tema Overlay',
-    nav_likes: 'Like Counter',
+    nav_likes: 'Goals',
     nav_alerts: 'Live Alerts',
     nav_gifters: 'Record Gifter',
     nav_avatar: 'Reactive Avatar',
@@ -71,8 +71,8 @@ const dict = {
     recent_feed_empty: 'Belum ada event. Sambungkan live atau tekan tombol Tes Cepat.',
     reset_counters: 'Reset Counter',
 
-    likes_title: 'TikTok Like Counter',
-    likes_desc: 'Atur target like, tampilan bar, warna, dan pratinjau langsung.',
+    likes_title: 'Goals Overlay',
+    likes_desc: '6 kartu target live (Likes, Followers, Shares, Subscribers, Coins, Viewers) dengan gaya tema aktif + Like Counter klasik.',
     likes_goal: 'Target Like',
     likes_heading: 'Judul Overlay',
     likes_show_bar: 'Tampilkan progress bar target',
@@ -288,7 +288,7 @@ const dict = {
   en: {
     nav_dashboard: 'Overview',
     nav_themes: 'Overlay Themes',
-    nav_likes: 'Like Counter',
+    nav_likes: 'Goals',
     nav_alerts: 'Live Alerts',
     nav_gifters: 'Gifter Records',
     nav_avatar: 'Reactive Avatar',
@@ -355,8 +355,8 @@ const dict = {
     recent_feed_empty: 'No events yet. Connect a stream or hit a Quick Test button.',
     reset_counters: 'Reset Counters',
 
-    likes_title: 'TikTok Like Counter',
-    likes_desc: 'Customize like goal, progress bar, colors, and live preview.',
+    likes_title: 'Goals Overlay',
+    likes_desc: '6 live goal cards (Likes, Followers, Shares, Subscribers, Coins, Viewers) styled with your active theme + Classic Like Counter.',
     likes_goal: 'Like Goal',
     likes_heading: 'Overlay Title',
     likes_show_bar: 'Show goal progress bar',

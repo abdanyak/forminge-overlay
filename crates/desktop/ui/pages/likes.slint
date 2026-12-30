@@ -1,6 +1,150 @@
 import { Palette } from "../theme.slint";
 import { Bridge } from "../bridge.slint";
+import { GoalCardData } from "../theme.slint";
 import { Card, PageHeader, SectionTitle, FieldLabel, PrimaryBtn, SecondaryBtn, DangerBtn, ModernInput, ModernSlider, ToggleSwitch, CheckerStage } from "../components.slint";
+
+component GoalTile inherits Card {
+    in property <GoalCardData> item;
+    in property <bool> selected: false;
+
+    border-color: root.selected ? Palette.ink : Palette.border;
+    border-width: root.selected ? 2px : 1px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        Text {
+            text: root.item.label;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: Palette.ink;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            height: 20px;
+            border-radius: 999px;
+            background: Palette.surface-hover;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: Bridge.goal-theme-id;
+                    font-size: 10px;
+                    font-weight: 700;
+                    color: Palette.muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    CheckerStage {
+        height: 92px;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Palette.border;
+
+        Rectangle {
+            x: 12px;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - 24px;
+            height: 68px;
+            border-radius: Bridge.goal-theme-id == "transparent-minimal" ? 0px : Bridge.goal-theme-radius;
+            background: Bridge.goal-theme-id == "transparent-minimal" ? transparent : Bridge.goal-theme-card-bg;
+            border-width: Bridge.goal-theme-id == "transparent-minimal" ? 0px : 2px;
+            border-color: root.item.use-theme ? Bridge.goal-theme-accent : Bridge.goal-theme-border;
+
+            VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 9px;
+                padding-bottom: 10px;
+                spacing: 7px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: 8px;
+                    Text {
+                        text: root.item.title;
+                        font-size: 12.5px;
+                        font-weight: 900;
+                        color: root.item.use-theme ? Bridge.goal-theme-accent : root.item.accent;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.item.count-text;
+                        font-size: 11.5px;
+                        font-weight: 800;
+                        color: Bridge.goal-theme-id == "transparent-minimal" ? #111111 : Bridge.goal-theme-count;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Rectangle {
+                    height: clamp(root.item.bar-h * 1px, 14px, 30px);
+                    border-radius: (Bridge.goal-theme-id == "eva-mecha" || Bridge.goal-theme-id == "neon-cyber") ? 2px : self.height / 2;
+                    background: Bridge.goal-theme-track;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0;
+                        y: 0;
+                        height: parent.height;
+                        width: parent.width * clamp(root.item.ratio, 0.0, 1.0);
+                        border-radius: parent.border-radius;
+                        background: root.item.use-theme ? Bridge.goal-theme-accent : root.item.accent;
+
+                        if root.item.show-pct && root.item.ratio >= 0.14 : Text {
+                            text: root.item.pct-text;
+                            font-size: 11px;
+                            font-weight: 900;
+                            color: #FFFFFF;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                            x: 0;
+                            width: max(0px, parent.width - 8px);
+                        }
+                    }
+
+                    if root.item.show-pct && root.item.ratio > 0.0 && root.item.ratio < 0.14 : Text {
+                        text: root.item.pct-text;
+                        font-size: 10.5px;
+                        font-weight: 900;
+                        color: Bridge.goal-theme-id == "transparent-minimal" ? #111111 : Bridge.goal-theme-count;
+                        x: parent.width * clamp(root.item.ratio, 0.0, 1.0) + 6px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 6px;
+        Text {
+            text: "Overlay";
+            font-size: 11px;
+            font-weight: 600;
+            color: Palette.muted;
+            vertical-alignment: center;
+        }
+        ModernInput {
+            horizontal-stretch: 1;
+            text: root.item.url;
+            read-only: true;
+        }
+        SecondaryBtn {
+            height: 30px;
+            text: Bridge.is-en ? "Copy" : "Salin";
+            clicked => { Bridge.copy-text(root.item.url, root.item.label); }
+        }
+        PrimaryBtn {
+            height: 30px;
+            text: root.selected ? (Bridge.is-en ? "Close" : "Tutup") : "Customize";
+            clicked => { Bridge.goal-select(root.selected ? "" : root.item.key); }
+        }
+    }
+}
 
 export component LikesPage inherits VerticalLayout {
     spacing: 16px;
@@ -8,136 +152,169 @@ export component LikesPage inherits VerticalLayout {
     alignment: start;
 
     PageHeader {
-        title: "Like Counter";
+        title: "Goals";
         subtitle: Bridge.is-en
-            ? "Real-time TikTok tap/like counter with top-anchored Top N leaderboard that grows downward."
-            : "Counter tap/like real-time dengan leaderboard Top N yang terkunci di atas dan memanjang ke bawah.";
+            ? "6 live goal cards (Likes, Followers, Shares, Subscribers, Coins, Viewers) styled with your active theme + Classic Like Counter."
+            : "6 kartu target live (Likes, Followers, Shares, Subscribers, Coins, Viewers) sesuai tema aktif + Like Counter klasik.";
     }
 
+    // 2x3 Goals Grid
+    if Bridge.goal-cards.length >= 2 : HorizontalLayout {
+        spacing: 14px;
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[0]; selected: Bridge.goal-sel-key == Bridge.goal-cards[0].key; }
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[1]; selected: Bridge.goal-sel-key == Bridge.goal-cards[1].key; }
+    }
+    if Bridge.goal-cards.length >= 4 : HorizontalLayout {
+        spacing: 14px;
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[2]; selected: Bridge.goal-sel-key == Bridge.goal-cards[2].key; }
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[3]; selected: Bridge.goal-sel-key == Bridge.goal-cards[3].key; }
+    }
+    if Bridge.goal-cards.length >= 6 : HorizontalLayout {
+        spacing: 14px;
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[4]; selected: Bridge.goal-sel-key == Bridge.goal-cards[4].key; }
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[5]; selected: Bridge.goal-sel-key == Bridge.goal-cards[5].key; }
+    }
+
+    // Inline Customize Card for Selected Goal
+    if Bridge.goal-sel-key != "" : Card {
+        HorizontalLayout {
+            alignment: space-between;
+            SectionTitle { text: "Customize • " + Bridge.goal-sel-label; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                SecondaryBtn { text: Bridge.is-en ? "Close" : "Tutup"; clicked => { Bridge.goal-select(""); } }
+                PrimaryBtn { text: Bridge.is-en ? "Save Goal" : "Simpan Goal"; clicked => { Bridge.goal-save(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: Bridge.is-en ? "Title" : "Judul"; } ModernInput { text <=> Bridge.goal-sel-title; } }
+            VerticalLayout { spacing: 4px; width: 130px; FieldLabel { text: "Target"; } ModernInput { text <=> Bridge.goal-sel-target; } }
+            VerticalLayout { spacing: 4px; width: 130px; FieldLabel { text: "Unit"; } ModernInput { text <=> Bridge.goal-sel-unit; } }
+            VerticalLayout { spacing: 4px; width: 120px; FieldLabel { text: Bridge.is-en ? "Accent" : "Aksen"; } ModernInput { text <=> Bridge.goal-sel-accent; } }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 4px; width: 190px;
+                FieldLabel { text: (Bridge.is-en ? "Bar Height: " : "Tinggi Bar: ") + Bridge.goal-sel-bar-h + "px"; }
+                ModernSlider { minimum: 14; maximum: 48; value: Bridge.goal-sel-bar-h; changed(v) => { Bridge.goal-sel-bar-h = Math.round(v); } }
+            }
+            ToggleSwitch { checked <=> Bridge.goal-sel-use-theme; label: Bridge.is-en ? "Follow Theme Color" : "Ikuti Warna Tema"; }
+            ToggleSwitch { checked <=> Bridge.goal-sel-show-pct; label: Bridge.is-en ? "Show %" : "Tampilkan %"; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            FieldLabel { text: Bridge.is-en ? "Manual Test:" : "Tes Manual:"; vertical-alignment: center; }
+            SecondaryBtn { text: "+1"; clicked => { Bridge.goal-adjust(Bridge.goal-sel-key, 1); } }
+            SecondaryBtn { text: "+10"; clicked => { Bridge.goal-adjust(Bridge.goal-sel-key, 10); } }
+            SecondaryBtn { text: "+100"; clicked => { Bridge.goal-adjust(Bridge.goal-sel-key, 100); } }
+            SecondaryBtn { text: "+1000"; clicked => { Bridge.goal-adjust(Bridge.goal-sel-key, 1000); } }
+            DangerBtn { text: "Reset"; clicked => { Bridge.goal-reset(Bridge.goal-sel-key); } }
+        }
+    }
+
+    // Collapsible Classic Like Counter & Top N Likers (/overlay/likes)
     Card {
-        SectionTitle { text: Bridge.is-en ? "Live Preview" : "Preview Langsung"; }
-        CheckerStage {
-            height: max(152px, preview-box.preferred-height + 32px);
-            border-radius: 12px;
-            border-width: 1px;
-            border-color: Palette.border;
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                SectionTitle { text: Bridge.is-en ? "Classic Like Counter & Top N Likers (/overlay/likes)" : "Like Counter Klasik & Top N Likers (/overlay/likes)"; }
+                Text {
+                    text: Bridge.is-en ? "Keep /overlay/likes with Top N leaderboard and multi-liker simulator." : "Tetap menjaga /overlay/likes lengkap dengan leaderboard Top N & simulator banyak orang.";
+                    font-size: 11px; color: Palette.muted;
+                }
+            }
+            SecondaryBtn {
+                text: Bridge.goal-show-classic ? (Bridge.is-en ? "Hide" : "Sembunyikan") : (Bridge.is-en ? "Configure" : "Atur");
+                clicked => { Bridge.goal-show-classic = !Bridge.goal-show-classic; }
+            }
+        }
 
-            preview-box := Rectangle {
-                width: 420px;
-                height: self.preferred-height;
-                x: (parent.width - self.width) / 2;
-                y: 16px;
-                border-radius: Bridge.likes-preview-transparent ? 0px : Bridge.likes-radius * 1px;
-                background: Bridge.likes-preview-transparent ? #0F172AB8 : Bridge.likes-preview-bg;
-                border-width: Bridge.likes-preview-transparent ? 0px : 1.5px;
-                border-color: Bridge.likes-preview-accent;
+        if Bridge.goal-show-classic : VerticalLayout {
+            spacing: 12px;
 
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 8px;
-                    Text {
-                        text: Bridge.likes-title;
-                        font-size: 12px;
-                        font-weight: 800;
-                        color: Bridge.likes-preview-accent;
-                    }
-                    Text {
-                        text: Bridge.stat-likes + " / " + Bridge.likes-goal + (Bridge.is-en ? " likes" : " tap");
-                        font-size: 22px;
-                        font-weight: 800;
-                        color: Bridge.likes-preview-transparent ? #FFFFFF : Bridge.likes-preview-text;
-                    }
-                    if Bridge.likes-show-bar : Rectangle {
-                        height: 10px;
-                        border-radius: 5px;
-                        background: #80808033;
-                        Rectangle {
-                            x: 0;
-                            width: parent.width * clamp(Bridge.likes-progress, 0.0, 1.0);
-                            height: parent.height;
-                            border-radius: 5px;
-                            background: Bridge.likes-preview-accent;
+            CheckerStage {
+                height: max(140px, preview-box.preferred-height + 28px);
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                preview-box := Rectangle {
+                    width: 420px;
+                    height: self.preferred-height;
+                    x: (parent.width - self.width) / 2;
+                    y: 14px;
+                    border-radius: Bridge.likes-preview-transparent ? 0px : Bridge.likes-radius * 1px;
+                    background: Bridge.likes-preview-transparent ? #0F172AB8 : Bridge.likes-preview-bg;
+                    border-width: Bridge.likes-preview-transparent ? 0px : 1.5px;
+                    border-color: Bridge.likes-preview-accent;
+
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        Text { text: Bridge.likes-title; font-size: 12px; font-weight: 800; color: Bridge.likes-preview-accent; }
+                        Text {
+                            text: Bridge.stat-likes + " / " + Bridge.likes-goal + (Bridge.is-en ? " likes" : " tap");
+                            font-size: 20px; font-weight: 800;
+                            color: Bridge.likes-preview-transparent ? #FFFFFF : Bridge.likes-preview-text;
                         }
-                    }
-                    if Bridge.likes-show-top && Bridge.top-likers.length > 0 : VerticalLayout {
-                        spacing: 4px;
-                        for lk in Bridge.top-likers : Rectangle {
-                            height: 22px;
-                            border-radius: 5px;
-                            background: #8080801A;
-                            HorizontalLayout {
-                                padding-left: 8px;
-                                padding-right: 8px;
-                                Text { text: "#" + lk.rank + "  " + lk.user; font-size: 11.5px; font-weight: 600; color: Bridge.likes-preview-transparent ? #FFFFFF : Bridge.likes-preview-text; horizontal-stretch: 1; vertical-alignment: center; }
-                                Text { text: lk.likes; font-size: 11.5px; font-weight: 800; color: Bridge.likes-preview-accent; vertical-alignment: center; }
+                        if Bridge.likes-show-bar : Rectangle {
+                            height: 10px; border-radius: 5px; background: #80808033;
+                            Rectangle {
+                                x: 0; width: parent.width * clamp(Bridge.likes-progress, 0.0, 1.0);
+                                height: parent.height; border-radius: 5px; background: Bridge.likes-preview-accent;
+                            }
+                        }
+                        if Bridge.likes-show-top && Bridge.top-likers.length > 0 : VerticalLayout {
+                            spacing: 4px;
+                            for lk in Bridge.top-likers : Rectangle {
+                                height: 22px; border-radius: 5px; background: #8080801A;
+                                HorizontalLayout {
+                                    padding-left: 8px; padding-right: 8px;
+                                    Text { text: "#" + lk.rank + "  " + lk.user; font-size: 11.5px; font-weight: 600; color: Bridge.likes-preview-transparent ? #FFFFFF : Bridge.likes-preview-text; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Text { text: lk.likes; font-size: 11.5px; font-weight: 800; color: Bridge.likes-preview-accent; vertical-alignment: center; }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
 
-    Card {
-        SectionTitle { text: Bridge.is-en ? "Manual Controls & Multi-Liker Simulator" : "Kontrol Manual & Simulasi Banyak Orang"; }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            SecondaryBtn { text: "+10"; clicked => { Bridge.likes-adjust(10); } }
-            SecondaryBtn { text: "+100"; clicked => { Bridge.likes-adjust(100); } }
-            SecondaryBtn { text: "+1000"; clicked => { Bridge.likes-adjust(1000); } }
-            DangerBtn { text: "Reset"; clicked => { Bridge.likes-reset(); } }
-            Rectangle { width: 16px; }
-            FieldLabel { text: Bridge.is-en ? "Users" : "Orang"; vertical-alignment: center; }
-            ModernInput { width: 58px; text <=> Bridge.multi-like-users; }
-            FieldLabel { text: "Min"; vertical-alignment: center; }
-            ModernInput { width: 68px; text <=> Bridge.multi-like-min; }
-            FieldLabel { text: "Max"; vertical-alignment: center; }
-            ModernInput { width: 68px; text <=> Bridge.multi-like-max; }
-            PrimaryBtn { text: Bridge.is-en ? "Simulate Multi" : "Simulasi Multi"; clicked => { Bridge.likes-simulate-multi(); } }
-        }
-    }
+            HorizontalLayout {
+                spacing: 8px; alignment: start;
+                SecondaryBtn { text: "+10"; clicked => { Bridge.likes-adjust(10); } }
+                SecondaryBtn { text: "+100"; clicked => { Bridge.likes-adjust(100); } }
+                SecondaryBtn { text: "+1000"; clicked => { Bridge.likes-adjust(1000); } }
+                DangerBtn { text: "Reset"; clicked => { Bridge.likes-reset(); } }
+                Rectangle { width: 12px; }
+                FieldLabel { text: Bridge.is-en ? "Users" : "Orang"; vertical-alignment: center; }
+                ModernInput { width: 58px; text <=> Bridge.multi-like-users; }
+                PrimaryBtn { text: Bridge.is-en ? "Simulate Multi" : "Simulasi Multi"; clicked => { Bridge.likes-simulate-multi(); } }
+            }
 
-    Card {
-        SectionTitle { text: Bridge.is-en ? "Appearance & Goal Settings" : "Tampilan & Target Like"; }
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: Bridge.is-en ? "Title" : "Judul"; } ModernInput { text <=> Bridge.likes-title; } }
-            VerticalLayout { spacing: 4px; width: 130px; FieldLabel { text: Bridge.is-en ? "Goal" : "Target"; } ModernInput { text <=> Bridge.likes-goal; } }
-            VerticalLayout {
-                spacing: 4px; width: 180px;
-                FieldLabel { text: "Top Likers: " + Bridge.likes-top-n; }
-                ModernSlider { minimum: 1; maximum: 10; value: Bridge.likes-top-n; changed(v) => { Bridge.likes-top-n = Math.round(v); } }
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout { spacing: 4px; horizontal-stretch: 1; FieldLabel { text: Bridge.is-en ? "Title" : "Judul"; } ModernInput { text <=> Bridge.likes-title; } }
+                VerticalLayout { spacing: 4px; width: 130px; FieldLabel { text: Bridge.is-en ? "Goal" : "Target"; } ModernInput { text <=> Bridge.likes-goal; } }
+                VerticalLayout {
+                    spacing: 4px; width: 170px;
+                    FieldLabel { text: "Top Likers: " + Bridge.likes-top-n; }
+                    ModernSlider { minimum: 1; maximum: 10; value: Bridge.likes-top-n; changed(v) => { Bridge.likes-top-n = Math.round(v); } }
+                }
             }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: Bridge.is-en ? "Accent" : "Aksen"; } ModernInput { text <=> Bridge.likes-accent; } }
-            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: "BG"; } ModernInput { text <=> Bridge.likes-bg; } }
-            VerticalLayout { spacing: 4px; width: 110px; FieldLabel { text: Bridge.is-en ? "Text" : "Teks"; } ModernInput { text <=> Bridge.likes-text; } }
-            VerticalLayout {
-                spacing: 4px; horizontal-stretch: 1;
-                FieldLabel { text: (Bridge.is-en ? "Opacity: " : "Opasitas: ") + Math.round(Bridge.likes-opacity * 100) + "%"; }
-                ModernSlider { minimum: 0.0; maximum: 1.0; value <=> Bridge.likes-opacity; }
+            HorizontalLayout {
+                spacing: 18px; alignment: start;
+                ToggleSwitch { checked <=> Bridge.likes-show-bar; label: "Progress Bar"; }
+                ToggleSwitch { checked <=> Bridge.likes-show-viewers; label: Bridge.is-en ? "Viewers" : "Penonton"; }
+                ToggleSwitch { checked <=> Bridge.likes-show-recent; label: Bridge.is-en ? "Recent Liker" : "Terakhir"; }
+                ToggleSwitch { checked <=> Bridge.likes-show-top; label: "Top Likers"; }
+                ToggleSwitch { checked <=> Bridge.likes-particles; label: Bridge.is-en ? "Hearts" : "Partikel"; }
+                PrimaryBtn { text: Bridge.is-en ? "Save Like Overlay" : "Simpan Overlay Like"; clicked => { Bridge.save-likes(); } }
             }
-            VerticalLayout {
-                spacing: 4px; horizontal-stretch: 1;
-                FieldLabel { text: (Bridge.is-en ? "Radius: " : "Sudut: ") + Bridge.likes-radius + "px"; }
-                ModernSlider { minimum: 0; maximum: 48; value: Bridge.likes-radius; changed(v) => { Bridge.likes-radius = Math.round(v); } }
-            }
-        }
-        HorizontalLayout {
-            spacing: 18px;
-            alignment: start;
-            ToggleSwitch { checked <=> Bridge.likes-show-bar; label: "Progress Bar"; }
-            ToggleSwitch { checked <=> Bridge.likes-show-viewers; label: Bridge.is-en ? "Viewers" : "Penonton"; }
-            ToggleSwitch { checked <=> Bridge.likes-show-recent; label: Bridge.is-en ? "Recent Liker" : "Terakhir"; }
-            ToggleSwitch { checked <=> Bridge.likes-show-top; label: "Top Likers"; }
-            ToggleSwitch { checked <=> Bridge.likes-particles; label: Bridge.is-en ? "Hearts" : "Partikel"; }
-        }
-        HorizontalLayout {
-            alignment: start;
-            PrimaryBtn { text: Bridge.is-en ? "Save Like Overlay" : "Simpan Overlay Like"; clicked => { Bridge.save-likes(); } }
         }
     }
 }

@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="id" data-theme="flork-mono">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Forminge • Goals Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: var(--fm-font, 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif);
+    }
+    .stage {
+      width: 100%; height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+    }
+    body.tight .stage { padding: 0; align-items: flex-start; justify-content: flex-start; }
+
+    .goal-shell {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      transition: transform 180ms cubic-bezier(.22,1,.36,1);
+    }
+    .goal-shell.bump { transform: scale(1.02); }
+    body.tight .goal-shell.bump { transform: none; }
+
+    .goal-card {
+      position: relative;
+      width: 100%;
+      padding: 14px 18px 16px;
+      background: var(--fm-bg, #ffffff);
+      color: var(--fm-text, #111111);
+      border: var(--fm-border-w, 2.5px) solid var(--fm-border, #111111);
+      border-radius: var(--fm-radius, 12px);
+      box-shadow: var(--fm-shadow, 5px 5px 0 #111111);
+      overflow: hidden;
+    }
+    body.tight .goal-card { box-shadow: none; }
+
+    .goal-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .goal-title {
+      font-weight: 900;
+      font-size: 1.08rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--goal-accent, var(--fm-accent, #0ea5e9));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .goal-count {
+      font-weight: 800;
+      font-size: 1.02rem;
+      color: var(--fm-muted, #52525b);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: var(--goal-bar-h, 26px);
+      border-radius: 999px;
+      background: var(--fm-track-bg, #e4e4e7);
+      overflow: hidden;
+    }
+    .bar-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      min-width: 0;
+      border-radius: 999px;
+      background: var(--goal-bar-bg, var(--goal-accent, #0ea5e9));
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      transition: width 360ms cubic-bezier(.22,1,.36,1);
+      overflow: visible;
+    }
+    .bar-pct {
+      font-weight: 900;
+      font-size: 0.88rem;
+      line-height: 1;
+      color: #ffffff;
+      padding: 0 10px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+      user-select: none;
+    }
+    .bar-pct.outside {
+      position: absolute;
+      left: calc(100% + 6px);
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 0;
+      color: var(--fm-text, #111111);
+      text-shadow: none;
+    }
+    .bar-pct.dark-text {
+      color: #111111;
+      text-shadow: none;
+    }
+
+    /* Per-theme distinctive models matching the 10-theme Forminge suite */
+    [data-theme="flork-mono"] .goal-shell { padding: 0 5px 5px 0; }
+    [data-theme="flork-mono"] .goal-card {
+      background: #ffffff;
+      color: #111111;
+      border: 2.5px solid #111111;
+      border-radius: 12px;
+      box-shadow: 5px 5px 0 #111111;
+    }
+    [data-theme="flork-mono"] .bar-track {
+      background: #e4e4e7;
+      border: 2px solid #111111;
+    }
+
+    [data-theme="neon-cyber"] .goal-card {
+      background: #070b18;
+      color: #e0f2fe;
+      border: 1.5px solid var(--goal-accent, #22d3ee);
+      border-radius: 4px;
+      box-shadow: 0 0 18px rgba(34,211,238,0.22), 0 8px 24px rgba(2,6,23,0.75);
+    }
+    [data-theme="neon-cyber"] .goal-count { color: #bae6fd; }
+    [data-theme="neon-cyber"] .bar-track {
+      background: rgba(15,23,42,0.92);
+      border: 1px solid rgba(34,211,238,0.4);
+      border-radius: 3px;
+    }
+    [data-theme="neon-cyber"] .bar-fill { border-radius: 2px; }
+
+    [data-theme="pastel-anime"] .goal-card {
+      background: #fff4f8;
+      color: #581c59;
+      border: 2px solid #f9a8d4;
+      border-radius: 22px;
+      box-shadow: 0 8px 20px rgba(236,72,153,0.18);
+    }
+    [data-theme="pastel-anime"] .goal-count { color: #86198f; }
+    [data-theme="pastel-anime"] .bar-track { background: #fce7f3; }
+
+    [data-theme="manga-shonen"] .goal-shell { padding: 0 6px 6px 0; }
+    [data-theme="manga-shonen"] .goal-card {
+      background: #fafafa;
+      color: #0a0a0a;
+      border: 3px solid #0a0a0a;
+      border-radius: 2px;
+      box-shadow: 6px 6px 0 var(--goal-accent, #dc2626);
+      transform: skewX(-4deg);
+    }
+    [data-theme="manga-shonen"] .goal-head,
+    [data-theme="manga-shonen"] .bar-track { transform: skewX(4deg); }
+    [data-theme="manga-shonen"] .goal-count { color: #27272a; }
+    [data-theme="manga-shonen"] .bar-track {
+      background: #18181b;
+      border: 2px solid #0a0a0a;
+      border-radius: 2px;
+    }
+    [data-theme="manga-shonen"] .bar-fill { border-radius: 0; }
+    [data-theme="manga-shonen"] .bar-pct.outside { color: #ffffff; }
+
+    [data-theme="eva-mecha"] .goal-card {
+      background: #110a1f;
+      color: #f5f3ff;
+      border: 2px solid #84cc16;
+      border-radius: 0;
+      box-shadow: 0 0 16px rgba(168,85,247,0.3), 0 8px 22px rgba(0,0,0,0.72);
+    }
+    [data-theme="eva-mecha"] .goal-count { color: #ddd6fe; }
+    [data-theme="eva-mecha"] .bar-track {
+      background: #090612;
+      border: 1px solid #84cc16;
+      border-radius: 0;
+    }
+    [data-theme="eva-mecha"] .bar-fill { border-radius: 0; }
+
+    [data-theme="ghibli-botanical"] .goal-card {
+      background: #fbf6ec;
+      color: #2f2419;
+      border: 2px solid #5f7f67;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(63,106,79,0.16);
+    }
+    [data-theme="ghibli-botanical"] .goal-count { color: #4a3b2c; }
+    [data-theme="ghibli-botanical"] .bar-track { background: #efe5d2; }
+
+    [data-theme="bc-asta"] .goal-card {
+      background: #141114;
+      color: #f5f5f4;
+      border: 2px solid #dc2626;
+      border-radius: 2px;
+      box-shadow: 0 0 16px rgba(220,38,38,0.32), 0 8px 22px rgba(0,0,0,0.78);
+    }
+    [data-theme="bc-asta"] .goal-count { color: #e7e5e4; }
+    [data-theme="bc-asta"] .bar-track {
+      background: #090708;
+      border: 1px solid rgba(220,38,38,0.55);
+      border-radius: 2px;
+    }
+    [data-theme="bc-asta"] .bar-fill { border-radius: 1px; }
+
+    [data-theme="bc-yuno"] .goal-card {
+      background: #f2fbf7;
+      color: #0f3d32;
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(16,185,129,0.2), 0 0 0 1px rgba(212,175,55,0.4);
+    }
+    [data-theme="bc-yuno"] .goal-count { color: #115e4b; }
+    [data-theme="bc-yuno"] .bar-track { background: #d8f3e6; }
+
+    [data-theme="bc-yami"] .goal-card {
+      background: #08050f;
+      color: #f8f5ff;
+      border: 2px solid #eab308;
+      border-radius: 4px;
+      box-shadow: 0 0 18px rgba(147,51,234,0.36), 0 8px 24px rgba(0,0,0,0.85);
+    }
+    [data-theme="bc-yami"] .goal-count { color: #e9d5ff; }
+    [data-theme="bc-yami"] .bar-track {
+      background: #030206;
+      border: 1px solid rgba(234,179,8,0.45);
+    }
+
+    [data-theme="transparent-minimal"] .goal-card {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 6px 8px;
+      color: #ffffff;
+    }
+    [data-theme="transparent-minimal"] .goal-title {
+      text-shadow: 0 2px 6px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95);
+    }
+    [data-theme="transparent-minimal"] .goal-count {
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95);
+    }
+    [data-theme="transparent-minimal"] .bar-track {
+      background: rgba(0,0,0,0.52);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="shell" class="goal-shell">
+      <div class="goal-card">
+        <div class="goal-head">
+          <div id="title" class="goal-title">TARGET LIKES</div>
+          <div id="count" class="goal-count">0 / 10,000 Likes</div>
+        </div>
+        <div id="track" class="bar-track">
+          <div id="fill" class="bar-fill">
+            <span id="pct" class="bar-pct">0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/overlay/shared.js"></script>
+  <script>
+    (function () {
+      const FM = window.Forminge;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tight') === '1' || params.get('embed') === '1') {
+        document.body.classList.add('tight');
+      }
+
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      const rawKind = (params.get('kind') || pathParts[pathParts.length - 1] || 'likes').toLowerCase();
+      const KIND_MAP = {
+        likes: 'likes',
+        like: 'likes',
+        followers: 'followers',
+        follow: 'followers',
+        shares: 'shares',
+        share: 'shares',
+        subscribers: 'subscribers',
+        subscribe: 'subscribers',
+        subscribes: 'subscribers',
+        coins: 'coins',
+        coin: 'coins',
+        diamonds: 'coins',
+        viewers: 'viewers',
+        viewer: 'viewers',
+      };
+      const kind = KIND_MAP[rawKind] || 'likes';
+
+      const DEFAULTS = {
+        likes: { title: 'TARGET LIKES', target: 10000, unit: 'Likes', accent_color: '#0ea5e9', use_theme_color: false, show_percent: true, bar_height: 26 },
+        followers: { title: 'NEW FOLLOWERS', target: 200, unit: 'Followers', accent_color: '#0d9488', use_theme_color: false, show_percent: true, bar_height: 26 },
+        shares: { title: 'TARGET SHARED', target: 10, unit: 'Shares', accent_color: '#f97316', use_theme_color: false, show_percent: true, bar_height: 26 },
+        subscribers: { title: 'NEW SUBSCRIBERS', target: 100, unit: 'Subscribers', accent_color: '#9333ea', use_theme_color: false, show_percent: true, bar_height: 26 },
+        coins: { title: 'TARGET COINS', target: 100, unit: 'Coins', accent_color: '#eab308', use_theme_color: false, show_percent: true, bar_height: 26 },
+        viewers: { title: 'VIEWER COUNTS', target: 10, unit: 'Viewers', accent_color: '#1d4ed8', use_theme_color: false, show_percent: true, bar_height: 26 },
+      };
+
+      let lastConfig = null;
+      let lastState = null;
+      let lastCurrent = -1;
+      let bumpTimer = null;
+
+      const shellEl = document.getElementById('shell');
+      const titleEl = document.getElementById('title');
+      const countEl = document.getElementById('count');
+      const fillEl = document.getElementById('fill');
+      const pctEl = document.getElementById('pct');
+
+      function hexIsBright(hex) {
+        const clean = String(hex || '').replace('#', '').trim();
+        if (clean.length < 6) return false;
+        const r = parseInt(clean.slice(0, 2), 16) || 0;
+        const g = parseInt(clean.slice(2, 4), 16) || 0;
+        const b = parseInt(clean.slice(4, 6), 16) || 0;
+        return (r * 299 + g * 587 + b * 114) / 1000 > 180;
+      }
+
+      function readCurrent(st) {
+        if (!st) return 0;
+        const c = st.counters || {};
+        switch (kind) {
+          case 'likes': return Number(st.like_count || 0);
+          case 'followers': return Number(c.follows || 0);
+          case 'shares': return Number(c.shares || 0);
+          case 'subscribers': return Number(c.subscribes || 0);
+          case 'coins': return Number(c.diamonds || 0);
+          case 'viewers': return Number(st.viewer_count || 0);
+          default: return 0;
+        }
+      }
+
+      function render() {
+        const theme = FM.resolveTheme(lastConfig, 'goals');
+        FM.applyThemeVars(theme);
+
+        const cfg = (lastConfig && lastConfig.goals && lastConfig.goals[kind]) || DEFAULTS[kind];
+        const target = Math.max(1, Number(cfg.target || DEFAULTS[kind].target));
+        const current = Math.max(0, readCurrent(lastState));
+        const ratio = Math.min(1, current / target);
+        const pct = Math.min(100, Math.floor((current / target) * 100));
+
+        const useTheme = Boolean(cfg.use_theme_color);
+        const accent = useTheme ? theme.accent : (cfg.accent_color || DEFAULTS[kind].accent_color);
+        const barBg = useTheme ? theme.barGradient : accent;
+        const barH = Math.max(14, Math.min(48, Number(cfg.bar_height || 26)));
+
+        document.documentElement.style.setProperty('--goal-accent', accent);
+        document.documentElement.style.setProperty('--goal-bar-bg', barBg);
+        document.documentElement.style.setProperty('--goal-bar-h', barH + 'px');
+
+        titleEl.textContent = String(cfg.title || DEFAULTS[kind].title);
+        countEl.textContent = `${FM.formatNumber(current)} / ${FM.formatNumber(target)} ${cfg.unit || DEFAULTS[kind].unit}`;
+        fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
+
+        const showPct = cfg.show_percent !== false && current > 0;
+        if (showPct) {
+          pctEl.style.display = 'inline-block';
+          pctEl.textContent = `${pct}%`;
+          pctEl.className = 'bar-pct';
+          if (ratio < 0.14) {
+            pctEl.classList.add('outside');
+          } else if (!useTheme && hexIsBright(accent)) {
+            pctEl.classList.add('dark-text');
+          }
+        } else {
+          pctEl.style.display = 'none';
+        }
+
+        if (lastCurrent >= 0 && current > lastCurrent) {
+          shellEl.classList.add('bump');
+          clearTimeout(bumpTimer);
+          bumpTimer = setTimeout(() => shellEl.classList.remove('bump'), 200);
+        }
+        lastCurrent = current;
+      }
+
+      FM.connectWs(function (type, data) {
+        if (type === 'snapshot') {
+          lastConfig = data.config || lastConfig;
+          lastState = data.state || lastState;
+          render();
+        } else if (type === 'config_updated') {
+          lastConfig = data || lastConfig;
+          render();
+        } else if (type === 'likes') {
+          lastState = Object.assign({}, lastState || {}, {
+            like_count: data.total,
+            viewer_count: typeof data.viewer_count === 'number' ? data.viewer_count : (lastState && lastState.viewer_count) || 0,
+          });
+          render();
+        } else if (type === 'counters') {
+          lastState = Object.assign({}, lastState || {}, { counters: data });
+          render();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "forminge-core"
-version = "1.4.8"
+version = "1.4.9"
 dependencies = [
  "axum",
  "chrono",
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "forminge-desktop"
-version = "1.4.8"
+version = "1.4.9"
 dependencies = [
  "arboard",
  "chrono",

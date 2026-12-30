@@ -1,10 +1,10 @@
-import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData, MusicQueueItemData, MusicSearchItemData, GifterRowData, ReportDayBarData } from "theme.slint";
+import { ThemeCardData, ObsUrlData, LogEntryData, TopLikerData, CustomGiftData, ChatLineData, AlertRuleData, MusicQueueItemData, MusicSearchItemData, GifterRowData, ReportDayBarData, GoalCardData } from "theme.slint";
 
 export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.8";
+    in-out property <string> app-version: "1.4.9";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -103,6 +103,26 @@ export global Bridge {
     in-out property <string> multi-like-users: "5";
     in-out property <string> multi-like-min: "30";
     in-out property <string> multi-like-max: "350";
+
+    // Goals Hub (6 cards)
+    in-out property <[GoalCardData]> goal-cards: [];
+    in-out property <string> goal-sel-key: "";
+    in-out property <string> goal-sel-label: "";
+    in-out property <string> goal-sel-title: "";
+    in-out property <string> goal-sel-target: "100";
+    in-out property <string> goal-sel-unit: "";
+    in-out property <string> goal-sel-accent: "#0ea5e9";
+    in-out property <int> goal-sel-bar-h: 26;
+    in-out property <bool> goal-sel-use-theme: false;
+    in-out property <bool> goal-sel-show-pct: true;
+    in-out property <bool> goal-show-classic: false;
+    in-out property <color> goal-theme-card-bg: #FFFFFF;
+    in-out property <color> goal-theme-border: #111111;
+    in-out property <color> goal-theme-count: #52525B;
+    in-out property <color> goal-theme-track: #E4E4E7;
+    in-out property <color> goal-theme-accent: #111111;
+    in-out property <length> goal-theme-radius: 12px;
+    in-out property <string> goal-theme-id: "flork-mono";
 
     // Alerts config
     in-out property <bool> alerts-enabled: true;
@@ -474,6 +494,10 @@ export global Bridge {
     callback likes-reset();
     callback likes-simulate-multi();
     callback save-likes();
+    callback goal-select(string);
+    callback goal-save();
+    callback goal-adjust(string, int);
+    callback goal-reset(string);
 
     callback alerts-skip();
     callback alerts-clear();

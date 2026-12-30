@@ -19,18 +19,17 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.8 — Installer Ringan Ala Aeri (`yt-dlp` Auto-Download + SHA-256 & LZMA/Strip)
+## v1.4.9 — Halaman Goals (6 Kartu Sesuai Tema), Log Event Paling Kanan & Installer Ringan
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.8_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **< 100 MB RAM** (~48 MB terukur, nol WebView2/HTML/JS), LZMA + `strip` + `yt-dlp` auto-download |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.8_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | Foto profil + bubble alpha `0%` per-piksel, solid card, `strip` + `yt-dlp` auto-download |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.9_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.6 MB installer** (`v1.4.8`: `12.17 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.9_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.8`: `7.43 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.8`:**
-- **Installer Jauh Lebih Kecil (Ala Aeri)**: `yt-dlp.exe` (`~22.6 MB`) tidak lagi dibundel di dalam installer Windows. Kini otomatis diunduh dari rilis resmi GitHub saat fitur musik pertama kali dipakai (dengan verifikasi ketat **`SHA2-256SUMS`**) ke `%APPDATA%\FormingeOverlay\bin\`, dan **auto-refresh mingguan di latar belakang** ([`music_player.rs`](crates/core/src/music_player.rs)).
-- **Optimasi Kompresi & Binary**: Installer NSIS Slint beralih dari `zlib` ke **`SetCompressor /SOLID lzma`** (dan otomatis membersihkan sisa `yt-dlp.exe` lama di folder instalasi saat upgrade), sementara kedua profil release Cargo memakai `opt-level = 3`, `lto = "fat"`, dan **`strip = true`**.
-- **Bonus Keamanan & Freshness**: Mengurangi false-positive Windows Defender karena installer tidak lagi memuat binary PyInstaller `yt-dlp.exe`, serta selalu memakai rilis `yt-dlp` terbaru untuk menekan error 403 YouTube.
-- *Termasuk seluruh pembaruan `v1.4.5–v1.4.7`:* Kartu bubble chat PiP 100% solid & kontras nama role, fix transparansi `#root`, shadow bubble dimatikan, Canvas Flip H/V & Rotasi + menu klik kanan kustom, Profil Layout Canvas (maks. 24 profil), Resolusi `1 px`, fallback 4 tahap `yt-dlp` anti-403, dan perbaikan simpan visibilitas `gifters` di Slint.
+**Pembaruan `v1.4.9`:**
+- **Halaman `Goals` Menggantikan `Like Counter` (6 Kartu Sesuai Foto + 10 Tema)**: Sidebar kiri kini menampilkan **`Goals`** berisi grid 2×3 live card (**`Likes`**, **`New Followers`**, **`Shares`**, **`New Subscribers`**, **`Coins`**, **`Viewer Count`**) lengkap dengan bar pill tebal + persentase `%`, URL Browser Source terpisah **`/overlay/goals/{kind}`**, tombol **`Salin`**, dan panel **`Customize`** (Judul, Target, Unit, Warna Aksen, Tinggi Bar, toggle *Ikuti Warna Tema Aktif*, toggle *Tampilkan %*, plus tes `+1/+10/+100/+1000/Reset`). Seluruh kartu dan [`goals.html`](crates/core/overlays/goals.html) mengikuti gaya **10 tema aktif** di kedua edisi (`WebView2` & `Slint`). Bagian **`Like Counter Klasik & Top N Likers (/overlay/likes)`** tetap tersedia sebagai section *collapsible* di bawahnya agar fitur lama tidak hilang.
+- **`Log Event Terbaru` Dipindah ke Kolom Paling Kanan (`Ringkasan`)**: Mengisi ruang kosong kanan pada layar lebar (kolom *sticky* di [`Dashboard.tsx`](src/pages/Dashboard.tsx) & kolom kanan `340px` di [`dashboard.slint`](crates/desktop/ui/pages/dashboard.slint)) agar lebih banyak event live terlihat tanpa menggulir halaman.
+- *Termasuk seluruh optimasi `v1.4.8`:* `yt-dlp.exe` (`~22.6 MB`) tidak lagi dibundel di installer (auto-download + cek `SHA2-256SUMS` + refresh mingguan di latar belakang), NSIS `SetCompressor /SOLID lzma`, `opt-level = 3`, `lto = "fat"`, `strip = true`, serta seluruh perbaikan `v1.4.5–v1.4.7` (bubble chat solid opaque, fix transparansi `#root`, shadow bubble dimatikan, Canvas Flip/Rotasi/Profil/1 px, fallback 4 tahap `yt-dlp` anti-403).
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

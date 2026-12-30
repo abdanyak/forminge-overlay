@@ -15,6 +15,15 @@ export component DashboardPage inherits VerticalLayout {
         badge: "PURE RUST";
     }
 
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: stretch;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 16px;
+            alignment: start;
+
     // TikTok Connection Card
     Card {
         HorizontalLayout {
@@ -333,72 +342,90 @@ export component DashboardPage inherits VerticalLayout {
             }
         }
     }
+        }
 
-    // Recent Event Log + Filters + PiP Popup Controls
+    // Recent Event Log + Filters + PiP Popup Controls (dedicated right-hand column)
     Card {
+        width: 340px;
         HorizontalLayout {
             alignment: space-between;
             SectionTitle {
                 text: Bridge.is-en ? "Recent Event Log" : "Log Event Terbaru";
                 vertical-alignment: center;
             }
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: end;
-                SecondaryBtn {
-                    height: 30px;
-                    text: Bridge.pip-open
-                        ? (Bridge.is-en ? "Close PiP" : "Tutup PiP")
-                        : (Bridge.is-en ? "Pop Out PiP" : "Popup PiP");
-                    clicked => { Bridge.pip-toggle-open(); }
-                }
-                if Bridge.pip-open && !Bridge.pip-pinned : PrimaryBtn {
-                    height: 30px;
-                    text: Bridge.is-en ? "Pin / Click-Through" : "Pin / Klik Tembus";
-                    clicked => { Bridge.pip-set-pinned(true); }
-                }
-                if Bridge.pip-pinned : SecondaryBtn {
-                    height: 30px;
-                    text: Bridge.is-en ? "Unlock PiP" : "Buka Kunci PiP";
-                    clicked => { Bridge.pip-set-pinned(false); }
-                }
-                DangerBtn {
-                    height: 30px;
-                    text: Bridge.is-en ? "Clear Log" : "Hapus Log";
-                    clicked => { Bridge.clear-event-log(); }
-                }
+            if Bridge.pip-pinned : PillBadge {
+                text: Bridge.is-en ? "PINNED" : "TERKUNCI";
+                bg: Palette.green-soft;
+                fg: Palette.green-text;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            SecondaryBtn {
+                height: 28px;
+                text: Bridge.pip-open
+                    ? (Bridge.is-en ? "Close PiP" : "Tutup PiP")
+                    : (Bridge.is-en ? "Popup PiP" : "Popup PiP");
+                clicked => { Bridge.pip-toggle-open(); }
+            }
+            if Bridge.pip-open && !Bridge.pip-pinned : PrimaryBtn {
+                height: 28px;
+                text: Bridge.is-en ? "Pin" : "Pin";
+                clicked => { Bridge.pip-set-pinned(true); }
+            }
+            if Bridge.pip-pinned : SecondaryBtn {
+                height: 28px;
+                text: Bridge.is-en ? "Unlock" : "Buka Kunci";
+                clicked => { Bridge.pip-set-pinned(false); }
+            }
+            DangerBtn {
+                height: 28px;
+                text: Bridge.is-en ? "Clear" : "Hapus";
+                clicked => { Bridge.clear-event-log(); }
             }
         }
 
         // PiP opacity & transparency quick bar
         HorizontalLayout {
-            spacing: 12px;
+            spacing: 6px;
             alignment: start;
             Text {
-                text: Bridge.is-en ? "PiP Opacity:" : "Opasitas PiP:";
-                font-size: 11.5px;
+                text: "PiP";
+                font-size: 11px;
                 font-weight: 600;
                 color: Palette.muted;
                 vertical-alignment: center;
             }
             Slider {
-                width: 120px;
+                horizontal-stretch: 1;
                 minimum: 0.0;
                 maximum: 1.0;
                 value: Bridge.pip-opacity;
                 changed(val) => { Bridge.pip-set-opacity(val); }
             }
             Text {
-                width: 36px;
+                width: 32px;
                 text: Math.round(Bridge.pip-opacity * 100) + "%";
-                font-size: 11.5px;
+                font-size: 11px;
                 font-weight: 700;
                 color: Palette.ink;
                 vertical-alignment: center;
             }
+            SecondaryBtn {
+                height: 24px;
+                text: Bridge.pip-transparent-bg ? "TR: ON" : "TR: OFF";
+                clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
             Text {
                 text: "Zoom:";
-                font-size: 11.5px;
+                font-size: 11px;
                 font-weight: 600;
                 color: Palette.muted;
                 vertical-alignment: center;
@@ -420,121 +447,125 @@ export component DashboardPage inherits VerticalLayout {
                 text: "+";
                 clicked => { Bridge.pip-set-font-size(Bridge.pip-font-size + 1); }
             }
-            SecondaryBtn {
-                height: 26px;
-                text: Bridge.pip-transparent-bg
-                    ? (Bridge.is-en ? "Transparent: ON" : "Transparan: ON")
-                    : (Bridge.is-en ? "Transparent: OFF" : "Transparan: OFF");
-                clicked => { Bridge.pip-set-transparent(!Bridge.pip-transparent-bg); }
-            }
-            if Bridge.pip-pinned : PillBadge {
-                text: Bridge.is-en ? "PINNED (CLICK-THROUGH)" : "TERKUNCI (KLIK TEMBUS)";
-                bg: Palette.green-soft;
-                fg: Palette.green-text;
-            }
         }
 
-        // Event Filter Chips
+        // Event Filter Chips (2 compact rows of 4)
         HorizontalLayout {
-            spacing: 6px;
+            spacing: 5px;
             alignment: start;
             for f[idx] in [
                 Bridge.is-en ? "All" : "Semua",
-                "Like", "Follow", "Gift", "Share", "Join", "Chat",
-                Bridge.is-en ? "Music" : "Musik"
+                "Like", "Follow", "Gift"
             ] : Rectangle {
-                height: 28px;
-                border-radius: 7px;
+                height: 26px;
+                border-radius: 6px;
                 background: Bridge.event-filter-idx == idx ? Palette.ink : Palette.surface-hover;
                 border-width: 1px;
                 border-color: Bridge.event-filter-idx == idx ? Palette.ink : Palette.border;
                 HorizontalLayout {
-                    padding-left: 11px;
-                    padding-right: 11px;
+                    padding-left: 9px; padding-right: 9px;
                     Text {
-                        text: f;
-                        font-size: 11.5px;
-                        font-weight: 700;
+                        text: f; font-size: 11px; font-weight: 700;
                         color: Bridge.event-filter-idx == idx ? #FFFFFF : Palette.text;
                         vertical-alignment: center;
                     }
                 }
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { Bridge.set-event-filter(idx); }
+                TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            for f[idx] in [
+                "Share", "Join", "Chat",
+                Bridge.is-en ? "Music" : "Musik"
+            ] : Rectangle {
+                height: 26px;
+                border-radius: 6px;
+                background: Bridge.event-filter-idx == (idx + 4) ? Palette.ink : Palette.surface-hover;
+                border-width: 1px;
+                border-color: Bridge.event-filter-idx == (idx + 4) ? Palette.ink : Palette.border;
+                HorizontalLayout {
+                    padding-left: 9px; padding-right: 9px;
+                    Text {
+                        text: f; font-size: 11px; font-weight: 700;
+                        color: Bridge.event-filter-idx == (idx + 4) ? #FFFFFF : Palette.text;
+                        vertical-alignment: center;
+                    }
                 }
+                TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx + 4); } }
             }
         }
 
         if Bridge.event-logs.length == 0 : Rectangle {
-            height: 52px;
+            height: 76px;
             background: Palette.surface-alt;
             border-radius: 9px;
             border-width: 1px;
             border-color: Palette.border;
             Text {
                 text: Bridge.is-en
-                    ? "No matching events yet. Connect TikTok or fire a test from Simulator."
-                    : "Belum ada event yang cocok. Hubungkan TikTok atau uji dari Simulator.";
-                font-size: 12.5px;
+                    ? "No matching events yet.\nConnect TikTok or use Simulator."
+                    : "Belum ada event.\nHubungkan TikTok atau pakai Simulator.";
+                font-size: 11.5px;
                 color: Palette.muted;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+                wrap: word-wrap;
             }
         }
 
         VerticalLayout {
-            spacing: 6px;
+            spacing: 5px;
             for entry in Bridge.event-logs : Rectangle {
-                height: 32px;
                 border-radius: 8px;
                 background: Palette.surface-alt;
-                HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 10px;
-                    alignment: start;
-                    Text {
-                        text: entry.time;
-                        font-size: 11px;
-                        font-weight: 500;
-                        color: Palette.subtle;
-                        vertical-alignment: center;
-                    }
-                    Rectangle {
-                        height: 20px;
-                        border-radius: 5px;
-                        background: entry.simulated ? Palette.amber-soft : Palette.ink;
-                        y: (parent.height - self.height) / 2;
-                        HorizontalLayout {
-                            padding-left: 6px;
-                            padding-right: 6px;
-                            Text {
-                                text: entry.tag;
-                                font-size: 10px;
-                                font-weight: 700;
-                                color: entry.simulated ? Palette.amber-text : #FFFFFF;
-                                vertical-alignment: center;
+                VerticalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Rectangle {
+                            height: 17px;
+                            border-radius: 4px;
+                            background: entry.simulated ? Palette.amber-soft : Palette.ink;
+                            HorizontalLayout {
+                                padding-left: 5px; padding-right: 5px;
+                                Text {
+                                    text: entry.tag; font-size: 9px; font-weight: 700;
+                                    color: entry.simulated ? Palette.amber-text : #FFFFFF;
+                                    vertical-alignment: center;
+                                }
                             }
+                        }
+                        Text {
+                            text: entry.user;
+                            font-size: 11.5px; font-weight: 700;
+                            color: Palette.ink;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: entry.time;
+                            font-size: 10px;
+                            color: Palette.subtle;
+                            vertical-alignment: center;
                         }
                     }
                     Text {
-                        text: entry.user;
-                        font-size: 12.5px;
-                        font-weight: 700;
-                        color: Palette.ink;
-                        vertical-alignment: center;
-                    }
-                    Text {
                         text: entry.detail;
-                        font-size: 12.5px;
+                        font-size: 11.5px;
                         color: Palette.muted;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        overflow: elide;
+                        wrap: word-wrap;
                     }
                 }
             }
         }
+    }
     }
 }

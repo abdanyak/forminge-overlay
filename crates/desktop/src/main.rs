@@ -232,6 +232,7 @@ impl AppStore {
         b.set_stat_gifts(SharedString::from(format!("{} ({} coin)", self.state.counters.gifts, self.state.counters.diamonds)));
         b.set_likes_progress((self.state.like_count as f32 / self.config.likes.goal.max(1) as f32).clamp(0.0, 1.0));
         self.sync_top_likers(win);
+        self.sync_goals_to_ui(win);
 
         b.set_val_tier_name(SharedString::from(self.state.valorant.tier_name.clone()));
         b.set_val_rr(self.state.valorant.rr);
@@ -240,6 +241,69 @@ impl AppStore {
         b.set_val_net_rr(SharedString::from(format!("{:+}", self.state.valorant.session_rr_delta)));
         b.set_val_peak(SharedString::from(self.state.valorant.peak_tier_name.clone()));
         b.set_val_error(SharedString::from(self.state.valorant.last_error.clone().unwrap_or_default()));
+    }
+
+    fn sync_goals_to_ui(&self, win: &AppWindow) {
+        let b = win.global::<Bridge>();
+        let tid = self.config.themes.global.as_str();
+        let tm = find_theme_meta(tid);
+        let port = self.config.server_port;
+        b.set_goal_theme_id(SharedString::from(tid));
+        if tm.transparent {
+            b.set_goal_theme_card_bg(Color::from_argb_u8(0, 0, 0, 0));
+            b.set_goal_theme_border(Color::from_argb_u8(0, 0, 0, 0));
+            b.set_goal_theme_count(Color::from_rgb_u8(17, 17, 17));
+            b.set_goal_theme_track(Color::from_argb_u8(120, 0, 0, 0));
+            b.set_goal_theme_accent(Color::from_rgb_u8(245, 158, 11));
+            b.set_goal_theme_radius(0.0);
+        } else {
+            let bg = parse_hex_color(tm.bg, Color::from_rgb_u8(255, 255, 255));
+            let brd = parse_hex_color(tm.border, Color::from_rgb_u8(17, 17, 17));
+            let txt = parse_hex_color(tm.text, Color::from_rgb_u8(17, 17, 17));
+            let acc = parse_hex_color(tm.accent, Color::from_rgb_u8(17, 17, 17));
+            let dark_bg = (bg.red() as u32 * 299 + bg.green() as u32 * 587 + bg.blue() as u32 * 114) / 1000 < 128;
+            let track = if dark_bg {
+                Color::from_rgb_u8(15, 23, 42)
+            } else {
+                Color::from_rgb_u8(228, 228, 231)
+            };
+            b.set_goal_theme_card_bg(bg);
+            b.set_goal_theme_border(brd);
+            b.set_goal_theme_count(Color::from_argb_u8(210, txt.red(), txt.green(), txt.blue()));
+            b.set_goal_theme_track(track);
+            b.set_goal_theme_accent(acc);
+            b.set_goal_theme_radius((tm.radius as f32).min(20.0));
+        }
+
+        let g = &self.config.goals;
+        let defs: [(&str, &str, &forminge_core::config::GoalItemConfig, u64); 6] = [
+            ("likes", "Likes", &g.likes, self.state.like_count),
+            ("followers", "New Followers", &g.followers, self.state.counters.follows),
+            ("shares", "Shares", &g.shares, self.state.counters.shares),
+            ("subscribers", "New Subscribers", &g.subscribers, self.state.counters.subscribes),
+            ("coins", "Coins", &g.coins, self.state.counters.diamonds),
+            ("viewers", "Viewer Count", &g.viewers, self.state.viewer_count),
+        ];
+        let mut cards = Vec::with_capacity(6);
+        for (key, label, item, current) in defs {
+            let target = item.target.max(1);
+            let ratio = (current as f32 / target as f32).clamp(0.0, 1.0);
+            let pct = ((current as f64 / target as f64) * 100.0).floor().clamp(0.0, 100.0) as u32;
+            cards.push(GoalCardData {
+                key: SharedString::from(key),
+                label: SharedString::from(label),
+                title: SharedString::from(item.title.clone()),
+                count_text: SharedString::from(format!("{} / {} {}", current, target, item.unit)),
+                pct_text: SharedString::from(format!("{}%", pct)),
+                ratio,
+                accent: parse_hex_color(&item.accent_color, Color::from_rgb_u8(14, 165, 233)),
+                show_pct: item.show_percent,
+                bar_h: item.bar_height as i32,
+                url: SharedString::from(format!("http://127.0.0.1:{port}/overlay/goals/{key}")),
+                use_theme: item.use_theme_color,
+            });
+        }
+        b.set_goal_cards(ModelRc::new(VecModel::from(cards)));
     }
 
     fn sync_all_to_ui(&mut self, win: &AppWindow) {
@@ -1990,6 +2054,172 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
                 s.config.likes.border_radius = br.get_likes_radius() as u32;
                 s.save_config(&w, true);
             }
+        });
+    }
+    // Goals Hub (6 live goal cards)
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_goal_select(move |key| {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let k = key.to_string();
+                br.set_goal_sel_key(key);
+                if k.is_empty() {
+                    return;
+                }
+                let s = st.borrow();
+                if let Some(it) = s.config.goals.item(&k) {
+                    let lbl = match k.as_str() {
+                        "likes" => "Likes",
+                        "followers" => "New Followers",
+                        "shares" => "Shares",
+                        "subscribers" => "New Subscribers",
+                        "coins" => "Coins",
+                        "viewers" => "Viewer Count",
+                        _ => "Goal",
+                    };
+                    br.set_goal_sel_label(SharedString::from(lbl));
+                    br.set_goal_sel_title(SharedString::from(it.title.clone()));
+                    br.set_goal_sel_target(SharedString::from(it.target.to_string()));
+                    br.set_goal_sel_unit(SharedString::from(it.unit.clone()));
+                    br.set_goal_sel_accent(SharedString::from(it.accent_color.clone()));
+                    br.set_goal_sel_bar_h(it.bar_height as i32);
+                    br.set_goal_sel_use_theme(it.use_theme_color);
+                    br.set_goal_sel_show_pct(it.show_percent);
+                }
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_goal_save(move || {
+            if let Some(w) = ww.upgrade() {
+                let br = w.global::<Bridge>();
+                let k = br.get_goal_sel_key().to_string();
+                let mut s = st.borrow_mut();
+                if let Some(it) = s.config.goals.item_mut(&k) {
+                    it.title = br.get_goal_sel_title().to_string();
+                    it.target = br.get_goal_sel_target().trim().parse::<u64>().unwrap_or(it.target).max(1);
+                    it.unit = br.get_goal_sel_unit().to_string();
+                    it.accent_color = br.get_goal_sel_accent().to_string();
+                    it.bar_height = br.get_goal_sel_bar_h().clamp(14, 48) as u32;
+                    it.use_theme_color = br.get_goal_sel_use_theme();
+                    it.show_percent = br.get_goal_sel_show_pct();
+                }
+                s.save_config(&w, true);
+                s.sync_goals_to_ui(&w);
+            }
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_goal_adjust(move |key, delta| {
+            let k = key.to_string();
+            let d = delta as i64;
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (msg_opt, likes_msg) = {
+                    let cfg = c.config.read().await;
+                    let mut s = c.state.write().await;
+                    match k.as_str() {
+                        "likes" => {
+                            let next = (s.like_count as i64).saturating_add(d).max(0) as u64;
+                            s.like_count = next;
+                            (None, Some(WsMessage::Likes {
+                                total: next,
+                                delta: if d > 0 { d as u64 } else { 0 },
+                                goal: cfg.likes.goal,
+                                recent_liker: s.recent_liker.clone(),
+                                top_likers: s.top_likers.clone(),
+                                viewer_count: s.viewer_count,
+                            }))
+                        }
+                        "followers" => {
+                            let next = (s.counters.follows as i64).saturating_add(d).max(0) as u64;
+                            s.counters.follows = next;
+                            (Some(WsMessage::Counters(s.counters.clone())), None)
+                        }
+                        "shares" => {
+                            let next = (s.counters.shares as i64).saturating_add(d).max(0) as u64;
+                            s.counters.shares = next;
+                            (Some(WsMessage::Counters(s.counters.clone())), None)
+                        }
+                        "subscribers" => {
+                            let next = (s.counters.subscribes as i64).saturating_add(d).max(0) as u64;
+                            s.counters.subscribes = next;
+                            (Some(WsMessage::Counters(s.counters.clone())), None)
+                        }
+                        "coins" => {
+                            let next = (s.counters.diamonds as i64).saturating_add(d).max(0) as u64;
+                            s.counters.diamonds = next;
+                            (Some(WsMessage::Counters(s.counters.clone())), None)
+                        }
+                        "viewers" => {
+                            let next = (s.viewer_count as i64).saturating_add(d).max(0) as u64;
+                            s.viewer_count = next;
+                            (None, Some(WsMessage::Likes {
+                                total: s.like_count,
+                                delta: 0,
+                                goal: cfg.likes.goal,
+                                recent_liker: s.recent_liker.clone(),
+                                top_likers: s.top_likers.clone(),
+                                viewer_count: next,
+                            }))
+                        }
+                        _ => (None, None),
+                    }
+                };
+                if let Some(m) = msg_opt { c.broadcast(m); }
+                if let Some(m) = likes_msg { c.broadcast(m); }
+                c.persist_session().await;
+            });
+        });
+    }
+    {
+        let st = store.clone();
+        b.on_goal_reset(move |key| {
+            let k = key.to_string();
+            let c = st.borrow().ctx_core.clone();
+            st.borrow().rt.spawn(async move {
+                let (msg_opt, likes_msg) = {
+                    let cfg = c.config.read().await;
+                    let mut s = c.state.write().await;
+                    match k.as_str() {
+                        "likes" => {
+                            s.like_count = 0;
+                            s.last_tiktok_total_likes = 0;
+                            s.clear_all_likers();
+                            (None, Some(WsMessage::Likes {
+                                total: 0,
+                                delta: 0,
+                                goal: cfg.likes.goal,
+                                recent_liker: None,
+                                top_likers: Vec::new(),
+                                viewer_count: s.viewer_count,
+                            }))
+                        }
+                        "followers" => { s.counters.follows = 0; (Some(WsMessage::Counters(s.counters.clone())), None) }
+                        "shares" => { s.counters.shares = 0; (Some(WsMessage::Counters(s.counters.clone())), None) }
+                        "subscribers" => { s.counters.subscribes = 0; (Some(WsMessage::Counters(s.counters.clone())), None) }
+                        "coins" => { s.counters.diamonds = 0; (Some(WsMessage::Counters(s.counters.clone())), None) }
+                        "viewers" => {
+                            s.viewer_count = 0;
+                            (None, Some(WsMessage::Likes {
+                                total: s.like_count,
+                                delta: 0,
+                                goal: cfg.likes.goal,
+                                recent_liker: s.recent_liker.clone(),
+                                top_likers: s.top_likers.clone(),
+                                viewer_count: 0,
+                            }))
+                        }
+                        _ => (None, None),
+                    }
+                };
+                if let Some(m) = msg_opt { c.broadcast(m); }
+                if let Some(m) = likes_msg { c.broadcast(m); }
+                c.persist_session().await;
+            });
         });
     }
     // Alerts

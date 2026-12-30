@@ -326,6 +326,27 @@ export interface PipLogConfig {
   font_size: number;
 }
 
+export type GoalKey = 'likes' | 'followers' | 'shares' | 'subscribers' | 'coins' | 'viewers';
+
+export interface GoalItemConfig {
+  title: string;
+  target: number;
+  unit: string;
+  accent_color: string;
+  use_theme_color: boolean;
+  show_percent: boolean;
+  bar_height: number;
+}
+
+export interface GoalsConfig {
+  likes: GoalItemConfig;
+  followers: GoalItemConfig;
+  shares: GoalItemConfig;
+  subscribers: GoalItemConfig;
+  coins: GoalItemConfig;
+  viewers: GoalItemConfig;
+}
+
 export interface CanvasProfile {
   id: string;
   name: string;
@@ -338,6 +359,7 @@ export interface AppConfig {
   start_minimized: boolean;
   tiktok: TikTokConfig;
   likes: LikesOverlayConfig;
+  goals?: GoalsConfig;
   alerts: AlertsOverlayConfig;
   avatar: AvatarOverlayConfig;
   valorant: ValorantOverlayConfig;

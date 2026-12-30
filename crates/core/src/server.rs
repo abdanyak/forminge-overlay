@@ -22,6 +22,7 @@ use tower_http::services::{ServeDir, ServeFile};
 
 const OVERLAY_SHARED_JS: &str = include_str!("../overlays/shared.js");
 const OVERLAY_LIKES_HTML: &str = include_str!("../overlays/likes.html");
+const OVERLAY_GOALS_HTML: &str = include_str!("../overlays/goals.html");
 const OVERLAY_ALERTS_HTML: &str = include_str!("../overlays/alerts.html");
 const OVERLAY_AVATAR_HTML: &str = include_str!("../overlays/avatar.html");
 const OVERLAY_VALORANT_HTML: &str = include_str!("../overlays/valorant.html");
@@ -96,6 +97,8 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/tiktok/gifts/refresh", post(tiktok_gifts_refresh))
         .route("/likes/adjust", post(likes_adjust))
         .route("/likes/reset", post(likes_reset))
+        .route("/goals/{kind}/adjust", post(goals_adjust))
+        .route("/goals/{kind}/reset", post(goals_reset))
         .route("/alerts/skip", post(alerts_skip))
         .route("/alerts/clear", post(alerts_clear))
         .route("/audio/devices", get(audio_devices))
@@ -154,6 +157,7 @@ pub fn build_router(ctx: AppContext, dashboard_dist: Option<PathBuf>) -> Router 
         .route("/ws", get(ws_handler))
         .route("/overlay/shared.js", get(|| async { ([(header::CONTENT_TYPE, "application/javascript; charset=utf-8")], OVERLAY_SHARED_JS) }))
         .route("/overlay/likes", get(|| async { Html(OVERLAY_LIKES_HTML) }))
+        .route("/overlay/goals/{kind}", get(|| async { Html(OVERLAY_GOALS_HTML) }))
         .route("/overlay/alerts", get(|| async { Html(OVERLAY_ALERTS_HTML) }))
         .route("/overlay/avatar", get(|| async { Html(OVERLAY_AVATAR_HTML) }))
         .route("/overlay/valorant", get(|| async { Html(OVERLAY_VALORANT_HTML) }))
@@ -356,6 +360,107 @@ async fn counters_reset(State(ctx): State<AppContext>) -> Json<serde_json::Value
     ctx.broadcast(WsMessage::Counters(counters.clone()));
     ctx.persist_session().await;
     Json(serde_json::json!({ "counters": counters }))
+}
+
+async fn goals_adjust(
+    State(ctx): State<AppContext>,
+    Path(kind): Path<String>,
+    Json(body): Json<AdjustLikesBody>,
+) -> Json<serde_json::Value> {
+    let k = kind.trim().to_ascii_lowercase();
+    if k == "likes" || k == "like" {
+        return likes_adjust(State(ctx), Json(body)).await;
+    }
+    let (current, counters, likes_msg) = {
+        let cfg = ctx.config.read().await;
+        let mut s = ctx.state.write().await;
+        let mut likes_broadcast = None;
+        let val = match k.as_str() {
+            "followers" | "follow" => {
+                let next = (s.counters.follows as i64).saturating_add(body.delta).max(0) as u64;
+                s.counters.follows = next;
+                next
+            }
+            "shares" | "share" => {
+                let next = (s.counters.shares as i64).saturating_add(body.delta).max(0) as u64;
+                s.counters.shares = next;
+                next
+            }
+            "subscribers" | "subscribe" | "subscribes" => {
+                let next = (s.counters.subscribes as i64).saturating_add(body.delta).max(0) as u64;
+                s.counters.subscribes = next;
+                next
+            }
+            "coins" | "coin" | "diamonds" => {
+                let next = (s.counters.diamonds as i64).saturating_add(body.delta).max(0) as u64;
+                s.counters.diamonds = next;
+                next
+            }
+            "viewers" | "viewer" => {
+                let next = (s.viewer_count as i64).saturating_add(body.delta).max(0) as u64;
+                s.viewer_count = next;
+                likes_broadcast = Some(WsMessage::Likes {
+                    total: s.like_count,
+                    delta: 0,
+                    goal: cfg.likes.goal,
+                    recent_liker: s.recent_liker.clone(),
+                    top_likers: s.top_likers.clone(),
+                    viewer_count: next,
+                });
+                next
+            }
+            _ => 0,
+        };
+        (val, s.counters.clone(), likes_broadcast)
+    };
+    if let Some(msg) = likes_msg {
+        ctx.broadcast(msg);
+    } else {
+        ctx.broadcast(WsMessage::Counters(counters));
+    }
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "kind": k, "current": current }))
+}
+
+async fn goals_reset(
+    State(ctx): State<AppContext>,
+    Path(kind): Path<String>,
+) -> Json<serde_json::Value> {
+    let k = kind.trim().to_ascii_lowercase();
+    if k == "likes" || k == "like" {
+        return likes_reset(State(ctx)).await;
+    }
+    let (counters, likes_msg) = {
+        let cfg = ctx.config.read().await;
+        let mut s = ctx.state.write().await;
+        let mut likes_broadcast = None;
+        match k.as_str() {
+            "followers" | "follow" => s.counters.follows = 0,
+            "shares" | "share" => s.counters.shares = 0,
+            "subscribers" | "subscribe" | "subscribes" => s.counters.subscribes = 0,
+            "coins" | "coin" | "diamonds" => s.counters.diamonds = 0,
+            "viewers" | "viewer" => {
+                s.viewer_count = 0;
+                likes_broadcast = Some(WsMessage::Likes {
+                    total: s.like_count,
+                    delta: 0,
+                    goal: cfg.likes.goal,
+                    recent_liker: s.recent_liker.clone(),
+                    top_likers: s.top_likers.clone(),
+                    viewer_count: 0,
+                });
+            }
+            _ => {}
+        }
+        (s.counters.clone(), likes_broadcast)
+    };
+    if let Some(msg) = likes_msg {
+        ctx.broadcast(msg);
+    } else {
+        ctx.broadcast(WsMessage::Counters(counters));
+    }
+    ctx.persist_session().await;
+    Json(serde_json::json!({ "kind": k, "current": 0 }))
 }
 
 async fn alerts_skip(State(ctx): State<AppContext>) -> Json<serde_json::Value> {

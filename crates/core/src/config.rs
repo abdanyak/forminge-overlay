@@ -79,6 +79,130 @@ impl Default for LikesOverlayConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct GoalItemConfig {
+    pub title: String,
+    pub target: u64,
+    pub unit: String,
+    pub accent_color: String,
+    pub use_theme_color: bool,
+    pub show_percent: bool,
+    pub bar_height: u32,
+}
+
+impl Default for GoalItemConfig {
+    fn default() -> Self {
+        Self {
+            title: "TARGET LIKES".to_string(),
+            target: 10_000,
+            unit: "Likes".to_string(),
+            accent_color: "#0ea5e9".to_string(),
+            use_theme_color: false,
+            show_percent: true,
+            bar_height: 26,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GoalsConfig {
+    pub likes: GoalItemConfig,
+    pub followers: GoalItemConfig,
+    pub shares: GoalItemConfig,
+    pub subscribers: GoalItemConfig,
+    pub coins: GoalItemConfig,
+    pub viewers: GoalItemConfig,
+}
+
+impl Default for GoalsConfig {
+    fn default() -> Self {
+        Self {
+            likes: GoalItemConfig {
+                title: "TARGET LIKES".to_string(),
+                target: 10_000,
+                unit: "Likes".to_string(),
+                accent_color: "#0ea5e9".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+            followers: GoalItemConfig {
+                title: "NEW FOLLOWERS".to_string(),
+                target: 200,
+                unit: "Followers".to_string(),
+                accent_color: "#0d9488".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+            shares: GoalItemConfig {
+                title: "TARGET SHARED".to_string(),
+                target: 10,
+                unit: "Shares".to_string(),
+                accent_color: "#f97316".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+            subscribers: GoalItemConfig {
+                title: "NEW SUBSCRIBERS".to_string(),
+                target: 100,
+                unit: "Subscribers".to_string(),
+                accent_color: "#9333ea".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+            coins: GoalItemConfig {
+                title: "TARGET COINS".to_string(),
+                target: 100,
+                unit: "Coins".to_string(),
+                accent_color: "#eab308".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+            viewers: GoalItemConfig {
+                title: "VIEWER COUNTS".to_string(),
+                target: 10,
+                unit: "Viewers".to_string(),
+                accent_color: "#1d4ed8".to_string(),
+                use_theme_color: false,
+                show_percent: true,
+                bar_height: 26,
+            },
+        }
+    }
+}
+
+impl GoalsConfig {
+    pub fn item(&self, kind: &str) -> Option<&GoalItemConfig> {
+        match kind {
+            "likes" => Some(&self.likes),
+            "followers" | "follow" => Some(&self.followers),
+            "shares" | "share" => Some(&self.shares),
+            "subscribers" | "subscribe" | "subscribes" => Some(&self.subscribers),
+            "coins" | "coin" | "diamonds" => Some(&self.coins),
+            "viewers" | "viewer" => Some(&self.viewers),
+            _ => None,
+        }
+    }
+
+    pub fn item_mut(&mut self, kind: &str) -> Option<&mut GoalItemConfig> {
+        match kind {
+            "likes" => Some(&mut self.likes),
+            "followers" | "follow" => Some(&mut self.followers),
+            "shares" | "share" => Some(&mut self.shares),
+            "subscribers" | "subscribe" | "subscribes" => Some(&mut self.subscribers),
+            "coins" | "coin" | "diamonds" => Some(&mut self.coins),
+            "viewers" | "viewer" => Some(&mut self.viewers),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AlertEventRule {
     pub enabled: bool,
     pub template: String,
@@ -843,6 +967,7 @@ pub struct AppConfig {
     pub start_minimized: bool,
     pub tiktok: TikTokConfig,
     pub likes: LikesOverlayConfig,
+    pub goals: GoalsConfig,
     pub alerts: AlertsOverlayConfig,
     pub avatar: AvatarOverlayConfig,
     pub valorant: ValorantOverlayConfig,
@@ -865,6 +990,7 @@ impl Default for AppConfig {
             start_minimized: false,
             tiktok: TikTokConfig::default(),
             likes: LikesOverlayConfig::default(),
+            goals: GoalsConfig::default(),
             alerts: AlertsOverlayConfig::default(),
             avatar: AvatarOverlayConfig::default(),
             valorant: ValorantOverlayConfig::default(),
@@ -947,6 +1073,7 @@ impl AppConfig {
             "language": self.language,
             "themes": self.themes,
             "likes": self.likes,
+            "goals": self.goals,
             "alerts": self.alerts,
             "avatar": self.avatar,
             "mlbb": {
@@ -1136,6 +1263,32 @@ impl AppConfig {
             }
             _ => "all".to_string(),
         };
+
+        let def_goals = GoalsConfig::default();
+        for (item, fallback) in [
+            (&mut self.goals.likes, &def_goals.likes),
+            (&mut self.goals.followers, &def_goals.followers),
+            (&mut self.goals.shares, &def_goals.shares),
+            (&mut self.goals.subscribers, &def_goals.subscribers),
+            (&mut self.goals.coins, &def_goals.coins),
+            (&mut self.goals.viewers, &def_goals.viewers),
+        ] {
+            item.target = item.target.max(1);
+            item.bar_height = item.bar_height.clamp(14, 48);
+            if item.title.trim().is_empty() {
+                item.title = fallback.title.clone();
+            } else {
+                item.title = item.title.trim().chars().take(40).collect();
+            }
+            if item.unit.trim().is_empty() {
+                item.unit = fallback.unit.clone();
+            } else {
+                item.unit = item.unit.trim().chars().take(24).collect();
+            }
+            if item.accent_color.trim().is_empty() {
+                item.accent_color = fallback.accent_color.clone();
+            }
+        }
     }
 
     pub fn load_from_dir(data_dir: &Path) -> Self {
@@ -1225,5 +1378,18 @@ mod tests {
         assert!((cfg.canvas.avatar.rotation - 270.0).abs() < 0.001);
         assert!((cfg.canvas.likes.rotation - 90.0).abs() < 0.001);
         assert_eq!(cfg.canvas.alerts.rotation, 0.0);
+
+        cfg.goals.likes.target = 0;
+        cfg.goals.likes.bar_height = 99;
+        cfg.goals.shares.title = "   ".to_string();
+        cfg.goals.coins.unit = "".to_string();
+        cfg.goals.viewers.accent_color = "".to_string();
+        cfg.sanitized();
+
+        assert_eq!(cfg.goals.likes.target, 1);
+        assert_eq!(cfg.goals.likes.bar_height, 48);
+        assert_eq!(cfg.goals.shares.title, "TARGET SHARED");
+        assert_eq!(cfg.goals.coins.unit, "Coins");
+        assert_eq!(cfg.goals.viewers.accent_color, "#1d4ed8");
     }
 }

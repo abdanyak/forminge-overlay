@@ -154,7 +154,9 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
   );
 
   return (
-    <div className="page-inner">
+    <div className="page-inner dashboard-page-inner">
+      <div className="dashboard-layout">
+        <div className="dashboard-main">
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-label">{t(lang, 'stat_likes')}</div>
@@ -440,8 +442,25 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
         </div>
       </div>
 
-      <div className="grid-split">
-        <div className="card stack">
+      <div className="card stack">
+        <div>
+          <div className="card-title">{t(lang, 'quick_test_title')}</div>
+          <div className="card-desc">{t(lang, 'quick_test_desc')}</div>
+        </div>
+        <div className="btn-row">
+          <button id="qt-like" className="btn" onClick={() => void fire('like_burst')}>♥ +50 Like</button>
+          <button id="qt-join" className="btn" onClick={() => void fire('join')}>{t(lang, 'ev_join')}</button>
+          <button id="qt-follow" className="btn" onClick={() => void fire('follow')}>{t(lang, 'ev_follow')}</button>
+          <button id="qt-share" className="btn" onClick={() => void fire('share')}>{t(lang, 'ev_share')}</button>
+          <button id="qt-gift" className="btn btn-primary" onClick={() => void fire('gift')}>🎁 {t(lang, 'ev_gift')}</button>
+          <button className="btn btn-sm" onClick={() => void api.testTalk(1800)}>
+            🎤 {t(lang, 'avatar_test_talk')}
+          </button>
+        </div>
+      </div>
+      </div>
+
+      <div className="card stack dashboard-log-rail">
             <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <div className="card-title">{t(lang, 'recent_feed_title')}</div>
@@ -711,25 +730,6 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
               ))}
             </div>
           )}
-        </div>
-
-        <div className="card stack">
-          <div>
-            <div className="card-title">{t(lang, 'quick_test_title')}</div>
-            <div className="card-desc">{t(lang, 'quick_test_desc')}</div>
-          </div>
-          <div className="btn-row">
-            <button id="qt-like" className="btn" onClick={() => void fire('like_burst')}>♥ +50 Like</button>
-            <button id="qt-join" className="btn" onClick={() => void fire('join')}>{t(lang, 'ev_join')}</button>
-            <button id="qt-follow" className="btn" onClick={() => void fire('follow')}>{t(lang, 'ev_follow')}</button>
-            <button id="qt-share" className="btn" onClick={() => void fire('share')}>{t(lang, 'ev_share')}</button>
-            <button id="qt-gift" className="btn btn-primary" onClick={() => void fire('gift')}>🎁 {t(lang, 'ev_gift')}</button>
-          </div>
-          <div className="btn-row">
-            <button className="btn btn-sm" onClick={() => void api.testTalk(1800)}>
-              🎤 {t(lang, 'avatar_test_talk')}
-            </button>
-          </div>
         </div>
       </div>
     </div>

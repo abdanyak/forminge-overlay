@@ -367,7 +367,14 @@ export function App() {
             <ThemesPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
           )}
           {page === 'likes' && (
-            <LikesPage lang={lang} config={config} likeCount={state.like_count} onSaveConfig={saveConfig} notify={notify} />
+            <LikesPage
+              lang={lang}
+              config={config}
+              likeCount={state.like_count}
+              state={state}
+              onSaveConfig={saveConfig}
+              notify={notify}
+            />
           )}
           {page === 'alerts' && (
             <AlertsPage lang={lang} config={config} onSaveConfig={saveConfig} notify={notify} />
