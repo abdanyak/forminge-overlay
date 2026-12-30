@@ -152,27 +152,136 @@ export component LikesPage inherits VerticalLayout {
     alignment: start;
 
     PageHeader {
-        title: "Goals";
+        title: "Goals & Like Counter";
         subtitle: Bridge.is-en
-            ? "6 live goal cards (Likes, Followers, Shares, Subscribers, Coins, Viewers) styled with your active theme + Classic Like Counter."
-            : "6 kartu target live (Likes, Followers, Shares, Subscribers, Coins, Viewers) sesuai tema aktif + Like Counter klasik.";
+            ? "Classic Like Counter (/overlay/likes) + 5 live Goal cards styled with your active theme. Toggle them inside Canvas Overlay Studio."
+            : "Like Counter klasik (/overlay/likes) + 5 kartu Goal live sesuai tema aktif. Aktifkan di halaman Canvas Overlay Studio.";
     }
 
-    // 2x3 Goals Grid
-    if Bridge.goal-cards.length >= 2 : HorizontalLayout {
+    // 2x3 Grid: Slot #1 = Classic Like Counter (/overlay/likes), Slots #2..#6 = 5 Goal cards
+    if Bridge.goal-cards.length >= 1 : HorizontalLayout {
         spacing: 14px;
+        // Slot #1: Classic Like Counter (always keeps /overlay/likes copy link visible!)
+        Card {
+            horizontal-stretch: 1;
+            border-color: Bridge.goal-show-classic ? Palette.ink : Palette.border;
+            border-width: Bridge.goal-show-classic ? 2px : 1px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Like Counter";
+                    font-size: 13.5px;
+                    font-weight: 800;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    height: 20px;
+                    border-radius: 999px;
+                    background: Palette.surface-hover;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text {
+                            text: Bridge.is-en ? "Top N + Bar" : "Top N + Bar";
+                            font-size: 10px;
+                            font-weight: 700;
+                            color: Palette.muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            CheckerStage {
+                height: 92px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                Rectangle {
+                    x: 12px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 24px;
+                    height: 68px;
+                    border-radius: Bridge.likes-preview-transparent ? 0px : min(16px, Bridge.likes-radius * 1px);
+                    background: Bridge.likes-preview-transparent ? #0F172AB8 : Bridge.likes-preview-bg;
+                    border-width: Bridge.likes-preview-transparent ? 0px : 2px;
+                    border-color: Bridge.likes-preview-accent;
+
+                    VerticalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 9px;
+                        padding-bottom: 10px;
+                        spacing: 7px;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: Bridge.likes-title;
+                                font-size: 12.5px;
+                                font-weight: 900;
+                                color: Bridge.likes-preview-accent;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: Bridge.stat-likes + " / " + Bridge.likes-goal;
+                                font-size: 11.5px;
+                                font-weight: 800;
+                                color: Bridge.likes-preview-transparent ? #FFFFFF : Bridge.likes-preview-text;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            height: 22px;
+                            border-radius: 11px;
+                            background: #80808033;
+                            clip: true;
+                            Rectangle {
+                                x: 0; y: 0; height: parent.height;
+                                width: parent.width * clamp(Bridge.likes-progress, 0.0, 1.0);
+                                border-radius: 11px;
+                                background: Bridge.likes-preview-accent;
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: "Overlay"; font-size: 11px; font-weight: 600; color: Palette.muted; vertical-alignment: center; }
+                ModernInput { horizontal-stretch: 1; text: "http://127.0.0.1:" + Bridge.server-port + "/overlay/likes"; read-only: true; }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Copy" : "Salin";
+                    clicked => { Bridge.copy-text("http://127.0.0.1:" + Bridge.server-port + "/overlay/likes", "Like Counter"); }
+                }
+                SecondaryBtn {
+                    height: 30px;
+                    text: Bridge.is-en ? "Open" : "Buka";
+                    clicked => { Bridge.open-url("http://127.0.0.1:" + Bridge.server-port + "/overlay/likes"); }
+                }
+                PrimaryBtn {
+                    height: 30px;
+                    text: Bridge.goal-show-classic ? (Bridge.is-en ? "Close" : "Tutup") : (Bridge.is-en ? "Configure" : "Atur");
+                    clicked => { Bridge.goal-show-classic = !Bridge.goal-show-classic; }
+                }
+            }
+        }
         GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[0]; selected: Bridge.goal-sel-key == Bridge.goal-cards[0].key; }
+    }
+    if Bridge.goal-cards.length >= 3 : HorizontalLayout {
+        spacing: 14px;
         GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[1]; selected: Bridge.goal-sel-key == Bridge.goal-cards[1].key; }
-    }
-    if Bridge.goal-cards.length >= 4 : HorizontalLayout {
-        spacing: 14px;
         GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[2]; selected: Bridge.goal-sel-key == Bridge.goal-cards[2].key; }
-        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[3]; selected: Bridge.goal-sel-key == Bridge.goal-cards[3].key; }
     }
-    if Bridge.goal-cards.length >= 6 : HorizontalLayout {
+    if Bridge.goal-cards.length >= 5 : HorizontalLayout {
         spacing: 14px;
+        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[3]; selected: Bridge.goal-sel-key == Bridge.goal-cards[3].key; }
         GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[4]; selected: Bridge.goal-sel-key == Bridge.goal-cards[4].key; }
-        GoalTile { horizontal-stretch: 1; item: Bridge.goal-cards[5]; selected: Bridge.goal-sel-key == Bridge.goal-cards[5].key; }
     }
 
     // Inline Customize Card for Selected Goal

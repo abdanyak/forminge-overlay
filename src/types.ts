@@ -306,6 +306,11 @@ export interface CanvasConfig {
   avatar: CanvasItem;
   music: CanvasItem;
   gifters?: CanvasItem;
+  goal_followers?: CanvasItem;
+  goal_shares?: CanvasItem;
+  goal_subscribers?: CanvasItem;
+  goal_coins?: CanvasItem;
+  goal_viewers?: CanvasItem;
 }
 
 export interface UpdaterConfig {

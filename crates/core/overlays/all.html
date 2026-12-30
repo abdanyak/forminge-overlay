@@ -39,6 +39,11 @@
     <iframe id="f-avatar" src="/overlay/avatar?tight=1"></iframe>
     <iframe id="f-music" src="/overlay/music?tight=1"></iframe>
     <iframe id="f-gifters" src="/overlay/gifters?tight=1"></iframe>
+    <iframe id="f-goal_followers" src="/overlay/goals/followers?tight=1"></iframe>
+    <iframe id="f-goal_shares" src="/overlay/goals/shares?tight=1"></iframe>
+    <iframe id="f-goal_subscribers" src="/overlay/goals/subscribers?tight=1"></iframe>
+    <iframe id="f-goal_coins" src="/overlay/goals/coins?tight=1"></iframe>
+    <iframe id="f-goal_viewers" src="/overlay/goals/viewers?tight=1"></iframe>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
@@ -51,6 +56,11 @@
       avatar: document.getElementById('f-avatar'),
       music: document.getElementById('f-music'),
       gifters: document.getElementById('f-gifters'),
+      goal_followers: document.getElementById('f-goal_followers'),
+      goal_shares: document.getElementById('f-goal_shares'),
+      goal_subscribers: document.getElementById('f-goal_subscribers'),
+      goal_coins: document.getElementById('f-goal_coins'),
+      goal_viewers: document.getElementById('f-goal_viewers'),
     };
     const autoHeights = { likes: 0, valorant: 0, mlbb: 0, music: 0, gifters: 0 };
     let cw = 1920;

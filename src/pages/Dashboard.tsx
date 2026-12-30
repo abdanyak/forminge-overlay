@@ -339,17 +339,18 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
         )}
       </div>
 
-      <div className="grid-2">
+      <div className="dashboard-connect-grid">
         <div className="card stack">
           <div>
             <div className="card-title">{t(lang, 'tiktok_card_title')}</div>
             <div className="card-desc">{t(lang, 'tiktok_card_desc')}</div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input
               id="tiktok-username-input"
               className="input input-mono"
+              style={{ flex: 1, minWidth: 0 }}
               value={username}
               placeholder={t(lang, 'tiktok_placeholder')}
               onChange={(e) => setUsername(e.target.value)}
@@ -358,11 +359,23 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
               }}
             />
             {isActive ? (
-              <button id="tiktok-disconnect-btn" className="btn btn-danger" onClick={handleDisconnect} disabled={busy}>
+              <button
+                id="tiktok-disconnect-btn"
+                className="btn btn-danger"
+                style={{ flexShrink: 0 }}
+                onClick={handleDisconnect}
+                disabled={busy}
+              >
                 {isConnecting ? t(lang, 'cancel') : t(lang, 'disconnect')}
               </button>
             ) : (
-              <button id="tiktok-connect-btn" className="btn btn-primary" onClick={handleConnect} disabled={busy || !username.trim()}>
+              <button
+                id="tiktok-connect-btn"
+                className="btn btn-primary"
+                style={{ flexShrink: 0 }}
+                onClick={handleConnect}
+                disabled={busy || !username.trim()}
+              >
                 {t(lang, 'connect')}
               </button>
             )}
@@ -424,21 +437,27 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
             <div className="card-desc">{t(lang, 'overlay_urls_desc')}</div>
           </div>
 
-          {overlayLinks.map((item) => {
-            const fullUrl = `${base}${item.path}`;
-            return (
-              <div className="url-row" key={item.path}>
-                <span className="url-label">{t(lang, item.key)}</span>
-                <span className="url-code" title={fullUrl}>{fullUrl}</span>
-                <button className="btn btn-sm" onClick={() => void copyUrl(fullUrl)}>
-                  {t(lang, 'copy')}
-                </button>
-                <a className="btn btn-sm" href={fullUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
-                  {t(lang, 'open')}
-                </a>
-              </div>
-            );
-          })}
+          <div className="stack" style={{ gap: 7 }}>
+            {overlayLinks.map((item) => {
+              const fullUrl = `${base}${item.path}`;
+              return (
+                <div className="dashboard-url-row" key={item.path}>
+                  <div className="dashboard-url-meta">
+                    <span className="dashboard-url-label">{t(lang, item.key)}</span>
+                    <span className="dashboard-url-code" title={fullUrl}>{fullUrl}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button className="btn btn-sm" onClick={() => void copyUrl(fullUrl)}>
+                      {lang === 'en' ? 'Copy' : 'Salin'}
+                    </button>
+                    <a className="btn btn-sm" href={fullUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                      {t(lang, 'open')}
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -461,28 +480,30 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
       </div>
 
       <div className="card stack dashboard-log-rail">
-            <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div className="card-title">{t(lang, 'recent_feed_title')}</div>
-                <span
-                  className="pill"
-                  style={{
-                    background: pipOpenLive ? '#dcfce7' : '#f4f4f5',
-                    color: pipOpenLive ? '#166534' : '#52525b',
-                    fontWeight: 700,
-                    fontSize: 10.5,
-                  }}
-                >
-                  {pipOpenLive
-                    ? lang === 'en'
-                      ? 'PiP Open'
-                      : 'PiP Terbuka'
-                    : lang === 'en'
-                    ? 'PiP Closed'
-                    : 'PiP Tertutup'}
-                </span>
-              </div>
-              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="card-title">{t(lang, 'recent_feed_title')}</div>
+              <span
+                className="pill"
+                style={{
+                  background: pipOpenLive ? '#dcfce7' : '#f4f4f5',
+                  color: pipOpenLive ? '#166534' : '#52525b',
+                  fontWeight: 700,
+                  fontSize: 10.5,
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {pipOpenLive
+                  ? lang === 'en'
+                    ? 'PiP Open'
+                    : 'PiP Terbuka'
+                  : lang === 'en'
+                  ? 'PiP Closed'
+                  : 'PiP Tertutup'}
+              </span>
+            </div>
+
+            <div className="btn-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {!pipOpenLive ? (
                   <button
                     id="pip-log-open-btn"
@@ -549,7 +570,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                       }
                     }}
                   >
-                    {lang === 'en' ? 'Pin / Click-Through' : 'Pin / Klik Tembus'}
+                    {lang === 'en' ? 'Pin' : 'Pin'}
                   </button>
                 )}
                 {pipPinned && (
@@ -573,7 +594,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                       }
                     }}
                   >
-                    {lang === 'en' ? 'Unlock PiP' : 'Buka Kunci PiP'}
+                    {lang === 'en' ? 'Unlock' : 'Buka Kunci'}
                   </button>
                 )}
                 <button
@@ -596,12 +617,11 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                 >
                   {t(lang, 'reset_counters')}
                 </button>
-              </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
-              <span style={{ color: '#71717a', fontWeight: 600 }}>
-                {lang === 'en' ? 'PiP Opacity:' : 'Opasitas PiP:'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              <span style={{ color: '#71717a', fontWeight: 600, flexShrink: 0 }}>
+                {lang === 'en' ? 'Opacity' : 'Opasitas'}
               </span>
               <input
                 type="range"
@@ -635,37 +655,42 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                     notify(err instanceof Error ? err.message : String(err));
                   }
                 }}
-                style={{ width: 120 }}
+                style={{ flex: 1, minWidth: 70, accentColor: '#09090b' }}
                 title={lang === 'en' ? '0% shows bubbles only' : '0% = hanya bubble chat tanpa background'}
               />
-              <span style={{ fontWeight: 700, minWidth: 34 }}>{Math.round(localOpacity * 100)}%</span>
-              <span style={{ color: '#71717a', fontWeight: 600, marginLeft: 4 }}>
-                {lang === 'en' ? 'Zoom:' : 'Zoom:'}
+              <span style={{ fontWeight: 700, minWidth: 34, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {Math.round(localOpacity * 100)}%
               </span>
-              <button
-                className="btn btn-sm"
-                style={{ padding: '2px 7px' }}
-                onClick={async () => {
-                  const nextSize = Math.max(10, (config.pip_log?.font_size ?? 12) - 1);
-                  await api.updatePipLog({ font_size: nextSize }).catch(() => {});
-                }}
-              >
-                −
-              </button>
-              <span style={{ fontWeight: 700, minWidth: 34, textAlign: 'center' }}>
-                {Math.round(((config.pip_log?.font_size ?? 12) / 12) * 100)}%
-              </span>
-              <button
-                className="btn btn-sm"
-                style={{ padding: '2px 7px' }}
-                onClick={async () => {
-                  const nextSize = Math.min(24, (config.pip_log?.font_size ?? 12) + 1);
-                  await api.updatePipLog({ font_size: nextSize }).catch(() => {});
-                }}
-              >
-                +
-              </button>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, cursor: 'pointer', marginLeft: 4 }}>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ color: '#71717a', fontWeight: 600 }}>Zoom</span>
+                <button
+                  className="btn btn-sm"
+                  style={{ padding: '2px 7px' }}
+                  onClick={async () => {
+                    const nextSize = Math.max(10, (config.pip_log?.font_size ?? 12) - 1);
+                    await api.updatePipLog({ font_size: nextSize }).catch(() => {});
+                  }}
+                >
+                  −
+                </button>
+                <span style={{ fontWeight: 700, minWidth: 36, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                  {Math.round(((config.pip_log?.font_size ?? 12) / 12) * 100)}%
+                </span>
+                <button
+                  className="btn btn-sm"
+                  style={{ padding: '2px 7px' }}
+                  onClick={async () => {
+                    const nextSize = Math.min(24, (config.pip_log?.font_size ?? 12) + 1);
+                    await api.updatePipLog({ font_size: nextSize }).catch(() => {});
+                  }}
+                >
+                  +
+                </button>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>
                 <span className="switch">
                   <input
                     type="checkbox"
@@ -690,16 +715,16 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                   />
                   <span className="switch-track" />
                 </span>
-                <span>{pipTransparent ? 'Transparan: ON' : 'Transparan: OFF'}</span>
+                <span style={{ fontSize: 11.5 }}>{pipTransparent ? 'Transparan' : 'Solid'}</span>
               </label>
-              {pipPinned && (
-                <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 11 }}>
-                  {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}
-                </span>
-              )}
             </div>
+            {pipPinned && (
+              <span className="pill" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: 10.5, alignSelf: 'flex-start' }}>
+                {lang === 'en' ? 'CLICK-THROUGH ACTIVE' : 'KLIK TEMBUS AKTIF'}
+              </span>
+            )}
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
             {LOG_FILTERS.map((f) => {
               const active = logFilter === f.id;
               return (
@@ -707,6 +732,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
                   key={f.id}
                   id={`log-filter-${f.id}`}
                   className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                  style={{ padding: '4px 8px', fontSize: 11.5 }}
                   onClick={() => void api.updatePipLog({ filter: f.id })}
                 >
                   {lang === 'en' ? f.labelEn : f.labelId}

@@ -393,23 +393,25 @@
         lastCurrent = current;
       }
 
-      FM.connectWs(function (type, data) {
-        if (type === 'snapshot') {
-          lastConfig = data.config || lastConfig;
-          lastState = data.state || lastState;
-          render();
-        } else if (type === 'config_updated') {
-          lastConfig = data || lastConfig;
-          render();
-        } else if (type === 'likes') {
-          lastState = Object.assign({}, lastState || {}, {
-            like_count: data.total,
-            viewer_count: typeof data.viewer_count === 'number' ? data.viewer_count : (lastState && lastState.viewer_count) || 0,
-          });
-          render();
-        } else if (type === 'counters') {
-          lastState = Object.assign({}, lastState || {}, { counters: data });
-          render();
+      FM.connectWS({
+        onMessage(type, data) {
+          if (type === 'snapshot') {
+            lastConfig = data.config || lastConfig;
+            lastState = data.state || lastState;
+            render();
+          } else if (type === 'config_updated') {
+            lastConfig = data || lastConfig;
+            render();
+          } else if (type === 'likes') {
+            lastState = Object.assign({}, lastState || {}, {
+              like_count: data.total,
+              viewer_count: typeof data.viewer_count === 'number' ? data.viewer_count : (lastState && lastState.viewer_count) || 0,
+            });
+            render();
+          } else if (type === 'counters') {
+            lastState = Object.assign({}, lastState || {}, { counters: data });
+            render();
+          }
         }
       });
     })();

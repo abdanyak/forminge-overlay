@@ -196,6 +196,16 @@ export component CanvasPage inherits VerticalLayout {
             ToggleSwitch { checked <=> Bridge.cv-music-vis; label: Bridge.is-en ? "Music" : "Musik"; toggled => { Bridge.canvas-dirty = true; } }
             ToggleSwitch { checked <=> Bridge.cv-gifters-vis; label: "Gifters"; toggled => { Bridge.canvas-dirty = true; } }
         }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            FieldLabel { text: "Goals:"; vertical-alignment: center; }
+            ToggleSwitch { checked <=> Bridge.cv-gf-vis; label: "Followers"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-gs-vis; label: "Shares"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-gsub-vis; label: "Subscribers"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-gc-vis; label: "Coins"; toggled => { Bridge.canvas-dirty = true; } }
+            ToggleSwitch { checked <=> Bridge.cv-gv-vis; label: "Viewers"; toggled => { Bridge.canvas-dirty = true; } }
+        }
     }
 
     Card {
@@ -255,6 +265,31 @@ export component CanvasPage inherits VerticalLayout {
                     key: "gifters"; label: "👑 TOP GIFTERS (" + Bridge.gifters-total-coins + ")"; tf-tag: Bridge.cv-gifters-tf;
                     box-bg: #FEF3C7EE; box-fg: #09090B;
                     wx: Bridge.cv-gifters-x; wy: Bridge.cv-gifters-y; ww: Bridge.cv-gifters-w; wh: Bridge.cv-gifters-h; ws: Bridge.cv-gifters-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gf-vis : CanvasWidgetBox {
+                    key: "goal_followers"; label: "GOAL: FOLLOWERS"; tf-tag: Bridge.cv-gf-tf;
+                    box-bg: #CCFBF1EE; box-fg: #0F766E;
+                    wx: Bridge.cv-gf-x; wy: Bridge.cv-gf-y; ww: Bridge.cv-gf-w; wh: Bridge.cv-gf-h; ws: Bridge.cv-gf-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gs-vis : CanvasWidgetBox {
+                    key: "goal_shares"; label: "GOAL: SHARES"; tf-tag: Bridge.cv-gs-tf;
+                    box-bg: #FFEDD5EE; box-fg: #C2410C;
+                    wx: Bridge.cv-gs-x; wy: Bridge.cv-gs-y; ww: Bridge.cv-gs-w; wh: Bridge.cv-gs-h; ws: Bridge.cv-gs-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gsub-vis : CanvasWidgetBox {
+                    key: "goal_subscribers"; label: "GOAL: SUBSCRIBERS"; tf-tag: Bridge.cv-gsub-tf;
+                    box-bg: #F3E8FFEE; box-fg: #7E22CE;
+                    wx: Bridge.cv-gsub-x; wy: Bridge.cv-gsub-y; ww: Bridge.cv-gsub-w; wh: Bridge.cv-gsub-h; ws: Bridge.cv-gsub-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gc-vis : CanvasWidgetBox {
+                    key: "goal_coins"; label: "GOAL: COINS"; tf-tag: Bridge.cv-gc-tf;
+                    box-bg: #FEF9C3EE; box-fg: #A16207;
+                    wx: Bridge.cv-gc-x; wy: Bridge.cv-gc-y; ww: Bridge.cv-gc-w; wh: Bridge.cv-gc-h; ws: Bridge.cv-gc-s; zoom: Bridge.canvas-zoom;
+                }
+                if Bridge.cv-gv-vis : CanvasWidgetBox {
+                    key: "goal_viewers"; label: "GOAL: VIEWERS"; tf-tag: Bridge.cv-gv-tf;
+                    box-bg: #DBEAFEEE; box-fg: #1D4ED8;
+                    wx: Bridge.cv-gv-x; wy: Bridge.cv-gv-y; ww: Bridge.cv-gv-w; wh: Bridge.cv-gv-h; ws: Bridge.cv-gv-s; zoom: Bridge.canvas-zoom;
                 }
 
                 // Active Smart Magnetic Snap Guides

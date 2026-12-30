@@ -811,6 +811,11 @@ pub struct CanvasConfig {
     pub avatar: CanvasItem,
     pub music: CanvasItem,
     pub gifters: CanvasItem,
+    pub goal_followers: CanvasItem,
+    pub goal_shares: CanvasItem,
+    pub goal_subscribers: CanvasItem,
+    pub goal_coins: CanvasItem,
+    pub goal_viewers: CanvasItem,
 }
 
 impl Default for CanvasConfig {
@@ -885,6 +890,56 @@ impl Default for CanvasConfig {
                 y: 220.0,
                 w: 440.0,
                 h: 260.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goal_followers: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 32.0,
+                w: 440.0,
+                h: 108.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goal_shares: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 152.0,
+                w: 440.0,
+                h: 108.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goal_subscribers: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 272.0,
+                w: 440.0,
+                h: 108.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goal_coins: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 392.0,
+                w: 440.0,
+                h: 108.0,
+                scale: 1.0,
+                z: 2,
+                ..CanvasItem::default()
+            },
+            goal_viewers: CanvasItem {
+                visible: false,
+                x: 500.0,
+                y: 512.0,
+                w: 440.0,
+                h: 108.0,
                 scale: 1.0,
                 z: 2,
                 ..CanvasItem::default()
@@ -1051,6 +1106,11 @@ fn sanitize_canvas(canvas: &mut CanvasConfig) {
         &mut canvas.avatar,
         &mut canvas.music,
         &mut canvas.gifters,
+        &mut canvas.goal_followers,
+        &mut canvas.goal_shares,
+        &mut canvas.goal_subscribers,
+        &mut canvas.goal_coins,
+        &mut canvas.goal_viewers,
     ] {
         item.w = item.w.clamp(120.0, max_dim);
         item.h = item.h.clamp(60.0, max_dim);

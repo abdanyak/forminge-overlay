@@ -19,17 +19,19 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.9 — Halaman Goals (6 Kartu Sesuai Tema), Log Event Paling Kanan & Installer Ringan
+## v1.4.10 — Goals di Canvas Overlay, Like Counter Utama & Fix Layout Ringkasan
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.9_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.6 MB installer** (`v1.4.8`: `12.17 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.9_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.8`: `7.43 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.10_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.8 MB installer** (`v1.4.9`: `12.41 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.10_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.9`: `7.45 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.9`:**
-- **Halaman `Goals` Menggantikan `Like Counter` (6 Kartu Sesuai Foto + 10 Tema)**: Sidebar kiri kini menampilkan **`Goals`** berisi grid 2×3 live card (**`Likes`**, **`New Followers`**, **`Shares`**, **`New Subscribers`**, **`Coins`**, **`Viewer Count`**) lengkap dengan bar pill tebal + persentase `%`, URL Browser Source terpisah **`/overlay/goals/{kind}`**, tombol **`Salin`**, dan panel **`Customize`** (Judul, Target, Unit, Warna Aksen, Tinggi Bar, toggle *Ikuti Warna Tema Aktif*, toggle *Tampilkan %*, plus tes `+1/+10/+100/+1000/Reset`). Seluruh kartu dan [`goals.html`](crates/core/overlays/goals.html) mengikuti gaya **10 tema aktif** di kedua edisi (`WebView2` & `Slint`). Bagian **`Like Counter Klasik & Top N Likers (/overlay/likes)`** tetap tersedia sebagai section *collapsible* di bawahnya agar fitur lama tidak hilang.
-- **`Log Event Terbaru` Dipindah ke Kolom Paling Kanan (`Ringkasan`)**: Mengisi ruang kosong kanan pada layar lebar (kolom *sticky* di [`Dashboard.tsx`](src/pages/Dashboard.tsx) & kolom kanan `340px` di [`dashboard.slint`](crates/desktop/ui/pages/dashboard.slint)) agar lebih banyak event live terlihat tanpa menggulir halaman.
-- *Termasuk seluruh optimasi `v1.4.8`:* `yt-dlp.exe` (`~22.6 MB`) tidak lagi dibundel di installer (auto-download + cek `SHA2-256SUMS` + refresh mingguan di latar belakang), NSIS `SetCompressor /SOLID lzma`, `opt-level = 3`, `lto = "fat"`, `strip = true`, serta seluruh perbaikan `v1.4.5–v1.4.7` (bubble chat solid opaque, fix transparansi `#root`, shadow bubble dimatikan, Canvas Flip/Rotasi/Profil/1 px, fallback 4 tahap `yt-dlp` anti-403).
+**Pembaruan `v1.4.10`:**
+- **5 Widget `Goals` di Canvas Overlay Studio & `/overlay/all`**: Kini **`goal_followers`**, **`goal_shares`**, **`goal_subscribers`**, **`goal_coins`**, dan **`goal_viewers`** dapat diaktifkan, digeser, di-flip/rotasi, dan disimpan ke profil di **Canvas Overlay Studio** (`WebView2` & `Slint`) serta otomatis tampil di **`/overlay/all`**.
+- **Hapus Kartu `TARGET LIKES` → `Like Counter` Kembali di Slot #1**: Pada halaman **`Goals`**, kartu `TARGET LIKES` dihapus dan diganti **`Like Counter` (`/overlay/likes`)** langsung di posisi pertama dengan tombol **`Salin`**, **`Buka`**, dan **`Atur`** (membuka editor klasik & Top N di bawahnya). URL `/overlay/likes` tetap aktif dan kompatibel.
+- **Fix Koneksi WebSocket `goals.html`**: Memperbaiki bug `FM.connectWs` → `FM.connectWS({ onMessage })` agar seluruh overlay `/overlay/goals/{kind}` langsung menerima update realtime di OBS.
+- **Fix Layout Halaman `Ringkasan` (Anti-Stretch & Anti-Overflow)**: Ukuran jendela default dinaikkan ke **`1360×840`** di kedua edisi, memperbaiki `.app-shell` & `.url-row` (`min-width: 0`) agar tombol **`Salin`/`Buka`** tidak keluar kartu, merapikan baris kontrol PiP kanan (`Opasitas`, `Zoom`, `Transparan`), grid stat adaptif (`auto-fit` di WebView2, **2×3** di Slint), serta kolom **`Log Event Terbaru`** sejajar penuh di sisi kanan.
+- *Termasuk seluruh fitur `v1.4.8–v1.4.9`:* Installer ringan (`yt-dlp.exe` auto-download + cek `SHA2-256SUMS` + refresh mingguan, `SetCompressor /SOLID lzma`, `opt-level = 3`, `lto = "fat"`, `strip = true`), bubble chat solid opaque, Canvas Flip/Rotasi/Profil/1 px, fallback 4 tahap `yt-dlp` anti-403.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.
@@ -107,7 +109,7 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
   <img src="docs/images/canvas-studio.png" alt="Canvas Overlay Studio Pure Rust" width="100%" />
 </p>
 
-Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Gifters`, `Valorant`, `MLBB`, `Avatar`, `Music`) langsung di atas canvas transparan dengan **Smart Magnetic Snap Guides**, preset resolusi (`1920×1080`, `1280×720`, `1080×1920`, `720×1280`), zoom, resize handle, dan geser tombol panah (`Shift` = 10px), lalu tempel cukup **1 URL `/overlay/all`** di OBS / TikTok Live Studio.
+Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Gifters`, `Goals: Followers/Shares/Subscribers/Coins/Viewers`, `Valorant`, `MLBB`, `Avatar`, `Music`) langsung di atas canvas transparan dengan **Smart Magnetic Snap Guides**, preset resolusi (`1920×1080`, `1280×720`, `1080×1920`, `720×1280`), zoom, resize handle, flip/rotasi, profil canvas, dan geser tombol panah (`Shift` = 10px), lalu tempel cukup **1 URL `/overlay/all`** di OBS / TikTok Live Studio.
 
 ---
 
@@ -117,6 +119,7 @@ Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Gifters`, `Valorant`, `MLBB
 |---|---|---|
 | **Semua Overlay** | `http://127.0.0.1:3847/overlay/all` | Gabungan seluruh widget sesuai tata letak Canvas Studio |
 | **Like Counter** | `http://127.0.0.1:3847/overlay/likes` | Tambahkan `?anchor=top` agar Top Likers memanjang ke bawah |
+| **Goals (5 Kartu)** | `http://127.0.0.1:3847/overlay/goals/{kind}` | `followers`, `shares`, `subscribers`, `coins`, `viewers` (ikut 10 tema aktif) |
 | **Live Alerts** | `http://127.0.0.1:3847/overlay/alerts` | Join, Follow, Share, Gift + Gift Khusus (katalog 850+ gift live) |
 | **Record Gifter** | `http://127.0.0.1:3847/overlay/gifters` | Mode **Leaderboard** atau **Running Text / Marquee** (`?mode=marquee`) |
 | **Reactive Avatar** | `http://127.0.0.1:3847/overlay/avatar` | Deteksi mic via Rust (`cpal`), tanpa Discord |
@@ -136,7 +139,7 @@ Atur posisi bebas semua overlay (`Likes`, `Alerts`, `Gifters`, `Valorant`, `MLBB
    - **WebView2 (Tauri v2):** `Forminge.Overlay.WebView_x.x.x_x64-setup.exe` (manifest `latest-webview.json`)
 2. Jalankan installer — jendela studio langsung terbuka pada launch (hanya masuk **System Tray** saat menekan `X`).
 3. Fitur **Pengaturan → Cek Update** memeriksa manifest sesuai edisi (`latest.json` untuk Slint, `latest-webview.json` untuk WebView2), mengunduh installer ke folder **`Downloads/`**, memverifikasi **SHA-256**, lalu menjalankannya.
-4. **Catatan Jujur tentang Windows Defender / SmartScreen:** Build ini sudah memakai `strip = false`, metadata PE lengkap (`VIProductVersion`/`VIAddVersionKey`), unduhan ke `Downloads/` (bukan `%TEMP%`), dan verifikasi SHA-256. Namun karena proyek open-source ini **belum memakai sertifikat EV/OV Authenticode berbayar**, Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru. Anda dapat memeriksa hash SHA-256 file terhadap `latest.json` / `latest-webview.json` atau mengaudit source/build di GitHub Actions.
+4. **Catatan Jujur tentang Windows Defender / SmartScreen:** Build ini memakai `opt-level = 3`, `lto = "fat"`, `strip = true`, LZMA solid, metadata PE lengkap (`VIProductVersion`/`VIAddVersionKey`), unduhan ke `Downloads/` (bukan `%TEMP%`), dan verifikasi SHA-256 tanpa membundel `yt-dlp.exe`. Namun karena proyek open-source ini **belum memakai sertifikat EV/OV Authenticode berbayar**, Windows SmartScreen/Defender masih mungkin menampilkan peringatan pada file `.exe` baru. Anda dapat memeriksa hash SHA-256 file terhadap `latest.json` / `latest-webview.json` atau mengaudit source/build di GitHub Actions.
 5. Log diagnostik tersimpan otomatis di `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
 
 ---

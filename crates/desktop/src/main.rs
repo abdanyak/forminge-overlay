@@ -276,15 +276,14 @@ impl AppStore {
         }
 
         let g = &self.config.goals;
-        let defs: [(&str, &str, &forminge_core::config::GoalItemConfig, u64); 6] = [
-            ("likes", "Likes", &g.likes, self.state.like_count),
+        let defs: [(&str, &str, &forminge_core::config::GoalItemConfig, u64); 5] = [
             ("followers", "New Followers", &g.followers, self.state.counters.follows),
             ("shares", "Shares", &g.shares, self.state.counters.shares),
             ("subscribers", "New Subscribers", &g.subscribers, self.state.counters.subscribes),
             ("coins", "Coins", &g.coins, self.state.counters.diamonds),
             ("viewers", "Viewer Count", &g.viewers, self.state.viewer_count),
         ];
-        let mut cards = Vec::with_capacity(6);
+        let mut cards = Vec::with_capacity(5);
         for (key, label, item, current) in defs {
             let target = item.target.max(1);
             let ratio = (current as f32 / target as f32).clamp(0.0, 1.0);
@@ -773,6 +772,11 @@ impl AppStore {
         b.set_cv_avatar_vis(c.avatar.visible); b.set_cv_avatar_x(c.avatar.x); b.set_cv_avatar_y(c.avatar.y); b.set_cv_avatar_w(c.avatar.w); b.set_cv_avatar_h(c.avatar.h); b.set_cv_avatar_s(c.avatar.scale); b.set_cv_avatar_tf(fmt_tf_tag(&c.avatar));
         b.set_cv_music_vis(c.music.visible); b.set_cv_music_x(c.music.x); b.set_cv_music_y(c.music.y); b.set_cv_music_w(c.music.w); b.set_cv_music_h(c.music.h); b.set_cv_music_s(c.music.scale); b.set_cv_music_tf(fmt_tf_tag(&c.music));
         b.set_cv_gifters_vis(c.gifters.visible); b.set_cv_gifters_x(c.gifters.x); b.set_cv_gifters_y(c.gifters.y); b.set_cv_gifters_w(c.gifters.w); b.set_cv_gifters_h(c.gifters.h); b.set_cv_gifters_s(c.gifters.scale); b.set_cv_gifters_tf(fmt_tf_tag(&c.gifters));
+        b.set_cv_gf_vis(c.goal_followers.visible); b.set_cv_gf_x(c.goal_followers.x); b.set_cv_gf_y(c.goal_followers.y); b.set_cv_gf_w(c.goal_followers.w); b.set_cv_gf_h(c.goal_followers.h); b.set_cv_gf_s(c.goal_followers.scale); b.set_cv_gf_tf(fmt_tf_tag(&c.goal_followers));
+        b.set_cv_gs_vis(c.goal_shares.visible); b.set_cv_gs_x(c.goal_shares.x); b.set_cv_gs_y(c.goal_shares.y); b.set_cv_gs_w(c.goal_shares.w); b.set_cv_gs_h(c.goal_shares.h); b.set_cv_gs_s(c.goal_shares.scale); b.set_cv_gs_tf(fmt_tf_tag(&c.goal_shares));
+        b.set_cv_gsub_vis(c.goal_subscribers.visible); b.set_cv_gsub_x(c.goal_subscribers.x); b.set_cv_gsub_y(c.goal_subscribers.y); b.set_cv_gsub_w(c.goal_subscribers.w); b.set_cv_gsub_h(c.goal_subscribers.h); b.set_cv_gsub_s(c.goal_subscribers.scale); b.set_cv_gsub_tf(fmt_tf_tag(&c.goal_subscribers));
+        b.set_cv_gc_vis(c.goal_coins.visible); b.set_cv_gc_x(c.goal_coins.x); b.set_cv_gc_y(c.goal_coins.y); b.set_cv_gc_w(c.goal_coins.w); b.set_cv_gc_h(c.goal_coins.h); b.set_cv_gc_s(c.goal_coins.scale); b.set_cv_gc_tf(fmt_tf_tag(&c.goal_coins));
+        b.set_cv_gv_vis(c.goal_viewers.visible); b.set_cv_gv_x(c.goal_viewers.x); b.set_cv_gv_y(c.goal_viewers.y); b.set_cv_gv_w(c.goal_viewers.w); b.set_cv_gv_h(c.goal_viewers.h); b.set_cv_gv_s(c.goal_viewers.scale); b.set_cv_gv_tf(fmt_tf_tag(&c.goal_viewers));
         b.set_canvas_w_input(SharedString::from(format!("{}", c.width)));
         b.set_canvas_h_input(SharedString::from(format!("{}", c.height)));
         let sel = b.get_canvas_selected().to_string();
@@ -1146,6 +1150,11 @@ fn canvas_item_ref<'a>(c: &'a forminge_core::config::CanvasConfig, key: &str) ->
         "mlbb" => &c.mlbb,
         "music" => &c.music,
         "gifters" => &c.gifters,
+        "goal_followers" => &c.goal_followers,
+        "goal_shares" => &c.goal_shares,
+        "goal_subscribers" => &c.goal_subscribers,
+        "goal_coins" => &c.goal_coins,
+        "goal_viewers" => &c.goal_viewers,
         _ => &c.avatar,
     }
 }
@@ -1158,6 +1167,11 @@ fn canvas_item_mut<'a>(c: &'a mut forminge_core::config::CanvasConfig, key: &str
         "mlbb" => &mut c.mlbb,
         "music" => &mut c.music,
         "gifters" => &mut c.gifters,
+        "goal_followers" => &mut c.goal_followers,
+        "goal_shares" => &mut c.goal_shares,
+        "goal_subscribers" => &mut c.goal_subscribers,
+        "goal_coins" => &mut c.goal_coins,
+        "goal_viewers" => &mut c.goal_viewers,
         _ => &mut c.avatar,
     }
 }
@@ -1193,6 +1207,11 @@ fn sync_canvas_vis_from_bridge(c: &mut forminge_core::config::CanvasConfig, br: 
     c.avatar.visible = br.get_cv_avatar_vis();
     c.music.visible = br.get_cv_music_vis();
     c.gifters.visible = br.get_cv_gifters_vis();
+    c.goal_followers.visible = br.get_cv_gf_vis();
+    c.goal_shares.visible = br.get_cv_gs_vis();
+    c.goal_subscribers.visible = br.get_cv_gsub_vis();
+    c.goal_coins.visible = br.get_cv_gc_vis();
+    c.goal_viewers.visible = br.get_cv_gv_vis();
 }
 
 fn main() {

@@ -72,7 +72,7 @@ const dict = {
     reset_counters: 'Reset Counter',
 
     likes_title: 'Goals Overlay',
-    likes_desc: '6 kartu target live (Likes, Followers, Shares, Subscribers, Coins, Viewers) dengan gaya tema aktif + Like Counter klasik.',
+    likes_desc: 'Like Counter klasik + 5 kartu target live (Followers, Shares, Subscribers, Coins, Viewers) mengikuti tema aktif.',
     likes_goal: 'Target Like',
     likes_heading: 'Judul Overlay',
     likes_show_bar: 'Tampilkan progress bar target',
@@ -356,7 +356,7 @@ const dict = {
     reset_counters: 'Reset Counters',
 
     likes_title: 'Goals Overlay',
-    likes_desc: '6 live goal cards (Likes, Followers, Shares, Subscribers, Coins, Viewers) styled with your active theme + Classic Like Counter.',
+    likes_desc: 'Classic Like Counter + 5 live goal cards (Followers, Shares, Subscribers, Coins, Viewers) styled with your active theme.',
     likes_goal: 'Like Goal',
     likes_heading: 'Overlay Title',
     likes_show_bar: 'Show goal progress bar',

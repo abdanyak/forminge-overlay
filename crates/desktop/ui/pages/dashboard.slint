@@ -4,8 +4,8 @@ import { Bridge } from "../bridge.slint";
 import { Card, PageHeader, SectionTitle, PrimaryBtn, SecondaryBtn, MiniBtn, DangerBtn, ModernInput, PillBadge, StatTile } from "../components.slint";
 
 export component DashboardPage inherits VerticalLayout {
-    spacing: 16px;
-    padding: 28px;
+    spacing: 14px;
+    padding: 20px;
 
     PageHeader {
         title: Bridge.is-en ? "Studio Dashboard" : "Ringkasan Studio";
@@ -126,14 +126,20 @@ export component DashboardPage inherits VerticalLayout {
             }
         }
 
-        HorizontalLayout {
+        VerticalLayout {
             spacing: 10px;
-            StatTile { label: Bridge.is-en ? "Total Likes" : "Total Tap / Like"; value: Bridge.stat-likes; }
-            StatTile { label: Bridge.is-en ? "Viewers" : "Penonton"; value: Bridge.stat-viewers; }
-            StatTile { label: "Join"; value: Bridge.stat-joins; }
-            StatTile { label: "Follow"; value: Bridge.stat-follows; }
-            StatTile { label: "Share"; value: Bridge.stat-shares; }
-            StatTile { label: "Gift"; value: Bridge.stat-gifts; }
+            HorizontalLayout {
+                spacing: 10px;
+                StatTile { label: Bridge.is-en ? "Total Likes" : "Total Tap / Like"; value: Bridge.stat-likes; }
+                StatTile { label: Bridge.is-en ? "Viewers" : "Penonton"; value: Bridge.stat-viewers; }
+                StatTile { label: "Join"; value: Bridge.stat-joins; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                StatTile { label: "Follow"; value: Bridge.stat-follows; }
+                StatTile { label: "Share"; value: Bridge.stat-shares; }
+                StatTile { label: "Gift"; value: Bridge.stat-gifts; }
+            }
         }
 
         HorizontalLayout {
@@ -208,14 +214,20 @@ export component DashboardPage inherits VerticalLayout {
             }
         }
 
-        HorizontalLayout {
+        VerticalLayout {
             spacing: 10px;
-            StatTile { label: "Likes"; value: Bridge.report-likes; }
-            StatTile { label: "Follow"; value: Bridge.report-follows; }
-            StatTile { label: "Gift (Coin)"; value: Bridge.report-gifts; }
-            StatTile { label: "Share"; value: Bridge.report-shares; }
-            StatTile { label: Bridge.is-en ? "Joins" : "Pengunjung Join"; value: Bridge.report-joins; }
-            StatTile { label: Bridge.is-en ? "Live Duration" : "Durasi Live"; value: Bridge.report-duration; }
+            HorizontalLayout {
+                spacing: 10px;
+                StatTile { label: "Likes"; value: Bridge.report-likes; }
+                StatTile { label: "Follow"; value: Bridge.report-follows; }
+                StatTile { label: "Gift (Coin)"; value: Bridge.report-gifts; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                StatTile { label: "Share"; value: Bridge.report-shares; }
+                StatTile { label: Bridge.is-en ? "Joins" : "Pengunjung Join"; value: Bridge.report-joins; }
+                StatTile { label: Bridge.is-en ? "Live Duration" : "Durasi Live"; value: Bridge.report-duration; }
+            }
         }
 
         if Bridge.report-range-idx > 0 : VerticalLayout {
@@ -317,7 +329,7 @@ export component DashboardPage inherits VerticalLayout {
                 spacing: 10px;
                 alignment: stretch;
                 Text {
-                    width: 185px;
+                    width: 156px;
                     text: item.label;
                     font-size: 12.5px;
                     font-weight: 600;
@@ -330,12 +342,12 @@ export component DashboardPage inherits VerticalLayout {
                     read-only: true;
                 }
                 SecondaryBtn {
-                    width: 72px;
+                    width: 68px;
                     text: Bridge.is-en ? "Copy" : "Salin";
                     clicked => { Bridge.copy-text(item.url, item.label); }
                 }
                 SecondaryBtn {
-                    width: 72px;
+                    width: 68px;
                     text: Bridge.is-en ? "Open" : "Buka";
                     clicked => { Bridge.open-url(item.url); }
                 }
@@ -346,7 +358,7 @@ export component DashboardPage inherits VerticalLayout {
 
     // Recent Event Log + Filters + PiP Popup Controls (dedicated right-hand column)
     Card {
-        width: 340px;
+        width: 328px;
         HorizontalLayout {
             alignment: space-between;
             SectionTitle {

@@ -10,8 +10,30 @@ interface Props {
   notify: (msg: string) => void;
 }
 
-type WidgetKey = 'likes' | 'alerts' | 'valorant' | 'mlbb' | 'avatar' | 'music' | 'gifters';
-type NormalizedCanvas = Omit<CanvasConfig, 'gifters'> & { gifters: CanvasItem };
+type WidgetKey =
+  | 'likes'
+  | 'alerts'
+  | 'valorant'
+  | 'mlbb'
+  | 'avatar'
+  | 'music'
+  | 'gifters'
+  | 'goal_followers'
+  | 'goal_shares'
+  | 'goal_subscribers'
+  | 'goal_coins'
+  | 'goal_viewers';
+type NormalizedCanvas = Omit<
+  CanvasConfig,
+  'gifters' | 'goal_followers' | 'goal_shares' | 'goal_subscribers' | 'goal_coins' | 'goal_viewers'
+> & {
+  gifters: CanvasItem;
+  goal_followers: CanvasItem;
+  goal_shares: CanvasItem;
+  goal_subscribers: CanvasItem;
+  goal_coins: CanvasItem;
+  goal_viewers: CanvasItem;
+};
 type HandleMode = 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'resize-e' | 'resize-s';
 
 const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; path: string }> = [
@@ -22,6 +44,11 @@ const WIDGET_META: Array<{ key: WidgetKey; labelId: string; labelEn: string; pat
   { key: 'avatar', labelId: 'Reactive Avatar', labelEn: 'Reactive Avatar', path: '/overlay/avatar?tight=1' },
   { key: 'music', labelId: 'Musik & Request', labelEn: 'Music & Request', path: '/overlay/music?tight=1' },
   { key: 'gifters', labelId: 'Record Gifter', labelEn: 'Gifter Records', path: '/overlay/gifters?tight=1' },
+  { key: 'goal_followers', labelId: 'Goal: Followers', labelEn: 'Goal: Followers', path: '/overlay/goals/followers?tight=1' },
+  { key: 'goal_shares', labelId: 'Goal: Shares', labelEn: 'Goal: Shares', path: '/overlay/goals/shares?tight=1' },
+  { key: 'goal_subscribers', labelId: 'Goal: Subscribers', labelEn: 'Goal: Subscribers', path: '/overlay/goals/subscribers?tight=1' },
+  { key: 'goal_coins', labelId: 'Goal: Coins', labelEn: 'Goal: Coins', path: '/overlay/goals/coins?tight=1' },
+  { key: 'goal_viewers', labelId: 'Goal: Viewers', labelEn: 'Goal: Viewers', path: '/overlay/goals/viewers?tight=1' },
 ];
 
 interface ResPreset {
@@ -55,6 +82,11 @@ function defaultLandscape(width = 1920, height = 1080): NormalizedCanvas {
     avatar: { visible: true, x: Math.round(width - 280 * sc - 32 * sx), y: Math.round(height - 280 * sc - 32 * sy), w: 280, h: 280, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round(496 * sx), y: Math.round(height - 248 * sc - 32 * sy), w: 440, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
     gifters: { visible: false, x: Math.round(width - 420 * sc - 32 * sx), y: Math.round(180 * sy), w: 420, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_followers: { visible: false, x: Math.round(500 * sx), y: Math.round(32 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_shares: { visible: false, x: Math.round(500 * sx), y: Math.round(152 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_subscribers: { visible: false, x: Math.round(500 * sx), y: Math.round(272 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_coins: { visible: false, x: Math.round(500 * sx), y: Math.round(392 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_viewers: { visible: false, x: Math.round(500 * sx), y: Math.round(512 * sy), w: 440, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
@@ -73,6 +105,11 @@ function defaultPortrait(width = 1080, height = 1920): NormalizedCanvas {
     avatar: { visible: true, x: Math.round((width - 360 * sc) / 2), y: Math.round(1500 * sy), w: 360, h: 360, scale: Number(sc.toFixed(2)), z: 3 },
     music: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(880 * sy), w: 560, h: 248, scale: Number(sc.toFixed(2)), z: 2 },
     gifters: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(520 * sy), w: 560, h: 260, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_followers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(440 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_shares: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(560 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_subscribers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(680 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_coins: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(800 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
+    goal_viewers: { visible: false, x: Math.round((width - 560 * sc) / 2), y: Math.round(920 * sy), w: 560, h: 108, scale: Number(sc.toFixed(2)), z: 2 },
   };
 }
 
@@ -103,7 +140,12 @@ function normalizeCanvas(c: CanvasConfig, musicLayout?: string): NormalizedCanva
       ? { ...rawMusic, w: Math.min(rawMusic.w, 300), h: Math.min(rawMusic.h, 52) }
       : rawMusic;
   const gifters = c.gifters || { visible: false, x: Math.max(32, width - 452), y: 180, w: 420, h: 260, scale: 1, z: 2 };
-  return { ...c, width, height, mlbb, music, gifters };
+  const goal_followers = c.goal_followers || { visible: false, x: 500, y: 32, w: 440, h: 108, scale: 1, z: 2 };
+  const goal_shares = c.goal_shares || { visible: false, x: 500, y: 152, w: 440, h: 108, scale: 1, z: 2 };
+  const goal_subscribers = c.goal_subscribers || { visible: false, x: 500, y: 272, w: 440, h: 108, scale: 1, z: 2 };
+  const goal_coins = c.goal_coins || { visible: false, x: 500, y: 392, w: 440, h: 108, scale: 1, z: 2 };
+  const goal_viewers = c.goal_viewers || { visible: false, x: 500, y: 512, w: 440, h: 108, scale: 1, z: 2 };
+  return { ...c, width, height, mlbb, music, gifters, goal_followers, goal_shares, goal_subscribers, goal_coins, goal_viewers };
 }
 
 function normRot(val?: number): number {
@@ -503,6 +545,11 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
       music: scaleItem(draft.music),
       gifters: scaleItem(draft.gifters),
       avatar: scaleItem(draft.avatar),
+      goal_followers: scaleItem(draft.goal_followers),
+      goal_shares: scaleItem(draft.goal_shares),
+      goal_subscribers: scaleItem(draft.goal_subscribers),
+      goal_coins: scaleItem(draft.goal_coins),
+      goal_viewers: scaleItem(draft.goal_viewers),
     });
   }
 

@@ -64,7 +64,7 @@ button, input, select, textarea {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 214px 1fr;
+  grid-template-columns: 214px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
 }
@@ -314,14 +314,14 @@ button, input, select, textarea {
 .page-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 24px 28px 48px;
+  padding: 20px 22px 40px;
 }
 
 .page-inner {
   max-width: 1240px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 /* Cards & Grids */
@@ -329,8 +329,9 @@ button, input, select, textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 20px 22px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-card);
+  min-width: 0;
 }
 
 .card-header {
@@ -339,7 +340,7 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .card-title {
@@ -359,13 +360,13 @@ button, input, select, textarea {
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .grid-split {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -375,31 +376,78 @@ button, input, select, textarea {
 
 .dashboard-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 410px);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 326px;
+  gap: 16px;
   align-items: start;
 }
 
 .dashboard-main {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
+}
+
+.dashboard-connect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.dashboard-url-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.dashboard-url-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dashboard-url-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dashboard-url-code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dashboard-log-rail {
   position: sticky;
-  top: 16px;
+  top: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 104px);
+  height: calc(100vh - 114px);
+  min-height: 440px;
+  max-height: calc(100vh - 114px);
   min-width: 0;
+  padding: 16px;
 }
 
 .dashboard-log-rail .feed-list {
   flex: 1;
-  min-height: 240px;
-  max-height: calc(100vh - 290px);
+  min-height: 180px;
   overflow-y: auto;
 }
 
@@ -423,12 +471,14 @@ button, input, select, textarea {
   padding: 14px;
 }
 
-@media (max-width: 1220px) {
+@media (max-width: 1080px) {
   .dashboard-layout {
     grid-template-columns: 1fr;
   }
   .dashboard-log-rail {
     position: static;
+    height: auto;
+    min-height: 0;
     max-height: none;
   }
   .dashboard-log-rail .feed-list {
@@ -445,17 +495,24 @@ button, input, select, textarea {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
+}
+
+@media (max-width: 1300px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stat-card {
   background: #ffffff;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
   box-shadow: var(--shadow-card);
   transition: border-color 140ms ease;
 }
@@ -465,28 +522,34 @@ button, input, select, textarea {
 }
 
 .stat-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-value {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: clamp(22px, 2vw, 28px);
   font-weight: 800;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.08;
+  line-height: 1.1;
   color: var(--ink);
 }
 
 .stat-meta {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Controls & Inputs */
@@ -683,17 +746,20 @@ button, input, select, textarea {
   background: var(--bg-input);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
+  min-width: 0;
 }
 
 .url-label {
   font-size: 12px;
   font-weight: 600;
-  min-width: 108px;
+  min-width: 100px;
+  flex-shrink: 0;
   color: var(--ink);
 }
 
 .url-code {
   flex: 1;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text-secondary);

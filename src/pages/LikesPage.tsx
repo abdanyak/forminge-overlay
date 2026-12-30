@@ -79,7 +79,6 @@ const DEFAULT_GOALS: GoalsConfig = {
 };
 
 const GOAL_META: { key: GoalKey; labelId: string; labelEn: string }[] = [
-  { key: 'likes', labelId: 'Likes', labelEn: 'Likes' },
   { key: 'followers', labelId: 'New Followers', labelEn: 'New Followers' },
   { key: 'shares', labelId: 'Shares', labelEn: 'Shares' },
   { key: 'subscribers', labelId: 'New Subscribers', labelEn: 'New Subscribers' },
@@ -353,9 +352,143 @@ export function LikesPage({ lang, config, likeCount, state, onSaveConfig, notify
   const editing = selectedGoal ? goalsDraft[selectedGoal] : null;
   const editingMeta = selectedGoal ? GOAL_META.find((m) => m.key === selectedGoal) : null;
 
+  const likesUrl = `${baseUrl}/overlay/likes`;
+  const likesRatio = Math.min(1, Math.max(0, likeCount) / Math.max(1, draft.goal || 10000));
+  const likesPct = Math.min(100, Math.floor((Math.max(0, likeCount) / Math.max(1, draft.goal || 10000)) * 100));
+
   return (
     <div className="page-inner" style={{ maxWidth: 1520 }}>
       <div className="goals-grid">
+        {/* Slot #1: Classic Like Counter (always keeps /overlay/likes link & Copy button visible) */}
+        <div
+          className="card stack"
+          style={{
+            gap: 12,
+            borderColor: showClassicLikes ? '#09090b' : undefined,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div className="card-title">Like Counter</div>
+            <span className="pill" style={{ fontSize: 10.5, fontWeight: 700 }}>
+              {en ? 'Top N + Bar' : 'Top N + Bar'}
+            </span>
+          </div>
+
+          <div className="goal-checker">
+            <div
+              style={{
+                background: theme.cardBg,
+                border: theme.border,
+                borderRadius: theme.radius,
+                boxShadow: theme.shadow,
+                padding: '13px 16px 15px',
+                fontFamily: theme.font,
+                transform: theme.skew,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  marginBottom: 9,
+                  transform: theme.innerSkew,
+                }}
+              >
+                <span
+                  style={{
+                    fontWeight: 900,
+                    fontSize: 15,
+                    letterSpacing: '0.03em',
+                    textTransform: 'uppercase',
+                    color: theme.accent,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {draft.title || 'LIKE GOAL'}
+                </span>
+                <span
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 14,
+                    color: theme.countColor,
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {likeCount.toLocaleString('en-US')} / {Math.max(1, draft.goal || 10000).toLocaleString('en-US')} {en ? 'likes' : 'tap'}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: 24,
+                  borderRadius: theme.trackRadius,
+                  background: theme.trackBg,
+                  border: theme.trackBorder,
+                  overflow: 'hidden',
+                  transform: theme.innerSkew,
+                }}
+              >
+                <div
+                  style={{
+                    position: 'relative',
+                    height: '100%',
+                    width: `${(likesRatio * 100).toFixed(2)}%`,
+                    borderRadius: theme.barRadius,
+                    background: theme.barGrad,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    transition: 'width 280ms ease',
+                  }}
+                >
+                  {likeCount > 0 && (
+                    <span
+                      style={{
+                        fontWeight: 900,
+                        fontSize: 12,
+                        lineHeight: 1,
+                        color: likesRatio < 0.14 ? theme.countColor : '#ffffff',
+                        padding: likesRatio < 0.14 ? 0 : '0 10px',
+                        position: likesRatio < 0.14 ? 'absolute' : 'static',
+                        left: likesRatio < 0.14 ? 'calc(100% + 6px)' : undefined,
+                        textShadow: likesRatio < 0.14 ? 'none' : '0 1px 2px rgba(0,0,0,0.45)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {likesPct}%
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="url-row" style={{ gap: 8 }}>
+            <span className="url-label" style={{ minWidth: 48 }}>Overlay</span>
+            <span className="url-code" title={likesUrl}>{likesUrl}</span>
+            <button className="btn btn-sm" onClick={() => void copyUrl(likesUrl)}>
+              {t(lang, 'copy')}
+            </button>
+            <a className="btn btn-sm" href={likesUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+              {t(lang, 'open')}
+            </a>
+            <button
+              className={`btn btn-sm ${showClassicLikes ? 'btn-primary' : ''}`}
+              onClick={() => setShowClassicLikes((v) => !v)}
+            >
+              {showClassicLikes ? (en ? 'Close' : 'Tutup') : (en ? 'Configure' : 'Atur')}
+            </button>
+          </div>
+        </div>
+
         {GOAL_META.map((meta) => {
           const item = goalsDraft[meta.key];
           const current = Math.max(0, getGoalCurrent(meta.key, state, likeCount));
