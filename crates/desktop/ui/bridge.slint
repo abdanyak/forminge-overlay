@@ -4,7 +4,7 @@ export global Bridge {
     // Navigation & global chrome
     in-out property <int> active-page: 0; // 0..=12
     in-out property <bool> is-en: false;
-    in-out property <string> app-version: "1.4.12";
+    in-out property <string> app-version: "1.4.13";
     in-out property <string> toast-text: "";
     in-out property <bool> toast-is-error: false;
     in-out property <bool> toast-visible: false;
@@ -39,7 +39,16 @@ export global Bridge {
     in-out property <[ReportDayBarData]> report-bars: [];
 
     // Event log filter & PiP popup state
-    in-out property <int> event-filter-idx: 0; // 0=all,1=like,2=follow,3=gift,4=share,5=join,6=chat,7=music
+    in-out property <int> event-filter-idx: 0; // legacy
+    in-out property <int> event-filter-mode: 0; // 0=all, 1=include, 2=exclude
+    in-out property <bool> ef-like: false;
+    in-out property <bool> ef-follow: false;
+    in-out property <bool> ef-gift: false;
+    in-out property <bool> ef-share: false;
+    in-out property <bool> ef-join: false;
+    in-out property <bool> ef-chat: false;
+    in-out property <bool> ef-music: false;
+    in-out property <string> event-filter-summary: "Menampilkan semua event";
     in-out property <string> pip-filter-label: "ALL";
     in-out property <bool> pip-open: false;
     in-out property <bool> pip-pinned: false;
@@ -488,6 +497,8 @@ export global Bridge {
     callback set-report-range(int);
     callback reset-report-today();
     callback set-event-filter(int);
+    callback set-event-filter-mode(int);
+    callback toggle-event-filter-kind(string);
     callback pip-toggle-open();
     callback pip-set-pinned(bool);
     callback pip-set-opacity(float);

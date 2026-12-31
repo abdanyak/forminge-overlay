@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, closePipLogWindow, isPipLogWindowOpen, isTauri, openPipLogWindow, overlayBaseUrl, setPipLogPinnedNative } from '../api';
+import {
+  EVENT_FILTER_KINDS,
+  buildModePatch,
+  buildToggleKindPatch,
+  eventMatchesPipFilter,
+  formatPipFilterSummary,
+  resolvePipFilterState,
+} from '../eventFilter';
 import { t } from '../i18n';
 import type { AppConfig, Language, ReportsSummary, RuntimeState } from '../types';
 
@@ -12,17 +20,6 @@ interface Props {
   onSaveConfig: (next: AppConfig) => Promise<void>;
   notify: (msg: string) => void;
 }
-
-const LOG_FILTERS = [
-  { id: 'all', labelId: 'Semua', labelEn: 'All' },
-  { id: 'like', labelId: 'Like', labelEn: 'Like' },
-  { id: 'follow', labelId: 'Follow', labelEn: 'Follow' },
-  { id: 'gift', labelId: 'Gift', labelEn: 'Gift' },
-  { id: 'share', labelId: 'Share', labelEn: 'Share' },
-  { id: 'join', labelId: 'Join', labelEn: 'Join' },
-  { id: 'chat', labelId: 'Chat', labelEn: 'Chat' },
-  { id: 'music', labelId: 'Musik', labelEn: 'Music' },
-] as const;
 
 function formatDurationHms(secs: number): string {
   const s = Math.max(0, Math.floor(secs || 0));
@@ -41,7 +38,7 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
   const [reportRange, setReportRange] = useState<'today' | 'week' | 'month'>('today');
   const hydratedRef = useRef(Boolean(config.tiktok.username));
 
-  const logFilter = config.pip_log?.filter || 'all';
+  const filterState = resolvePipFilterState(config.pip_log);
   const pipPinned = Boolean(config.pip_log?.pinned);
   const pipOpacity = config.pip_log?.opacity ?? 0.78;
   const pipTransparent = config.pip_log?.transparent_bg ?? true;
@@ -61,8 +58,8 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
   }, [config.pip_log?.open]);
 
   const filteredEvents = useMemo(
-    () => state.recent_events.filter((ev) => logFilter === 'all' || ev.kind.toLowerCase() === logFilter),
-    [state.recent_events, logFilter]
+    () => state.recent_events.filter((ev) => eventMatchesPipFilter(ev.kind, config.pip_log)),
+    [state.recent_events, config.pip_log]
   );
 
   useEffect(() => {
@@ -725,21 +722,74 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
               </span>
             )}
 
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-            {LOG_FILTERS.map((f) => {
-              const active = logFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  id={`log-filter-${f.id}`}
-                  className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
-                  style={{ padding: '4px 8px', fontSize: 11.5 }}
-                  onClick={() => void api.updatePipLog({ filter: f.id })}
-                >
-                  {lang === 'en' ? f.labelEn : f.labelId}
-                </button>
-              );
-            })}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#71717a', marginRight: 2 }}>Filter:</span>
+              {([
+                ['all', lang === 'en' ? 'All' : 'Semua'],
+                ['include', lang === 'en' ? 'Only' : 'Hanya'],
+                ['exclude', lang === 'en' ? 'Except' : 'Kecuali'],
+              ] as const).map(([m, label]) => {
+                const active = filterState.mode === m;
+                const isEx = m === 'exclude';
+                return (
+                  <button
+                    key={m}
+                    id={`log-mode-${m}`}
+                    className={`btn btn-sm ${active && !isEx ? 'btn-primary' : ''}`}
+                    style={{
+                      padding: '3px 8px',
+                      fontSize: 11,
+                      ...(active && isEx
+                        ? { background: '#fee2e2', borderColor: '#dc2626', color: '#991b1b' }
+                        : {}),
+                    }}
+                    onClick={() => void api.updatePipLog(buildModePatch(config.pip_log, m))}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              {EVENT_FILTER_KINDS.map((f) => {
+                const selected = filterState.kinds.includes(f.id);
+                const isInc = filterState.mode === 'include' && selected;
+                const isExc = filterState.mode === 'exclude' && selected;
+                return (
+                  <button
+                    key={f.id}
+                    id={`log-filter-${f.id}`}
+                    className={`btn btn-sm ${isInc ? 'btn-primary' : ''}`}
+                    style={{
+                      padding: '4px 8px',
+                      fontSize: 11.5,
+                      ...(isExc
+                        ? {
+                            background: '#fee2e2',
+                            borderColor: '#dc2626',
+                            color: '#991b1b',
+                            textDecoration: 'line-through',
+                          }
+                        : {}),
+                    }}
+                    onClick={() => void api.updatePipLog(buildToggleKindPatch(config.pip_log, f.id))}
+                  >
+                    {isExc ? '✕ ' : isInc ? '✓ ' : ''}
+                    {lang === 'en' ? f.labelEn : f.labelId}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              style={{
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: filterState.mode === 'exclude' ? '#991b1b' : '#71717a',
+              }}
+            >
+              {formatPipFilterSummary(config.pip_log, lang)}
+            </div>
           </div>
 
           {filteredEvents.length === 0 ? (
@@ -747,12 +797,32 @@ export function Dashboard({ lang, config, state, reports, onReportsChange, onSav
           ) : (
             <div className="feed-list">
               {filteredEvents.map((ev) => (
-                <div className="feed-item" key={ev.id}>
-                  <span className={`feed-tag tag-${ev.kind}`}>{ev.kind}</span>
-                  <span className="feed-user">{ev.user}</span>
-                  <span className="feed-detail">{ev.detail}</span>
-                  {ev.simulated && <span className="sim-pill">SIM</span>}
-                  <span className="feed-time">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+                <div
+                  className="feed-item"
+                  key={ev.id}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 3, padding: '7px 9px' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    <span className={`feed-tag tag-${ev.kind}`} style={{ flexShrink: 0 }}>{ev.kind}</span>
+                    <span
+                      className="feed-user"
+                      style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    >
+                      {ev.user}
+                    </span>
+                    {ev.simulated && <span className="sim-pill" style={{ flexShrink: 0 }}>SIM</span>}
+                    <span className="feed-time" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      {new Date(ev.timestamp).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  {ev.detail && (
+                    <div
+                      className="feed-detail"
+                      style={{ fontSize: 11.5, color: '#52525b', lineHeight: 1.35, wordBreak: 'break-word' }}
+                    >
+                      {ev.detail}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

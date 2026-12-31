@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, closePipLogWindow, setPipLogPinnedNative, startPipLogDrag, wsUrl } from '../api';
+import {
+  EVENT_FILTER_KINDS,
+  buildModePatch,
+  buildToggleKindPatch,
+  eventMatchesPipFilter,
+  formatPipFilterBadge,
+  resolvePipFilterState,
+} from '../eventFilter';
 import type { EventLogEntry, PipLogConfig } from '../types';
-
-const FILTER_OPTIONS = [
-  { id: 'all', label: 'Semua' },
-  { id: 'like', label: 'Like' },
-  { id: 'follow', label: 'Follow' },
-  { id: 'gift', label: 'Gift' },
-  { id: 'share', label: 'Share' },
-  { id: 'join', label: 'Join' },
-  { id: 'chat', label: 'Chat' },
-  { id: 'music', label: 'Musik' },
-] as const;
 
 const DEFAULT_PIP: PipLogConfig = {
   open: true,
@@ -23,6 +20,8 @@ const DEFAULT_PIP: PipLogConfig = {
   opacity: 0.78,
   transparent_bg: true,
   filter: 'all',
+  filter_mode: 'all',
+  filter_kinds: [],
   font_size: 12,
 };
 
@@ -365,10 +364,10 @@ export function PipLogPage() {
     };
   }, []);
 
+  const filterState = resolvePipFilterState(pip);
   const filtered = useMemo(() => {
-    const f = pip.filter || 'all';
-    return events.filter((e) => f === 'all' || e.kind.toLowerCase() === f).slice(0, 30);
-  }, [events, pip.filter]);
+    return events.filter((e) => eventMatchesPipFilter(e.kind, pip)).slice(0, 30);
+  }, [events, pip]);
 
   async function patchPip(patch: Partial<PipLogConfig>): Promise<boolean> {
     setPip((prev) => ({ ...prev, ...patch }));
@@ -521,35 +520,90 @@ export function PipLogPage() {
           <div
             style={{
               display: 'flex',
-              flexWrap: 'wrap',
+              flexDirection: 'column',
               gap: 3,
               padding: '5px 7px',
-              background: 'rgba(15,15,19,0.78)',
+              background: 'rgba(15,15,19,0.82)',
               flexShrink: 0,
             }}
           >
-            {FILTER_OPTIONS.map((f) => {
-              const active = (pip.filter || 'all') === f.id;
-              return (
-                <button
-                  key={f.id}
-                  onClick={() => void patchPip({ filter: f.id })}
-                  style={{
-                    border: 0,
-                    borderRadius: 5,
-                    padding: '2.5px 6px',
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer',
-                    background: active ? theme.accent : 'rgba(255,255,255,0.12)',
-                    color: active ? (themeId === 'neon-cyber' || themeId === 'bc-yami' || themeId === 'transparent-minimal' ? '#09090b' : '#ffffff') : '#e4e4e7',
-                  }}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
+            <div style={{ display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap' }}>
+              {([
+                ['all', 'Semua'],
+                ['include', 'Hanya'],
+                ['exclude', 'Kecuali'],
+              ] as const).map(([m, label]) => {
+                const active = filterState.mode === m;
+                const isEx = m === 'exclude';
+                return (
+                  <button
+                    key={m}
+                    onClick={() => void patchPip(buildModePatch(pip, m))}
+                    style={{
+                      border: active && isEx ? '1px solid #f87171' : '0',
+                      borderRadius: 5,
+                      padding: '2px 6px',
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                      background: active
+                        ? isEx
+                          ? 'rgba(220,38,38,0.85)'
+                          : theme.accent
+                        : 'rgba(255,255,255,0.1)',
+                      color: active
+                        ? isEx
+                          ? '#ffffff'
+                          : themeId === 'neon-cyber' || themeId === 'bc-yami' || themeId === 'transparent-minimal'
+                          ? '#09090b'
+                          : '#ffffff'
+                        : '#d4d4d8',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+              {EVENT_FILTER_KINDS.map((f) => {
+                const selected = filterState.kinds.includes(f.id);
+                const isInc = filterState.mode === 'include' && selected;
+                const isExc = filterState.mode === 'exclude' && selected;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => void patchPip(buildToggleKindPatch(pip, f.id))}
+                    style={{
+                      border: 0,
+                      borderRadius: 5,
+                      padding: '2.5px 6px',
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                      textDecoration: isExc ? 'line-through' : 'none',
+                      background: isExc
+                        ? 'rgba(220,38,38,0.75)'
+                        : isInc
+                        ? theme.accent
+                        : 'rgba(255,255,255,0.12)',
+                      color: isExc
+                        ? '#fee2e2'
+                        : isInc
+                        ? themeId === 'neon-cyber' || themeId === 'bc-yami' || themeId === 'transparent-minimal'
+                          ? '#09090b'
+                          : '#ffffff'
+                        : '#e4e4e7',
+                    }}
+                  >
+                    {isExc ? '✕ ' : isInc ? '✓ ' : ''}
+                    {f.labelId}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </>
       ) : (
@@ -568,7 +622,7 @@ export function PipLogPage() {
             }}
           >
             <span>TERKUNCI • KLIK TEMBUS</span>
-            <span style={{ color: '#f5c84b' }}>{(pip.filter || 'all').toUpperCase()}</span>
+            <span style={{ color: '#f5c84b' }}>{formatPipFilterBadge(pip)}</span>
           </div>
         )
       )}

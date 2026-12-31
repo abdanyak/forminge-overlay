@@ -461,52 +461,114 @@ export component DashboardPage inherits VerticalLayout {
             }
         }
 
-        // Event Filter Chips (2 compact rows of 4)
+        // Event Filter Mode: All / Include Only / Exclude
         HorizontalLayout {
-            spacing: 5px;
+            spacing: 4px;
             alignment: start;
-            for f[idx] in [
+            Text {
+                text: "Filter:";
+                font-size: 11px;
+                font-weight: 700;
+                color: Palette.muted;
+                vertical-alignment: center;
+            }
+            for m[idx] in [
                 Bridge.is-en ? "All" : "Semua",
-                "Like", "Follow", "Gift"
+                Bridge.is-en ? "Only" : "Hanya",
+                Bridge.is-en ? "Except" : "Kecuali"
             ] : Rectangle {
-                height: 26px;
+                height: 23px;
                 border-radius: 6px;
-                background: Bridge.event-filter-idx == idx ? Palette.ink : Palette.surface-hover;
+                background: Bridge.event-filter-mode == idx
+                    ? (idx == 2 ? Palette.red-soft : Palette.ink)
+                    : Palette.surface-hover;
                 border-width: 1px;
-                border-color: Bridge.event-filter-idx == idx ? Palette.ink : Palette.border;
+                border-color: Bridge.event-filter-mode == idx
+                    ? (idx == 2 ? Palette.red : Palette.ink)
+                    : Palette.border;
                 HorizontalLayout {
-                    padding-left: 9px; padding-right: 9px;
+                    padding-left: 8px; padding-right: 8px;
                     Text {
-                        text: f; font-size: 11px; font-weight: 700;
-                        color: Bridge.event-filter-idx == idx ? #FFFFFF : Palette.text;
+                        text: m; font-size: 10.5px; font-weight: 700;
+                        color: Bridge.event-filter-mode == idx
+                            ? (idx == 2 ? Palette.red-text : #FFFFFF)
+                            : Palette.text;
                         vertical-alignment: center;
                     }
                 }
-                TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx); } }
+                TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter-mode(idx); } }
+            }
+        }
+
+        // Event Filter Multi-Select Chips
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            for item in [
+                { key: "like", label: "Like", on: Bridge.ef-like },
+                { key: "follow", label: "Follow", on: Bridge.ef-follow },
+                { key: "gift", label: "Gift", on: Bridge.ef-gift },
+                { key: "share", label: "Share", on: Bridge.ef-share },
+            ] : Rectangle {
+                height: 25px;
+                border-radius: 6px;
+                background: (item.on && Bridge.event-filter-mode == 1) ? Palette.ink
+                    : (item.on && Bridge.event-filter-mode == 2) ? Palette.red-soft
+                    : Palette.surface-hover;
+                border-width: 1px;
+                border-color: (item.on && Bridge.event-filter-mode == 1) ? Palette.ink
+                    : (item.on && Bridge.event-filter-mode == 2) ? Palette.red
+                    : Palette.border;
+                HorizontalLayout {
+                    padding-left: 8px; padding-right: 8px;
+                    Text {
+                        text: (item.on && Bridge.event-filter-mode == 2 ? "✕ " : (item.on && Bridge.event-filter-mode == 1 ? "✓ " : "")) + item.label;
+                        font-size: 11px; font-weight: 700;
+                        color: (item.on && Bridge.event-filter-mode == 1) ? #FFFFFF
+                            : (item.on && Bridge.event-filter-mode == 2) ? Palette.red-text
+                            : Palette.text;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { Bridge.toggle-event-filter-kind(item.key); } }
             }
         }
         HorizontalLayout {
             spacing: 5px;
             alignment: start;
-            for f[idx] in [
-                "Share", "Join", "Chat",
-                Bridge.is-en ? "Music" : "Musik"
+            for item in [
+                { key: "join", label: "Join", on: Bridge.ef-join },
+                { key: "chat", label: "Chat", on: Bridge.ef-chat },
+                { key: "music", label: Bridge.is-en ? "Music" : "Musik", on: Bridge.ef-music },
             ] : Rectangle {
-                height: 26px;
+                height: 25px;
                 border-radius: 6px;
-                background: Bridge.event-filter-idx == (idx + 4) ? Palette.ink : Palette.surface-hover;
+                background: (item.on && Bridge.event-filter-mode == 1) ? Palette.ink
+                    : (item.on && Bridge.event-filter-mode == 2) ? Palette.red-soft
+                    : Palette.surface-hover;
                 border-width: 1px;
-                border-color: Bridge.event-filter-idx == (idx + 4) ? Palette.ink : Palette.border;
+                border-color: (item.on && Bridge.event-filter-mode == 1) ? Palette.ink
+                    : (item.on && Bridge.event-filter-mode == 2) ? Palette.red
+                    : Palette.border;
                 HorizontalLayout {
-                    padding-left: 9px; padding-right: 9px;
+                    padding-left: 8px; padding-right: 8px;
                     Text {
-                        text: f; font-size: 11px; font-weight: 700;
-                        color: Bridge.event-filter-idx == (idx + 4) ? #FFFFFF : Palette.text;
+                        text: (item.on && Bridge.event-filter-mode == 2 ? "✕ " : (item.on && Bridge.event-filter-mode == 1 ? "✓ " : "")) + item.label;
+                        font-size: 11px; font-weight: 700;
+                        color: (item.on && Bridge.event-filter-mode == 1) ? #FFFFFF
+                            : (item.on && Bridge.event-filter-mode == 2) ? Palette.red-text
+                            : Palette.text;
                         vertical-alignment: center;
                     }
                 }
-                TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx + 4); } }
+                TouchArea { mouse-cursor: pointer; clicked => { Bridge.toggle-event-filter-kind(item.key); } }
             }
+        }
+        Text {
+            text: Bridge.event-filter-summary;
+            font-size: 10.5px;
+            color: Bridge.event-filter-mode == 2 ? Palette.red-text : Palette.muted;
+            wrap: word-wrap;
         }
 
         if Bridge.event-logs.length == 0 : Rectangle {

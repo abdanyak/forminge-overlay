@@ -101,29 +101,102 @@ export component PipLogWindow inherits Window {
                 }
             }
 
-            // Compact 2-row-friendly filter bar when unlocked
+            // Compact multi-select include/exclude filter bar when unlocked
             if !Bridge.pip-pinned : Rectangle {
-                height: 28px;
                 background: #0F0F12CC;
-                HorizontalLayout {
-                    padding-left: 6px; padding-right: 6px; spacing: 3px; alignment: start;
-                    for f[idx] in [
-                        Bridge.is-en ? "All" : "Semua",
-                        "Like", "Follow", "Gift", "Share", "Join", "Chat", "Music"
-                    ] : Rectangle {
-                        height: 20px;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: 5px;
-                        background: Bridge.event-filter-idx == idx ? Bridge.pip-theme-accent : #FFFFFF14;
-                        HorizontalLayout {
-                            padding-left: 5px; padding-right: 5px;
-                            Text {
-                                text: f; font-size: 9px; font-weight: 700;
-                                color: Bridge.event-filter-idx == idx ? #FFFFFF : #E4E4E7;
-                                vertical-alignment: center;
-                            }
+                VerticalLayout {
+                    padding: 5px;
+                    spacing: 4px;
+
+                    HorizontalLayout {
+                        spacing: 3px;
+                        alignment: start;
+                        Text {
+                            text: "Filter:";
+                            font-size: 9px; font-weight: 700; color: #A1A1AA;
+                            vertical-alignment: center;
                         }
-                        TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter(idx); } }
+                        for m[idx] in [
+                            Bridge.is-en ? "All" : "Semua",
+                            Bridge.is-en ? "Only" : "Hanya",
+                            Bridge.is-en ? "Except" : "Kecuali"
+                        ] : Rectangle {
+                            height: 19px;
+                            border-radius: 5px;
+                            background: Bridge.event-filter-mode == idx
+                                ? (idx == 2 ? #DC2626 : Bridge.pip-theme-accent)
+                                : #FFFFFF14;
+                            HorizontalLayout {
+                                padding-left: 6px; padding-right: 6px;
+                                Text {
+                                    text: m; font-size: 9px; font-weight: 700;
+                                    color: Bridge.event-filter-mode == idx ? #FFFFFF : #E4E4E7;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.set-event-filter-mode(idx); } }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 3px;
+                        alignment: start;
+                        for item in [
+                            { key: "like", label: "Like", on: Bridge.ef-like },
+                            { key: "follow", label: "Follow", on: Bridge.ef-follow },
+                            { key: "gift", label: "Gift", on: Bridge.ef-gift },
+                            { key: "share", label: "Share", on: Bridge.ef-share },
+                        ] : Rectangle {
+                            height: 19px;
+                            border-radius: 5px;
+                            background: (item.on && Bridge.event-filter-mode == 1) ? Bridge.pip-theme-accent
+                                : (item.on && Bridge.event-filter-mode == 2) ? #7F1D1D
+                                : #FFFFFF14;
+                            border-width: (item.on && Bridge.event-filter-mode == 2) ? 1px : 0px;
+                            border-color: #EF4444;
+                            HorizontalLayout {
+                                padding-left: 5px; padding-right: 5px;
+                                Text {
+                                    text: (item.on && Bridge.event-filter-mode == 2 ? "✕ " : (item.on && Bridge.event-filter-mode == 1 ? "✓ " : "")) + item.label;
+                                    font-size: 9px; font-weight: 700;
+                                    color: (item.on && Bridge.event-filter-mode == 2) ? #FCA5A5
+                                        : (item.on && Bridge.event-filter-mode == 1) ? #FFFFFF
+                                        : #E4E4E7;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.toggle-event-filter-kind(item.key); } }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 3px;
+                        alignment: start;
+                        for item in [
+                            { key: "join", label: "Join", on: Bridge.ef-join },
+                            { key: "chat", label: "Chat", on: Bridge.ef-chat },
+                            { key: "music", label: Bridge.is-en ? "Music" : "Musik", on: Bridge.ef-music },
+                        ] : Rectangle {
+                            height: 19px;
+                            border-radius: 5px;
+                            background: (item.on && Bridge.event-filter-mode == 1) ? Bridge.pip-theme-accent
+                                : (item.on && Bridge.event-filter-mode == 2) ? #7F1D1D
+                                : #FFFFFF14;
+                            border-width: (item.on && Bridge.event-filter-mode == 2) ? 1px : 0px;
+                            border-color: #EF4444;
+                            HorizontalLayout {
+                                padding-left: 5px; padding-right: 5px;
+                                Text {
+                                    text: (item.on && Bridge.event-filter-mode == 2 ? "✕ " : (item.on && Bridge.event-filter-mode == 1 ? "✓ " : "")) + item.label;
+                                    font-size: 9px; font-weight: 700;
+                                    color: (item.on && Bridge.event-filter-mode == 2) ? #FCA5A5
+                                        : (item.on && Bridge.event-filter-mode == 1) ? #FFFFFF
+                                        : #E4E4E7;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea { mouse-cursor: pointer; clicked => { Bridge.toggle-event-filter-kind(item.key); } }
+                        }
                     }
                 }
             }

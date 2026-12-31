@@ -60,10 +60,6 @@ enum UiEvent {
 const SIM_ROLE_KEYS: &[&str] = &["everyone", "follower", "friend", "subscriber", "moderator", "top_gifter", "host"];
 const EVENT_FILTERS: &[&str] = &["all", "like", "follow", "gift", "share", "join", "chat", "music"];
 
-fn event_matches_filter(kind: &str, filter: &str) -> bool {
-    filter == "all" || kind.eq_ignore_ascii_case(filter)
-}
-
 struct AppStore {
     rt: Runtime,
     ctx_core: AppContext,
@@ -884,7 +880,50 @@ impl AppStore {
         let p = &self.config.pip_log;
         let idx = EVENT_FILTERS.iter().position(|f| *f == p.filter).unwrap_or(0) as i32;
         b.set_event_filter_idx(idx);
-        b.set_pip_filter_label(SharedString::from(p.filter.to_ascii_uppercase()));
+        let mode_idx = match p.filter_mode.as_str() {
+            "include" => 1,
+            "exclude" => 2,
+            _ => 0,
+        };
+        b.set_event_filter_mode(mode_idx);
+        let has = |k: &str| p.filter_kinds.iter().any(|x| x == k);
+        b.set_ef_like(has("like"));
+        b.set_ef_follow(has("follow"));
+        b.set_ef_gift(has("gift"));
+        b.set_ef_share(has("share"));
+        b.set_ef_join(has("join"));
+        b.set_ef_chat(has("chat"));
+        b.set_ef_music(has("music"));
+        let en = self.is_en();
+        let kind_label = |k: &str| -> &'static str {
+            match k {
+                "like" => "Like",
+                "follow" => "Follow",
+                "gift" => "Gift",
+                "share" => "Share",
+                "join" => "Join",
+                "chat" => "Chat",
+                "music" => if en { "Music" } else { "Musik" },
+                _ => "?",
+            }
+        };
+        let summary = if p.filter_mode == "include" && !p.filter_kinds.is_empty() {
+            let list: Vec<&str> = p.filter_kinds.iter().map(|s| kind_label(s)).collect();
+            if en { format!("Showing only: {}", list.join(", ")) } else { format!("Hanya tampil: {}", list.join(", ")) }
+        } else if p.filter_mode == "include" {
+            if en { "Pick categories to show (all shown for now)".to_string() } else { "Pilih kategori untuk ditampilkan (sementara semua)".to_string() }
+        } else if p.filter_mode == "exclude" && !p.filter_kinds.is_empty() {
+            let list: Vec<&str> = p.filter_kinds.iter().map(|s| kind_label(s)).collect();
+            if en { format!("All except: {}", list.join(", ")) } else { format!("Semua kecuali: {}", list.join(", ")) }
+        } else if p.filter_mode == "exclude" {
+            if en { "Pick categories to exclude (all shown for now)".to_string() } else { "Pilih kategori untuk dikecualikan (sementara semua)".to_string() }
+        } else if en {
+            "Showing all events".to_string()
+        } else {
+            "Menampilkan semua event".to_string()
+        };
+        b.set_event_filter_summary(SharedString::from(summary));
+        b.set_pip_filter_label(SharedString::from(p.filter_badge()));
         b.set_pip_open(p.open);
         b.set_pip_pinned(p.pinned);
         b.set_pip_opacity(p.opacity);
@@ -972,14 +1011,12 @@ impl AppStore {
     }
 
     fn sync_logs_model(&self, win: &AppWindow) {
-        let filter_idx = win.global::<Bridge>().get_event_filter_idx().max(0) as usize;
-        let filter = EVENT_FILTERS.get(filter_idx).copied().unwrap_or("all");
         let top1_name = self.gifters.top_gifter_no1.as_ref().map(|r| r.user.trim().to_ascii_lowercase());
         let items: Vec<LogEntryData> = self
             .state
             .recent_events
             .iter()
-            .filter(|e| event_matches_filter(&e.kind, filter))
+            .filter(|e| self.config.pip_log.matches_kind(&e.kind))
             .take(30)
             .map(|e| {
                 let is_top1 = top1_name
@@ -1385,8 +1422,6 @@ fn main() {
         let mut dirty_chat = false;
         let mut dirty_logs = false;
         let active_page = win.global::<Bridge>().get_active_page();
-        let active_filter_idx = win.global::<Bridge>().get_event_filter_idx().max(0) as usize;
-        let active_filter = EVENT_FILTERS.get(active_filter_idx).copied().unwrap_or("all");
         loop {
             match s.ws_rx.try_recv() {
                 Ok(msg) => match msg {
@@ -1439,7 +1474,7 @@ fn main() {
                         dirty_logs = true;
                     }
                     WsMessage::EventLog(e) => {
-                        let matches = event_matches_filter(&e.kind, active_filter);
+                        let matches = s.config.pip_log.matches_kind(&e.kind);
                         if s.state.recent_events.len() >= 100 { s.state.recent_events.pop_back(); }
                         s.state.recent_events.push_front(e);
                         if matches {
@@ -1753,15 +1788,90 @@ fn wire_callbacks(win: &AppWindow, store: Rc<RefCell<AppStore>>) {
             if let Some(w) = ww.upgrade() {
                 let filter = EVENT_FILTERS.get(idx.max(0) as usize).copied().unwrap_or("all").to_string();
                 let mut s = st.borrow_mut();
-                s.config.pip_log.filter = filter.clone();
+                if filter == "all" {
+                    s.config.pip_log.filter = "all".to_string();
+                    s.config.pip_log.filter_mode = "all".to_string();
+                    s.config.pip_log.filter_kinds.clear();
+                } else {
+                    s.config.pip_log.filter = "all".to_string();
+                    s.config.pip_log.filter_mode = "include".to_string();
+                    s.config.pip_log.filter_kinds = vec![filter];
+                }
                 s.sync_pip_state_to_ui(&w);
                 s.sync_logs_model(&w);
                 let next = s.config.pip_log.clone();
                 let c = s.ctx_core.clone();
                 s.rt.spawn(async move {
                     let mut cfg = c.config.write().await;
-                    cfg.pip_log = next;
+                    cfg.pip_log = next.clone();
                     let _ = cfg.save_to_dir(&c.data_dir);
+                    drop(cfg);
+                    c.broadcast(WsMessage::PipLogUpdated(next));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_set_event_filter_mode(move |idx| {
+            if let Some(w) = ww.upgrade() {
+                let mut s = st.borrow_mut();
+                s.config.pip_log.filter = "all".to_string();
+                match idx {
+                    1 => s.config.pip_log.filter_mode = "include".to_string(),
+                    2 => s.config.pip_log.filter_mode = "exclude".to_string(),
+                    _ => {
+                        s.config.pip_log.filter_mode = "all".to_string();
+                        s.config.pip_log.filter_kinds.clear();
+                    }
+                }
+                s.sync_pip_state_to_ui(&w);
+                s.sync_logs_model(&w);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next.clone();
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                    drop(cfg);
+                    c.broadcast(WsMessage::PipLogUpdated(next));
+                });
+            }
+        });
+    }
+    {
+        let st = store.clone(); let ww = win.as_weak();
+        b.on_toggle_event_filter_kind(move |kind| {
+            if let Some(w) = ww.upgrade() {
+                let k = kind.as_str().trim().to_ascii_lowercase();
+                if !forminge_core::config::VALID_EVENT_KINDS.contains(&k.as_str()) {
+                    return;
+                }
+                let mut s = st.borrow_mut();
+                s.config.pip_log.filter = "all".to_string();
+                if s.config.pip_log.filter_mode == "all" {
+                    s.config.pip_log.filter_mode = "include".to_string();
+                    s.config.pip_log.filter_kinds = vec![k];
+                } else {
+                    if let Some(pos) = s.config.pip_log.filter_kinds.iter().position(|x| x == &k) {
+                        s.config.pip_log.filter_kinds.remove(pos);
+                    } else {
+                        s.config.pip_log.filter_kinds.push(k);
+                    }
+                    if s.config.pip_log.filter_kinds.is_empty() {
+                        s.config.pip_log.filter_mode = "all".to_string();
+                    }
+                }
+                s.sync_pip_state_to_ui(&w);
+                s.sync_logs_model(&w);
+                let next = s.config.pip_log.clone();
+                let c = s.ctx_core.clone();
+                s.rt.spawn(async move {
+                    let mut cfg = c.config.write().await;
+                    cfg.pip_log = next.clone();
+                    let _ = cfg.save_to_dir(&c.data_dir);
+                    drop(cfg);
+                    c.broadcast(WsMessage::PipLogUpdated(next));
                 });
             }
         });

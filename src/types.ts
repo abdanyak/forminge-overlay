@@ -329,6 +329,8 @@ export interface PipLogConfig {
   opacity: number;
   transparent_bg: boolean;
   filter: string;
+  filter_mode?: 'all' | 'include' | 'exclude';
+  filter_kinds?: string[];
   font_size: number;
 }
 

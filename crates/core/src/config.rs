@@ -988,6 +988,8 @@ impl Default for UpdaterConfig {
     }
 }
 
+pub const VALID_EVENT_KINDS: &[&str] = &["like", "follow", "gift", "share", "join", "chat", "music"];
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PipLogConfig {
@@ -999,7 +1001,9 @@ pub struct PipLogConfig {
     pub height: u32,
     pub opacity: f32,
     pub transparent_bg: bool,
-    pub filter: String, // "all" | "like" | "follow" | "gift" | "share" | "join" | "chat" | "music"
+    pub filter: String, // legacy single filter ("all" | kind)
+    pub filter_mode: String, // "all" | "include" | "exclude"
+    pub filter_kinds: Vec<String>,
     pub font_size: u32,
 }
 
@@ -1015,7 +1019,41 @@ impl Default for PipLogConfig {
             opacity: 0.78,
             transparent_bg: true,
             filter: "all".to_string(),
+            filter_mode: "all".to_string(),
+            filter_kinds: Vec::new(),
             font_size: 12,
+        }
+    }
+}
+
+impl PipLogConfig {
+    pub fn matches_kind(&self, kind: &str) -> bool {
+        let k = kind.trim().to_ascii_lowercase();
+        match self.filter_mode.as_str() {
+            "include" => {
+                if self.filter_kinds.is_empty() {
+                    true
+                } else {
+                    self.filter_kinds.iter().any(|fk| fk == &k)
+                }
+            }
+            "exclude" => !self.filter_kinds.iter().any(|fk| fk == &k),
+            _ => self.filter == "all" || self.filter.eq_ignore_ascii_case(&k),
+        }
+    }
+
+    pub fn filter_badge(&self) -> String {
+        match self.filter_mode.as_str() {
+            "include" if !self.filter_kinds.is_empty() => {
+                let parts: Vec<String> = self.filter_kinds.iter().map(|s| format!("+{}", s.to_ascii_uppercase())).collect();
+                parts.join(" ")
+            }
+            "exclude" if !self.filter_kinds.is_empty() => {
+                let parts: Vec<String> = self.filter_kinds.iter().map(|s| format!("-{}", s.to_ascii_uppercase())).collect();
+                parts.join(" ")
+            }
+            _ if self.filter != "all" => self.filter.to_ascii_uppercase(),
+            _ => "ALL".to_string(),
         }
     }
 }
@@ -1348,6 +1386,23 @@ impl AppConfig {
             }
             _ => "all".to_string(),
         };
+        let mut norm_kinds: Vec<String> = Vec::new();
+        for rk in &self.pip_log.filter_kinds {
+            let k = rk.trim().to_ascii_lowercase();
+            if VALID_EVENT_KINDS.contains(&k.as_str()) && !norm_kinds.contains(&k) {
+                norm_kinds.push(k);
+            }
+        }
+        self.pip_log.filter_kinds = norm_kinds;
+        self.pip_log.filter_mode = match self.pip_log.filter_mode.trim().to_ascii_lowercase().as_str() {
+            "include" => "include".to_string(),
+            "exclude" => "exclude".to_string(),
+            _ => "all".to_string(),
+        };
+        if self.pip_log.filter_mode == "all" && self.pip_log.filter != "all" {
+            self.pip_log.filter_mode = "include".to_string();
+            self.pip_log.filter_kinds = vec![self.pip_log.filter.clone()];
+        }
 
         let def_goals = GoalsConfig::default();
         for (item, fallback) in [
@@ -1480,5 +1535,48 @@ mod tests {
         cfg.canvas.goals.h = 10.0;
         cfg.sanitized();
         assert_eq!(cfg.canvas.goals.h, 40.0);
+    }
+
+    #[test]
+    fn pip_log_include_exclude_filter_works() {
+        let mut cfg = AppConfig::default();
+        assert!(cfg.pip_log.matches_kind("like"));
+        assert!(cfg.pip_log.matches_kind("chat"));
+        assert_eq!(cfg.pip_log.filter_badge(), "ALL");
+
+        cfg.pip_log.filter_mode = "exclude".to_string();
+        cfg.pip_log.filter_kinds = vec!["Like".into(), "JOIN".into(), "like".into(), "bogus".into()];
+        cfg.sanitized();
+        assert_eq!(cfg.pip_log.filter_kinds, vec!["like", "join"]);
+        assert!(!cfg.pip_log.matches_kind("like"));
+        assert!(!cfg.pip_log.matches_kind("join"));
+        assert!(cfg.pip_log.matches_kind("chat"));
+        assert!(cfg.pip_log.matches_kind("gift"));
+        assert_eq!(cfg.pip_log.filter_badge(), "-LIKE -JOIN");
+
+        cfg.pip_log.filter_mode = "include".to_string();
+        cfg.pip_log.filter_kinds = vec!["chat".into(), "gift".into()];
+        cfg.sanitized();
+        assert!(cfg.pip_log.matches_kind("chat"));
+        assert!(cfg.pip_log.matches_kind("gift"));
+        assert!(!cfg.pip_log.matches_kind("like"));
+        assert_eq!(cfg.pip_log.filter_badge(), "+CHAT +GIFT");
+
+        // Explicit empty exclude mode stays active so users can click Kecuali before selecting chips
+        cfg.pip_log.filter_mode = "exclude".to_string();
+        cfg.pip_log.filter_kinds.clear();
+        cfg.sanitized();
+        assert_eq!(cfg.pip_log.filter_mode, "exclude");
+        assert!(cfg.pip_log.matches_kind("like"));
+        assert_eq!(cfg.pip_log.filter_badge(), "ALL");
+
+        // Legacy single filter migrates cleanly to include mode
+        let mut legacy = AppConfig::default();
+        legacy.pip_log.filter_mode = "all".to_string();
+        legacy.pip_log.filter_kinds.clear();
+        legacy.pip_log.filter = "gift".to_string();
+        legacy.sanitized();
+        assert_eq!(legacy.pip_log.filter_mode, "include");
+        assert_eq!(legacy.pip_log.filter_kinds, vec!["gift"]);
     }
 }

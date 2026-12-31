@@ -19,17 +19,17 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.12 — Fix Blur `/overlay/all` (Vector CSS `zoom` Tajam Tanpa GPU `scale()`)
+## v1.4.13 — Filter Log Event Multi-Pilih (`Semua` / `Hanya` / `Kecuali`)
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.12_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.9 MB installer** (`v1.4.11`: `12.45 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.12_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.11`: `7.46 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.13_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.9 MB installer**, **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.13_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer**, solid bubble cards, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.12`:**
-- **Fix Blur `/overlay/all` (Teks, Border & Emblem Kembali Tajam)**: Menghapus CSS `transform: scale(...)` bitmap GPU pada elemen `<iframe>` di [`all.html`](crates/core/overlays/all.html) (termasuk saat `scale = 1.0`). Kini setiap `<iframe>` berukuran **piksel integer akhir (`round(w × s) × round(h × s)`)** dengan `transform: none` (bila tanpa flip/rotasi), sementara skala diterapkan langsung secara vektor melalui **CSS `zoom`** di dalam [`shared.js`](crates/core/overlays/shared.js) agar font, SVG, dan border dirender tajam pada resolusi penuh.
-- **Snap Skala Mendekati `1.0` & Koordinat Bulat**: Menyelaraskan nilai skala mendekati `1.00×` (seperti hasil `0.67 × 1.5 = 1.005`) menjadi tepat `1.0` di [`all.html`](crates/core/overlays/all.html) dan [`CanvasPage.tsx`](src/pages/CanvasPage.tsx), menonaktifkan transform pada avatar diam di [`avatar.html`](crates/core/overlays/avatar.html), dan menggunakan `offsetWidth`/`offsetHeight` pada [`goals.html`](crates/core/overlays/goals.html), [`gifters.html`](crates/core/overlays/gifters.html), serta [`music.html`](crates/core/overlays/music.html) agar auto-height tetap presisi saat `zoom` aktif.
-- *Termasuk seluruh fitur `v1.4.11`:* Overlay `Goals` gabungan `5-in-1` (`/overlay/goals`) + ON/OFF di bawahnya, tight-fit tanpa area bolong, dan kunci frame penuh `.frame-lock` anti-crop di `/overlay/all`.
+**Pembaruan `v1.4.13`:**
+- **Filter Multi-Pilih `Semua` / `Hanya` / `Kecuali` (Ringkasan & PiP Popup)**: Tersedia di kedua edisi (`Slint Pure Rust` & `WebView2 Tauri v2`). Pilih mode **`Semua`**, **`Hanya`** (`include`, tanda `✓`), atau **`Kecuali`** (`exclude`, warna merah `✕` + coret) untuk kombinasi kategori **`Like`**, **`Follow`**, **`Gift`**, **`Share`**, **`Join`**, **`Chat`**, dan **`Musik`**.
+- **Ringkasan Filter & Sinkron Penuh**: Menampilkan 1 baris keterangan aktif (mis. *"Semua kecuali: Like, Join"*), badge PiP terkunci (`+CHAT +GIFT` / `-LIKE -JOIN`), dan migrasi otomatis dari filter tunggal lama.
+- *Termasuk seluruh fitur `v1.4.12` & `v1.4.11`:* `/overlay/all` tajam tanpa blur GPU `transform: scale()` (ukuran piksel integer akhir + CSS `zoom` vektor di [`shared.js`](crates/core/overlays/shared.js)), overlay `Goals` gabungan `5-in-1` (`/overlay/goals`) + ON/OFF di bawahnya, tight-fit tanpa area bolong, dan kunci frame penuh `.frame-lock` anti-crop.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

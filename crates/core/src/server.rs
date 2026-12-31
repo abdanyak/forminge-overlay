@@ -1587,6 +1587,8 @@ struct PipLogPatch {
     opacity: Option<f32>,
     transparent_bg: Option<bool>,
     filter: Option<String>,
+    filter_mode: Option<String>,
+    filter_kinds: Option<Vec<String>>,
     font_size: Option<u32>,
 }
 
@@ -1605,6 +1607,8 @@ async fn pip_log_update(
         if let Some(v) = patch.opacity { cfg.pip_log.opacity = v; }
         if let Some(v) = patch.transparent_bg { cfg.pip_log.transparent_bg = v; }
         if let Some(v) = patch.filter { cfg.pip_log.filter = v; }
+        if let Some(v) = patch.filter_mode { cfg.pip_log.filter_mode = v; }
+        if let Some(v) = patch.filter_kinds { cfg.pip_log.filter_kinds = v; }
         if let Some(v) = patch.font_size { cfg.pip_log.font_size = v; }
         cfg.sanitized();
         cfg.save_to_dir(&ctx.data_dir)
