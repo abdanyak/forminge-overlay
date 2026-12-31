@@ -190,7 +190,9 @@
         ? Math.min(cfg.bounce_px || 14, Math.max(4, Math.round((level * 1.3 + 0.3) * (cfg.bounce_px || 14))))
         : 0;
       const scale = speaking ? (1 + Math.min(0.055, level * 0.055)) : 1;
-      wrap.style.transform = `translateY(${-bouncePx}px) scale(${flip * scale}, ${scale})`;
+      wrap.style.transform = (flip === 1 && bouncePx === 0 && scale === 1)
+        ? 'none'
+        : `translateY(${-bouncePx}px) scale(${flip * scale}, ${scale})`;
 
       const idleOp = typeof cfg.idle_opacity === 'number' ? cfg.idle_opacity : 0.72;
       wrap.style.opacity = speaking ? '1' : (cfg.dim_when_idle !== false ? String(idleOp) : '1');

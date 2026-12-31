@@ -533,10 +533,8 @@
 
     function reportHeight() {
       if (!tight) return;
-      const rect = widget.getBoundingClientRect();
-      const sRect = shell.getBoundingClientRect();
-      const w = Math.ceil(Math.max(rect.width, currentLayout === 'card' ? 0 : sRect.width));
-      const h = Math.ceil(Math.max(rect.height, sRect.height));
+      const w = Math.ceil(Math.max(widget.offsetWidth, currentLayout === 'card' ? 0 : shell.offsetWidth));
+      const h = Math.ceil(Math.max(widget.offsetHeight, shell.offsetHeight));
       if (h > 0 && window.parent && window.parent !== window) {
         window.parent.postMessage({ source: 'forminge-overlay', widget: 'music', w, h, layout: currentLayout }, '*');
       }

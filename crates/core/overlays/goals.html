@@ -377,8 +377,7 @@
 
       function reportHeight(force) {
         if (!tight) return;
-        const rect = stackEl.getBoundingClientRect();
-        const h = Math.ceil(rect.height);
+        const h = Math.ceil(stackEl.offsetHeight);
         if (h > 0 && (force || Math.abs(h - lastReportedH) >= 1)) {
           lastReportedH = h;
           if (window.parent && window.parent !== window) {

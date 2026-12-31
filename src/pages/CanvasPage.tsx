@@ -516,12 +516,16 @@ export function CanvasPage({ lang, config, onSaveConfig, notify }: Props) {
     const sx = w / cw;
     const sy = h / ch;
     const sc = Math.min(sx, sy);
-    const scaleItem = (it: CanvasItem): CanvasItem => ({
-      ...it,
-      x: Math.round(it.x * sx),
-      y: Math.round(it.y * sy),
-      scale: Math.max(0.3, Math.min(2.5, Number((it.scale * sc).toFixed(2)))),
-    });
+    const scaleItem = (it: CanvasItem): CanvasItem => {
+      const rawScale = Number((it.scale * sc).toFixed(2));
+      const cleanScale = Math.abs(rawScale - 1) <= 0.02 ? 1 : rawScale;
+      return {
+        ...it,
+        x: Math.round(it.x * sx),
+        y: Math.round(it.y * sy),
+        scale: Math.max(0.3, Math.min(2.5, cleanScale)),
+      };
+    };
     setDraft({
       orientation: ori,
       width: w,

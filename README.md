@@ -19,18 +19,17 @@ Tipografi modern **Plus Jakarta Sans**, gaya monokrom **Flork**, **10 tema serag
 
 ---
 
-## v1.4.11 — Overlay Goals Gabungan (5-in-1), Tight-Fit & Kunci Frame Canvas Anti-Crop
+## v1.4.12 — Fix Blur `/overlay/all` (Vector CSS `zoom` Tajam Tanpa GPU `scale()`)
 
 | Edisi | Installer Windows | Engine UI | Catatan |
 |---|---|---|---|
-| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.11_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.9 MB installer** (`v1.4.10`: `12.46 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
-| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.11_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.10`: `7.45 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
+| **Slint Pure Rust (Default)** | `Forminge.Overlay_1.4.12_x64-setup.exe` | `Slint 1.19` (`renderer-software`) | **~11.9 MB installer** (`v1.4.11`: `12.45 MB`), **< 100 MB RAM**, LZMA + `strip` + `yt-dlp` auto-download |
+| **WebView2 (Tauri v2)** | `Forminge.Overlay.WebView_1.4.12_x64-setup.exe` | `Tauri v2` + Edge WebView2 (React) | **~7.1 MB installer** (`v1.4.11`: `7.46 MB`), solid bubble cards, `strip` + `yt-dlp` auto-download |
 
-**Pembaruan `v1.4.11`:**
-- **Overlay `Goals` Dijadikan 1 (`5-in-1`, `/overlay/goals`) + Toggle ON/OFF**: Di **Canvas Overlay Studio** (`WebView2` & `Slint`) dan **`/overlay/all`**, 5 tab goal terpisah digabung menjadi **1 widget `Goals`** dengan daftar toggle **ON/OFF** (`Followers`, `Shares`, `Subscribers`, `Coins`, `Viewers`) tepat di bawahnya (dan tombol ON/OFF langsung pada tiap kartu di halaman `Goals`). URL individual `/overlay/goals/{kind}` tetap aktif untuk kompatibilitas.
-- **Fix Ukuran `Goals` Tight-Fit (Tanpa Area Bolong)**: [`goals.html`](crates/core/overlays/goals.html) sekarang menghilangkan padding bayangan kosong pada mode `tight` dan mengirim tinggi akurat ke Canvas Studio & `/overlay/all` via `postMessage` (`ResizeObserver` + `document.fonts.ready`). Batas minimum tinggi `CanvasItem` juga diturunkan ke `40px`.
-- **Kunci Frame Penuh `/overlay/all` (Anti-Crop OBS / TikTok Live Studio)**: [`all.html`](crates/core/overlays/all.html) menyertakan lapisan kunci penuh tak kasat mata (`1px` `rgba(255,255,255,0.004)`) dan [`server.rs`](crates/core/src/server.rs) langsung menyuntikkan resolusi aktif `canvas.width × canvas.height` saat halaman dibuka, sehingga resolusi tetap tepat **`1920×1080`** (atau ukuran yang dipilih) walau widget tidak ditempel ke tepi canvas.
-- *Termasuk seluruh perbaikan `v1.4.8–v1.4.10`:* Layout **`Ringkasan`** responsif (`1360×840`, anti-overflow URL, grid stat adaptif / 2×3 Slint), `Like Counter` slot #1 di halaman `Goals`, installer ringan (`yt-dlp.exe` auto-download + cek `SHA2-256SUMS`, `SetCompressor /SOLID lzma`, `lto = "fat"`, `strip = true`).
+**Pembaruan `v1.4.12`:**
+- **Fix Blur `/overlay/all` (Teks, Border & Emblem Kembali Tajam)**: Menghapus CSS `transform: scale(...)` bitmap GPU pada elemen `<iframe>` di [`all.html`](crates/core/overlays/all.html) (termasuk saat `scale = 1.0`). Kini setiap `<iframe>` berukuran **piksel integer akhir (`round(w × s) × round(h × s)`)** dengan `transform: none` (bila tanpa flip/rotasi), sementara skala diterapkan langsung secara vektor melalui **CSS `zoom`** di dalam [`shared.js`](crates/core/overlays/shared.js) agar font, SVG, dan border dirender tajam pada resolusi penuh.
+- **Snap Skala Mendekati `1.0` & Koordinat Bulat**: Menyelaraskan nilai skala mendekati `1.00×` (seperti hasil `0.67 × 1.5 = 1.005`) menjadi tepat `1.0` di [`all.html`](crates/core/overlays/all.html) dan [`CanvasPage.tsx`](src/pages/CanvasPage.tsx), menonaktifkan transform pada avatar diam di [`avatar.html`](crates/core/overlays/avatar.html), dan menggunakan `offsetWidth`/`offsetHeight` pada [`goals.html`](crates/core/overlays/goals.html), [`gifters.html`](crates/core/overlays/gifters.html), serta [`music.html`](crates/core/overlays/music.html) agar auto-height tetap presisi saat `zoom` aktif.
+- *Termasuk seluruh fitur `v1.4.11`:* Overlay `Goals` gabungan `5-in-1` (`/overlay/goals`) + ON/OFF di bawahnya, tight-fit tanpa area bolong, dan kunci frame penuh `.frame-lock` anti-crop di `/overlay/all`.
 
 **Fitur Utama `v1.4.x`:**
 - **Built-in Music Player + Prioritas Aeri Asli**: Pemutar musik mandiri clean-room (`yt-dlp` otomatis + `symphonia`/`rodio` native; `"Cadangan Web"` opsional bila diblokir) tanpa wajib membuka aplikasi [Aeri](https://github.com/grapedjuice/aeri). Saat Aeri asli (`ws://127.0.0.1:26540`) aktif, otomatis sinkron dan diberi **prioritas penuh**.

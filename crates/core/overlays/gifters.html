@@ -337,7 +337,7 @@
 
     function reportHeight() {
       if (!tight) return;
-      const h = Math.ceil(shell.getBoundingClientRect().height);
+      const h = Math.ceil(shell.offsetHeight);
       if (h > 0 && window.parent && window.parent !== window) {
         window.parent.postMessage({ source: 'forminge-overlay', widget: 'gifters', h }, '*');
       }

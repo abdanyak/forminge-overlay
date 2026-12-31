@@ -37,21 +37,21 @@
       border: 0;
       background: transparent;
       pointer-events: none;
-      transform-origin: top left;
+      transform-origin: center center;
     }
   </style>
 </head>
 <body>
   <div id="canvas" class="canvas">
     <div class="frame-lock" aria-hidden="true"></div>
-    <iframe id="f-likes" src="/overlay/likes?anchor=top&tight=1"></iframe>
-    <iframe id="f-alerts" src="/overlay/alerts?tight=1" allow="autoplay"></iframe>
-    <iframe id="f-valorant" src="/overlay/valorant?tight=1"></iframe>
-    <iframe id="f-mlbb" src="/overlay/mlbb?tight=1"></iframe>
-    <iframe id="f-avatar" src="/overlay/avatar?tight=1"></iframe>
-    <iframe id="f-music" src="/overlay/music?tight=1"></iframe>
-    <iframe id="f-gifters" src="/overlay/gifters?tight=1"></iframe>
-    <iframe id="f-goals" src="/overlay/goals?tight=1"></iframe>
+    <iframe id="f-likes" src="/overlay/likes?anchor=top&tight=1" scrolling="no"></iframe>
+    <iframe id="f-alerts" src="/overlay/alerts?tight=1" scrolling="no" allow="autoplay"></iframe>
+    <iframe id="f-valorant" src="/overlay/valorant?tight=1" scrolling="no"></iframe>
+    <iframe id="f-mlbb" src="/overlay/mlbb?tight=1" scrolling="no"></iframe>
+    <iframe id="f-avatar" src="/overlay/avatar?tight=1" scrolling="no"></iframe>
+    <iframe id="f-music" src="/overlay/music?tight=1" scrolling="no"></iframe>
+    <iframe id="f-gifters" src="/overlay/gifters?tight=1" scrolling="no"></iframe>
+    <iframe id="f-goals" src="/overlay/goals?tight=1" scrolling="no"></iframe>
   </div>
   <script src="/overlay/shared.js"></script>
   <script>
@@ -67,6 +67,8 @@
       goals: document.getElementById('f-goals'),
     };
     const autoHeights = { likes: 0, valorant: 0, mlbb: 0, music: 0, gifters: 0, goals: 0 };
+    const widgetScales = {};
+    const widgetBaseH = {};
     const params = new URLSearchParams(window.location.search);
     const lockFrame = params.get('nocrop') !== '0' && params.get('lock') !== '0';
     if (!lockFrame) {
@@ -76,6 +78,19 @@
 
     let cw = Number(__FM_CANVAS_W__) || 1920;
     let ch = Number(__FM_CANVAS_H__) || 1080;
+
+    function pushScaleToFrame(key) {
+      const el = frames[key];
+      if (!el || !el.contentWindow) return;
+      const s = widgetScales[key] || 1;
+      try {
+        el.contentWindow.postMessage({ source: 'forminge-parent', type: 'set-scale', scale: s }, '*');
+      } catch {}
+    }
+
+    for (const key of Object.keys(frames)) {
+      frames[key].addEventListener('load', () => pushScaleToFrame(key));
+    }
 
     function fit() {
       const vw = Math.max(1, window.innerWidth || cw);
@@ -87,20 +102,22 @@
         canvas.style.top = '0px';
         canvas.style.transformOrigin = 'top left';
         canvas.style.transform = 'none';
+        canvas.style.zoom = '';
       } else {
         const s = Math.max(0.05, Math.min(vw / cw, vh / ch));
-        canvas.style.left = '50%';
-        canvas.style.top = '50%';
-        canvas.style.transformOrigin = 'center center';
-        canvas.style.transform = `translate(-50%, -50%) scale(${s})`;
+        canvas.style.left = Math.round((vw - cw * s) / 2) + 'px';
+        canvas.style.top = Math.round((vh - ch * s) / 2) + 'px';
+        canvas.style.transformOrigin = 'top left';
+        canvas.style.transform = `scale(${s})`;
+        canvas.style.zoom = '';
       }
     }
 
     function applyCanvas(c) {
       if (!c) return;
       const portrait = c.orientation === 'portrait';
-      cw = Number(c.width) > 0 ? Number(c.width) : (portrait ? 1080 : 1920);
-      ch = Number(c.height) > 0 ? Number(c.height) : (portrait ? 1920 : 1080);
+      cw = Math.round(Number(c.width) > 0 ? Number(c.width) : (portrait ? 1080 : 1920));
+      ch = Math.round(Number(c.height) > 0 ? Number(c.height) : (portrait ? 1920 : 1080));
       canvas.style.width = cw + 'px';
       canvas.style.height = ch + 'px';
       for (const key of Object.keys(frames)) {
@@ -111,24 +128,36 @@
           continue;
         }
         el.style.display = item.visible === false ? 'none' : 'block';
-        el.style.left = (item.x ?? 0) + 'px';
-        el.style.top = (item.y ?? 0) + 'px';
-        el.style.width = (item.w ?? 400) + 'px';
-        const targetH = (key in autoHeights) && autoHeights[key] > 0
+        const rawS = Number(item.scale ?? 1);
+        const s = Number.isFinite(rawS) && rawS > 0 ? rawS : 1;
+        // Snap near-1.0 scales (e.g. 0.67 * 1.5 = 1.005) cleanly to 1.0 for razor-sharp rendering
+        const crispS = Math.abs(s - 1) <= 0.015 ? 1 : s;
+        widgetScales[key] = crispS;
+
+        const baseW = Number(item.w ?? 400);
+        const baseH = (key in autoHeights) && autoHeights[key] > 0
           ? autoHeights[key]
-          : (item.h ?? 220);
-        el.style.height = targetH + 'px';
+          : Number(item.h ?? 220);
+        widgetBaseH[key] = baseH;
+
+        // Size iframe directly to final integer output pixels and push crisp CSS zoom inside iframe,
+        // avoiding blurry Chromium GPU transform:scale() bitmap compositing on iframes.
+        el.style.left = Math.round(Number(item.x ?? 0)) + 'px';
+        el.style.top = Math.round(Number(item.y ?? 0)) + 'px';
+        el.style.width = Math.round(baseW * crispS) + 'px';
+        el.style.height = Math.round(baseH * crispS) + 'px';
         el.style.zIndex = String(item.z ?? 1);
-        const s = item.scale ?? 1;
+        pushScaleToFrame(key);
+
         const fx = item.flip_x ? -1 : 1;
         const fy = item.flip_y ? -1 : 1;
         const rot = Number(item.rotation) || 0;
-        if (fx === 1 && fy === 1 && rot === 0) {
-          el.style.transform = `scale(${s})`;
+        const normRot = ((rot % 360) + 360) % 360;
+        if (fx === 1 && fy === 1 && normRot < 0.01) {
+          el.style.transform = 'none';
         } else {
-          const cx = (item.w ?? 400) / 2;
-          const cy = targetH / 2;
-          el.style.transform = `scale(${s}) translate(${cx}px, ${cy}px) rotate(${rot}deg) scale(${fx}, ${fy}) translate(${-cx}px, ${-cy}px)`;
+          el.style.transformOrigin = 'center center';
+          el.style.transform = `rotate(${normRot}deg) scale(${fx}, ${fy})`;
         }
       }
       fit();
@@ -140,8 +169,12 @@
       if ((d.widget in autoHeights) && Number(d.h) > 0) {
         const h = Math.ceil(Number(d.h));
         autoHeights[d.widget] = h;
+        widgetBaseH[d.widget] = h;
         const el = frames[d.widget];
-        if (el) el.style.height = h + 'px';
+        if (el) {
+          const s = widgetScales[d.widget] || 1;
+          el.style.height = Math.round(h * s) + 'px';
+        }
       }
     });
 

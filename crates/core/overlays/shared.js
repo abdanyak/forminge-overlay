@@ -347,10 +347,27 @@
   }
 
   // Apply explicit ?theme= query param synchronously before WS connects (prevents FOUC/fallback)
-  const initialTheme = new URLSearchParams(window.location.search).get('theme');
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialTheme = initialParams.get('theme');
   if (initialTheme && THEMES[initialTheme]) {
     applyThemeVars(THEMES[initialTheme]);
   }
+
+  // Crisp vector scaling inside /overlay/all iframes (avoids blurry Chromium GPU transform:scale bitmaps)
+  function applyOverlayScale(raw) {
+    const z = Number(raw);
+    if (!Number.isFinite(z) || z <= 0) return;
+    const safe = Math.max(0.1, Math.min(4, z));
+    document.documentElement.style.zoom = Math.abs(safe - 1) < 0.002 ? '' : String(safe);
+  }
+  const initialZoom = initialParams.get('zoom');
+  if (initialZoom) applyOverlayScale(initialZoom);
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (d && d.source === 'forminge-parent' && d.type === 'set-scale') {
+      applyOverlayScale(d.scale);
+    }
+  });
 
   window.Forminge = {
     THEMES,
@@ -360,6 +377,7 @@
     formatNumber,
     resolveTheme,
     applyThemeVars,
+    applyOverlayScale,
     connectWS: connectFormingeWS,
   };
 })();

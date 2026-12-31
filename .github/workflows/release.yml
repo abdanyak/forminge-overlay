@@ -142,10 +142,9 @@ jobs:
             2. **WebView2 (`Tauri v2` HTML/CSS/JS)** — `Forminge.Overlay.WebView_${{ needs.meta.outputs.version }}_x64-setup.exe`.
 
             Pembaruan v${{ needs.meta.outputs.version }}:
-            - **Overlay `Goals` Gabungan (`5-in-1`, `/overlay/goals`) + ON/OFF**: 5 tab goal terpisah di **Canvas Overlay Studio** (`WebView2` & `Slint`) dan `/overlay/all` kini digabung menjadi **1 widget `Goals`** dengan toggle **ON/OFF** (`Followers`, `Shares`, `Subscribers`, `Coins`, `Viewers`) tepat di bawahnya (dan langsung di halaman `Goals`). URL individual `/overlay/goals/{kind}` tetap aktif.
-            - **Fix Tight-Fit `Goals` (Tanpa Area Bolong)**: `goals.html` menghapus padding kosong pada mode `tight` dan otomatis melaporkan tinggi asli (`ResizeObserver` + `postMessage`) ke Canvas Studio & `/overlay/all`.
-            - **Kunci Frame Penuh `/overlay/all` (Anti-Crop OBS / TikTok Live Studio)**: Lapisan kunci penuh tak kasat mata (`1px` `rgba(255,255,255,0.004)`) + injeksi resolusi awal dari server menjaga kanvas tetap tepat `1920×1080` (atau ukuran pilihan Anda) walau overlay tidak mepet tepi.
-            - *Termasuk seluruh perbaikan `v1.4.8–v1.4.10`:* Layout `Ringkasan` responsif (`1360×840`), `Like Counter` slot #1 di halaman `Goals`, installer ringan (`~11.9 MB` Slint & `~7.1 MB` WebView2), `yt-dlp.exe` auto-download + cek `SHA2-256SUMS`.
+            - **Fix Blur `/overlay/all` (Tajam Tanpa GPU `transform: scale()`)**: Setiap `<iframe>` kini berukuran piksel integer akhir (`round(w × s) × round(h × s)`) dengan `transform: none` (saat tanpa flip/rotasi), dan skala diterapkan secara vektor lewat CSS `zoom` di dalam iframe (`shared.js`). Skala mendekati `1.0` otomatis di-snap ke tepat `1.00×`.
+            - **Auto-Height Presisi Saat Zoom**: `goals.html`, `gifters.html`, dan `music.html` kini memakai `offsetWidth`/`offsetHeight` (selaras dengan `likes.html`, `valorant.html`, `mlbb.html`, dan `alerts.html`), dan `avatar.html` menonaktifkan transform saat diam.
+            - *Termasuk seluruh fitur `v1.4.11`:* Overlay `Goals` gabungan `5-in-1` (`/overlay/goals`) + ON/OFF di bawahnya, tight-fit tanpa area bolong, kunci frame penuh `.frame-lock` anti-crop di `/overlay/all`, installer ringan (`~11.9 MB` Slint & `~7.1 MB` WebView2), `yt-dlp.exe` auto-download + cek `SHA2-256SUMS`.
             - *Catatan jujur keamanan & RAM:* Installer `.exe` **belum ditandatangani sertifikat EV/OV Authenticode**, namun tidak lagi membundel binary PyInstaller `yt-dlp.exe`. Cocokkan SHA-256 dengan `latest.json` / `latest-webview.json`. Untuk RAM di bawah **100 MB** secara konsisten, gunakan edisi **Slint Pure Rust**.
             - Log diagnostik: `%APPDATA%\FormingeOverlay\logs\` (`app.log` & `crash.log`).
           draft: false
